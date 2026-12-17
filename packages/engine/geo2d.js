@@ -55,7 +55,8 @@ const endIn=enemies.some(e=>crAt(s,a,end,e));
 if(kind==='charge'&&!endIn)return{ok:false,reason:'charge must end in control range'};
 if(kind!=='charge'&&endIn)return{ok:false,reason:'cannot finish in control range'};
 return{ok:true,cost,end};};
-return{visible,controlRange,cover,validateMove,
+const assists=(s,fid,oid)=>{const f=s.operatives[fid],o=s.operatives[oid];return alive(s,f).filter(x=>x.owner===f.owner&&controlRange(x,o)&&!enemiesOf(s,x).some(e=>e.id!==oid&&controlRange(x,e))).length;};
+return{visible,controlRange,cover,validateMove,assists,
 inEnemyControlRange:(s,id)=>{const a=s.operatives[id];return enemiesOf(s,a).some(e=>controlRange(a,e));},
 fightTargets:(s,id)=>{const a=s.operatives[id];return enemiesOf(s,a).filter(e=>controlRange(a,e)).map(e=>e.id);},
 shootTargets:(s,id)=>{const a=s.operatives[id];return enemiesOf(s,a).filter(t=>{if(!visible(a,t))return false;

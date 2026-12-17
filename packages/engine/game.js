@@ -1,12 +1,13 @@
-import{createRng}from'./rng.js';import{shoot}from'./dice.js';
-export const ACTIONS={reposition:{ap:1},dash:{ap:1},fallBack:{ap:2},charge:{ap:1},shoot:{ap:1},fight:{ap:1,todo:true},pickUpMarker:{ap:1,todo:true},placeMarker:{ap:1,todo:true}};
-export const defaultGeo={validateMove:()=>({ok:true}),inEnemyControlRange:()=>false,shootTargets:()=>[],fightTargets:()=>[],cover:()=>({cover:false,obscured:false})};
+import{createRng}from'./rng.js';import{shoot,classify}from'./dice.js';
+export const ACTIONS={reposition:{ap:1},dash:{ap:1},fallBack:{ap:2},charge:{ap:1},shoot:{ap:1},fight:{ap:1},pickUpMarker:{ap:1,todo:true},placeMarker:{ap:1,todo:true}};
+export const defaultGeo={assists:()=>0,validateMove:()=>({ok:true}),inEnemyControlRange:()=>false,shootTargets:()=>[],fightTargets:()=>[],cover:()=>({cover:false,obscured:false})};
 const MOVES=new Set(['reposition','dash','fallBack','charge']);
 const ops=(s,p)=>Object.values(s.operatives).filter(o=>o.owner===p&&!o.removed);
 const readyOps=(s,p)=>ops(s,p).filter(o=>o.ready);
 const nextP=(s,p)=>s.order[(s.order.indexOf(p)+1)%s.order.length];
 const anyReady=s=>s.order.some(p=>readyOps(s,p).length>0);
-const key=a=>[a.type,a.kind,a.operativeId,a.order,a.weapon,a.target].join('|');
+const key=a=>[a.type,a.kind,a.operativeId,a.order,a.weapon,a.target,a.die,a.blocks].join('|');
+const meleeIdx=o=>o.weapons.map((w,i)=>w.type==='melee'?i:-1).filter(i=>i>=0);
 export function createGame({seed=1,players,operatives,firstInitiative,turningPoints=4}){
 const s={rng:seed>>>0,tp:0,maxTp:turningPoints,phase:'strategy',order:players.map(p=>p.id),cp:Object.fromEntries(players.map(p=>[p.id,0])),operatives:{},initiative:firstInitiative??players[0].id,passes:0,turn:null,active:null,current:null,mode:null};
 for(const o of operatives)s.operatives[o.id]={...o,maxWounds:o.wounds,order:'conceal',ready:true,spent:0,done:[],counteracted:false,removed:false};
@@ -27,11 +28,12 @@ case'fallBack':return inCr&&!d('reposition')&&!d('charge');
 case'charge':return o.order==='engage'&&!inCr&&!d('reposition')&&!d('dash')&&!d('fallBack');
 case'shoot':return o.order==='engage'&&!inCr&&geo.shootTargets(s,o.id).length>0;
 case'fight':return inCr;default:return false;}};
-function actionOpts(s,o,kind,geo){if(kind==='shoot'){const out=[];for(const t of geo.shootTargets(s,o.id))o.weapons.forEach((w,i)=>{if(w.type==='ranged')out.push({type:s.mode==='counteract'?'counteract':'performAction',kind,operativeId:o.id,weapon:i,target:t});});return out;}
+function actionOpts(s,o,kind,geo){const ty=s.mode==='counteract'?'counteract':'performAction';if(kind==='fight'){const out=[];for(const t of geo.fightTargets(s,o.id))for(const i of meleeIdx(o))out.push({type:ty,kind,operativeId:o.id,weapon:i,target:t});return out;}if(kind==='shoot'){const out=[];for(const t of geo.shootTargets(s,o.id))o.weapons.forEach((w,i)=>{if(w.type==='ranged')out.push({type:s.mode==='counteract'?'counteract':'performAction',kind,operativeId:o.id,weapon:i,target:t});});return out;}
 return[{type:s.mode==='counteract'?'counteract':'performAction',kind,operativeId:o.id}];}
 export function legalActions(s,geo=defaultGeo){
 if(s.phase==='ended')return[];
 if(s.phase==='strategy')return[{type:'passGambit',player:s.turn}];
+if(s.fight)return fightActions(s);
 const p=s.active,out=[];
 if(s.current){const o=s.operatives[s.current];for(const k of Object.keys(ACTIONS))if(canDo(s,o,k,geo))out.push(...actionOpts(s,o,k,geo));out.push({type:'endActivation',operativeId:o.id});return out;}
 const r=readyOps(s,p);
@@ -47,15 +49,19 @@ switch(action.type){
 case'passGambit':s.passes++;ev.push({t:'passGambit',player:s.turn});
 if(s.passes>=s.order.length){s.phase='firefight';s.active=s.initiative;s.mode=null;ev.push({t:'firefight'});if(!anyReady(s))endFirefight(s,ev);else advanceFrom(s,s.active,ev,true);}else s.turn=nextP(s,s.turn);break;
 case'activate':{const o=s.operatives[action.operativeId];o.order=action.order;o.spent=0;o.done=[];s.current=o.id;ev.push({t:'activate',operativeId:o.id,order:o.order});break;}
-case'performAction':{doAction(s,action,ev,geo);break;}
+case'performAction':{doAction(s,action,ev,geo);if(action.kind!=='fight')settle(s,ev);break;}
 case'endActivation':{const o=s.operatives[action.operativeId];o.ready=false;s.current=null;ev.push({t:'expended',operativeId:o.id});afterActivation();break;}
-case'counteract':{const o=s.operatives[action.operativeId];o.counteracted=true;s.mode='counteract';doAction(s,action,ev,geo);s.mode=null;afterActivation();break;}
+case'counteract':{const o=s.operatives[action.operativeId];o.counteracted=true;s.mode='counteract';doAction(s,action,ev,geo);if(action.kind!=='fight'){s.mode=null;afterActivation();}break;}
+case'fightWeapon':{s.fight.dw=action.weapon;rollFight(s,ev,geo);break;}
+case'fightStrike':fightResolve(s,ev,action,false);break;
+case'fightBlock':fightResolve(s,ev,action,true);break;
 case'declineCounteract':advance(s,ev);break;}
 return{state:s,events:ev};}
 function doAction(s,a,ev,geo){const o=s.operatives[a.operativeId];
 if(MOVES.has(a.kind)){const v=geo.validateMove(s,o.id,a.kind,a.path,{counteract:s.mode==='counteract'});if(!v.ok)throw new Error('illegal move: '+v.reason);if(v.end){o.pos={x:v.end[0],y:v.end[1]};ev.push({t:'move',operativeId:o.id,kind:a.kind,cost:v.cost,end:v.end});}}
 if(s.mode!=='counteract'){o.spent+=ACTIONS[a.kind].ap;o.done.push(a.kind);}
 ev.push({t:'action',operativeId:o.id,kind:a.kind});
+if(a.kind==='fight'){const t=s.operatives[a.target];s.fight={attackerId:o.id,defenderId:t.id,aw:a.weapon,dw:null,step:'weapon',counteract:s.mode==='counteract'};const dws=meleeIdx(t);if(dws.length<=1){s.fight.dw=dws.length?dws[0]:null;rollFight(s,ev,geo);}}
 if(a.kind==='shoot'){const w=o.weapons[a.weapon],t=s.operatives[a.target],c=geo.cover(s,o.id,t.id),rng=createRng(s.rng);
 const hit=o.wounds<o.maxWounds/2?w.hit+1:w.hit,acc=(w.wr.find(x=>x.id==='accurate')||{x:0}).x;
 const r=shoot(rng,{atk:w.atk,hit,dmg:w.dmg},{save:t.save,cover:c.cover,obscured:c.obscured},{accurate:acc});s.rng=rng.state;t.wounds-=r.damage;ev.push({t:'shoot',attacker:o.id,target:t.id,...r});}}
@@ -63,3 +69,31 @@ function advance(s,ev){if(!anyReady(s)){endFirefight(s,ev);return;}advanceFrom(s
 function advanceFrom(s,p,ev,stay){let q=stay?p:nextP(s,p);for(let i=0;i<s.order.length;i++){if(readyOps(s,q).length||opponentsReady(s,q)){s.active=q;return;}q=nextP(s,q);}s.active=q;}
 const opponentsReady=(s,p)=>s.order.some(x=>x!==p&&readyOps(s,x).length>0);
 function endFirefight(s,ev){if(s.tp>=s.maxTp){s.phase='ended';ev.push({t:'battleEnded'});}else beginTp(s,ev);}
+function removeDead(s,ev){for(const o of Object.values(s.operatives))if(!o.removed&&o.wounds<=0){o.removed=true;o.ready=false;ev.push({t:'incapacitated',operativeId:o.id});}}
+function settle(s,ev){removeDead(s,ev);const c=s.current&&s.operatives[s.current];if(c&&c.removed){s.current=null;advance(s,ev);}}
+function fightActions(s){const f=s.fight,out=[];
+if(f.step==='weapon'){const d=s.operatives[f.defenderId];for(const i of meleeIdx(d))out.push({type:'fightWeapon',operativeId:d.id,weapon:i});return out;}
+const isA=f.turn===f.attackerId,me=isA?f.a:f.d,opp=isA?f.d:f.a;
+for(const die of['n','c'])if(me[die]>0){out.push({type:'fightStrike',operativeId:f.turn,die});
+for(const b of die==='n'?(opp.n?['n']:[]):['n','c'].filter(k=>opp[k]>0))out.push({type:'fightBlock',operativeId:f.turn,die,blocks:b});}
+return out;}
+function rollFight(s,ev,geo){const f=s.fight,A=s.operatives[f.attackerId],D=s.operatives[f.defenderId],rng=createRng(s.rng);
+const side=(me,opp,wi)=>{if(wi===null)return{n:0,c:0,rolls:[]};const w=me.weapons[wi],inj=me.wounds<me.maxWounds/2,as=geo.assists(s,me.id,opp.id),hit=Math.max(2,w.hit+(inj?1:0)-as),acc=(w.wr.find(x=>x.id==='accurate')||{x:0}).x;
+const rolls=Array.from({length:Math.max(0,w.atk-acc)},()=>rng.d6()),r=classify(rolls,hit);r.n+=Math.min(acc,w.atk);return{n:r.n,c:r.c,rolls,hit,assists:as};};
+f.a=side(A,D,f.aw);f.d=side(D,A,f.dw);s.rng=rng.state;f.step='resolve';f.turn=f.attackerId;
+ev.push({t:'fightRoll',attacker:A.id,defender:D.id,a:{...f.a},d:{...f.d}});stepFight(s,ev);}
+function stepFight(s,ev){const f=s.fight;for(;;){const isA=f.turn===f.attackerId,me=isA?f.a:f.d,opp=isA?f.d:f.a,mine=me.n+me.c,theirs=opp.n+opp.c;
+if(mine&&theirs)return;
+if(mine){const mo=s.operatives[f.turn],oo=s.operatives[isA?f.defenderId:f.attackerId],w=mo.weapons[isA?f.aw:f.dw];
+for(const die of['c','n'])while(me[die]>0){me[die]--;const dmg=w.dmg[die==='n'?0:1];oo.wounds-=dmg;ev.push({t:'fightStrike',operativeId:mo.id,die,damage:dmg,auto:true});if(oo.wounds<=0){endFight(s,ev);return;}}
+endFight(s,ev);return;}
+if(theirs){f.turn=isA?f.defenderId:f.attackerId;continue;}
+endFight(s,ev);return;}}
+function fightResolve(s,ev,a,isBlock){const f=s.fight,isA=a.operativeId===f.attackerId,me=isA?f.a:f.d,opp=isA?f.d:f.a,mo=s.operatives[a.operativeId],oo=s.operatives[isA?f.defenderId:f.attackerId],wi=isA?f.aw:f.dw;
+me[a.die]--;
+if(isBlock){opp[a.blocks]--;ev.push({t:'fightBlock',operativeId:mo.id,die:a.die,blocks:a.blocks});}
+else{const dmg=mo.weapons[wi].dmg[a.die==='n'?0:1];oo.wounds-=dmg;ev.push({t:'fightStrike',operativeId:mo.id,die:a.die,damage:dmg});if(oo.wounds<=0){endFight(s,ev);return;}}
+f.turn=isA?f.defenderId:f.attackerId;stepFight(s,ev);}
+function endFight(s,ev){const f=s.fight;s.fight=null;ev.push({t:'fightEnd',attacker:f.attackerId,defender:f.defenderId});removeDead(s,ev);
+if(f.counteract){s.mode=null;advance(s,ev);return;}
+if(s.operatives[f.attackerId].removed){s.current=null;advance(s,ev);}}
