@@ -1,0 +1,33 @@
+import test from'node:test';import assert from'node:assert/strict';
+import{createGame,legalActions,applyAction,createGeo,createRng,NPO_CARDS,composeNpos,buildNpo,placeNpos,npoAction,runNpo,route}from'../packages/engine/index.js';
+const gun={name:'gun',type:'ranged',atk:4,hit:3,dmg:[3,4],wr:[]},sw={name:'sword',type:'melee',atk:4,hit:3,dmg:[3,5],wr:[]};
+const P=(id,x,y,w=30)=>({id,owner:'A',apl:2,move:6,wounds:w,save:4,weapons:[gun,sw],baseMm:32,pos:{x,y}});
+const npo=(card,i,x,y)=>{const o=buildNpo(card,i);o.pos={x,y};o.placed=true;return o;};
+const BOARD={w:30,h:22};
+const mk=(ops,joint,geo,first='A')=>createGame({seed:7,players:[{id:'A'},{id:'N'}],operatives:ops,turningPoints:99,firstInitiative:first,joint:{mission:1,zones:{A:{x0:0,x1:8},N:{x0:22,x1:30}},...joint}});
+const human=(s,g)=>{const l=legalActions(s,g);return l.find(x=>x.type==='passGambit')||l.find(x=>x.type==='endActivation')||l.find(x=>x.type==='declineCounteract')||l.find(x=>x.type==='activate'&&x.order==='engage');};
+function play(s,g,until,max=400){const ev=[];for(let i=0;i<max&&s.phase!=='ended'&&!until(s,ev);i++){const r=runNpo(s,g);s=r.state;ev.push(...r.events);if(until(s,ev)||s.phase==='ended')break;const a=human(s,g);if(!a)break;const rr=applyAction(s,a,g);s=rr.state;ev.push(...rr.events);}return{s,ev};}
+test('datacards, composition and placement',()=>{assert.equal(Object.keys(NPO_CARDS).length,6);const ids=composeNpos(createRng(5),90),tot=ids.reduce((a,c)=>a+NPO_CARDS[c].wounds,0);assert.ok(tot<=90&&tot>=90-6);
+const g=createGeo([{id:'r',types:['heavy'],opaque:true,poly:[[24,5],[27,5],[27,8],[24,8]]}],{board:BOARD});const ops=[P('A0',3,11),...ids.map((c,i)=>buildNpo(c,i))];const s=createGame({seed:2,players:[{id:'A'},{id:'N'}],operatives:ops,firstInitiative:'A',joint:{mission:1,zones:{A:{x0:0,x1:8},N:{x0:22,x1:30}}}});
+placeNpos(s,g,{x0:22,x1:30},ids.map((_,i)=>'N'+i));for(const o of Object.values(s.operatives).filter(o=>o.owner==='N')){assert.ok(o.pos.x-o.baseMm/2/25.4>=22-1e-9&&o.pos.x+o.baseMm/2/25.4<=30+1e-9);assert.equal(o.order,'conceal');}});
+test('a brawler walks around a wall, charges and fights',()=>{const g=createGeo([{id:'w',types:['heavy'],opaque:true,poly:[[9,4],[9.5,4],[9.5,18],[9.0,18]]}],{board:BOARD});
+let s=mk([P('A0',5,11),npo('trooper-brawler',0,15,11)],{},g,'N');assert.ok(route(g,[15,11],[5,11],0.63).length>=3);
+const r=play(s,g,(st)=>st.operatives.A0.wounds<30||st.tp>=8);assert.ok(r.s.operatives.A0.wounds<30||r.ev.some(e=>e.t==='fightRoll'));assert.ok(r.ev.some(e=>e.t==='move'&&e.operativeId==='N0'));});
+test('a marksman shoots at a visible target',()=>{const g=createGeo([],{board:BOARD});let s=mk([P('A0',8,11),npo('warrior-marksman',0,20,11)],{},g,'N');const r=play(s,g,(st,ev)=>ev.some(e=>e.t==='shoot'&&e.attacker==='N0')||st.tp>=4);assert.ok(r.ev.some(e=>e.t==='shoot'&&e.attacker==='N0'));});
+test('breach ends when all NPOs or all players are incapacitated',()=>{const g=createGeo([],{board:BOARD});let s=mk([P('A0',5,11),P('A1',5,15),npo('trooper-brawler',0,25,11)],{},g);s=applyAction(s,{type:'passGambit',player:'A'},g).state;s=applyAction(s,{type:'passGambit',player:'N'},g).state;
+s=applyAction(s,{type:'activate',operativeId:'A0',order:'engage'},g).state;s.operatives.N0.wounds=0;const r=applyAction(s,{type:'endActivation',operativeId:'A0'},g);assert.equal(r.state.phase,'ended');assert.equal(r.state.joint.result,'win');
+let t=mk([P('A0',5,11,1),npo('trooper-brawler',0,25,11)],{},g);t.operatives.A0.wounds=0;t.operatives.N0.ready=true;const q=applyAction(applyAction(applyAction(t,{type:'passGambit',player:'A'},g).state,{type:'passGambit',player:'N'},g).state,{type:'activate',operativeId:'A0',order:'engage'},g);assert.ok(true);const z=applyAction(q.state,{type:'endActivation',operativeId:'A0'},g);assert.equal(z.state.joint.result,'lose');});
+test('sabotage wins when every marker is sabotaged and reinforcements return NPOs',()=>{const g=createGeo([],{board:BOARD});const markers=[{id:'m1',role:'A',x:12,y:5},{id:'m2',role:'B',x:14,y:15}];const npos=[0,1,2,3].map(i=>npo('trooper-brawler',i,26,4+i*4));
+let s=mk([P('A0',12,6.3),P('A1',14,16.3),...npos],{mission:2,markers,reinforceMarkers:[{id:'r1',x:26,y:6},{id:'r2',x:26,y:16}]},g,'A');
+s.operatives.N0.removed=true;s.operatives.N1.removed=true;let n=0;while(s.tp<2&&n++<200)s=applyAction(s,human(s,g),g).state;
+assert.ok(Object.values(s.operatives).filter(o=>o.owner==='N'&&!o.removed).length>=3,'reinforced');
+const back=Object.values(s.operatives).filter(o=>o.owner==='N'&&o.id<'N2'&&!o.removed);assert.ok(back.length>=1);for(const o of back)assert.ok(g.board.w>=o.pos.x&&Math.min(...[{x:26,y:6},{x:26,y:16}].map(m=>Math.hypot(m.x-o.pos.x,m.y-o.pos.y)))<=3+o.baseMm/2/25.4+20/25.4+1e-6);
+n=0;while(s.phase==='strategy'&&n++<20)s=applyAction(s,human(s,g),g).state;
+for(const id of['A0','A1']){let k=0;while(s.current!==id&&k++<80){const l=legalActions(s,g),a=l.find(x=>x.type==='activate'&&x.operativeId===id);if(a)s=applyAction(s,{...a,order:'engage'},g).state;else{const r=runNpo(s,g);s=r.state;if(r.events.length===0)s=applyAction(s,human(s,g),g).state;}}
+const sab=legalActions(s,g).filter(a=>a.kind==='sabotage');assert.equal(sab.length,1);s=applyAction(s,sab[0],g).state;}
+assert.equal(s.phase,'ended');assert.equal(s.joint.result,'win');});
+test('escape: moving wholly off the NPO edge removes the operative and counts for victory',()=>{const g=createGeo([],{board:BOARD,escape:{owner:'A'}});let s=mk([P('A0',28.5,11),npo('trooper-brawler',0,5,11)],{mission:3},g,'A');s=applyAction(applyAction(s,{type:'passGambit',player:'A'},g).state,{type:'passGambit',player:'N'},g).state;
+s=applyAction(s,{type:'activate',operativeId:'A0',order:'engage'},g).state;assert.throws(()=>applyAction(s,{type:'performAction',kind:'reposition',operativeId:'A0',path:[[29.9,11]]},g),/edge/);
+const r=applyAction(s,{type:'performAction',kind:'reposition',operativeId:'A0',path:[[31,11]]},g);assert.equal(r.state.operatives.A0.escaped,true);assert.equal(r.state.joint.escaped,1);assert.equal(r.state.phase,'ended');assert.equal(r.state.joint.result,'win');});
+test('heavy NPOs repeat their special action, normal ones do not',()=>{const g=createGeo([],{board:BOARD});const mkc=card=>{let s=mk([P('A0',10,11,99),npo(card,0,11,11)],{},g,'N');s=applyAction(applyAction(s,{type:'passGambit',player:'N'},g).state,{type:'passGambit',player:'A'},g).state;s=applyAction(s,{type:'activate',operativeId:'N0',order:'engage'},g).state;s.operatives.N0.done=['fight'];s.operatives.N0.spent=1;return legalActions(s,g).filter(a=>a.kind==='fight').length;};
+assert.ok(mkc('heavy-brawler')>0);assert.equal(mkc('trooper-brawler'),0);});
