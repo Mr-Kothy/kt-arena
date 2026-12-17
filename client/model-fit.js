@@ -1,7 +1,7 @@
 export function fitVerts(mdl,rotQ,place,cmPerIn=2.54){const[ex,ey,ez]=mdl.ext,odd=rotQ%2!==0,sw=odd?ez:ex,sd=odd?ex:ez;
 const sx=place.wCm/cmPerIn/sw,sz=place.hCm/cmPerIn/sd,sy=place.htCm/cmPerIn/ey,a=(place.rot||0)*Math.PI/180,ca=Math.cos(a),sa=Math.sin(a),q=rotQ*Math.PI/2,cq=Math.cos(q),sq=Math.sin(q),out=[];
-for(let i=0;i<mdl.v.length;i+=3){const x=mdl.v[i],y=mdl.v[i+1],z=mdl.v[i+2],rx=x*cq-z*sq,rz=x*sq+z*cq,lx=rx*sx,lz=-rz*sz;out.push([place.x+lx*ca-lz*sa,place.y+lx*sa+lz*ca,y*sy]);}return out;}
-export function viewVerts(mdl,size,cx,cy){const k=size/Math.max(mdl.ext[0],mdl.ext[1],mdl.ext[2]),out=[];for(let i=0;i<mdl.v.length;i+=3)out.push([cx+mdl.v[i]*k,cy-mdl.v[i+2]*k,mdl.v[i+1]*k]);return{verts:out,k};}
+for(let i=0;i<mdl.v.length;i+=3){const x=mdl.v[i],y=mdl.v[i+1],z=mdl.v[i+2],rx=x*cq-z*sq,rz=x*sq+z*cq,lx=rx*sx,lz=rz*sz;out.push([place.x+lx*ca-lz*sa,place.y+lx*sa+lz*ca,y*sy]);}return out;}
+export function viewVerts(mdl,size,cx,cy){const k=size/Math.max(mdl.ext[0],mdl.ext[1],mdl.ext[2]),out=[];for(let i=0;i<mdl.v.length;i+=3)out.push([cx+mdl.v[i]*k,cy+mdl.v[i+2]*k,mdl.v[i+1]*k]);return{verts:out,k};}
 export function fitMismatch(mdl,rotQ,place){const[ex,ey,ez]=mdl.ext,odd=rotQ%2!==0,sw=odd?ez:ex,sd=odd?ex:ez;return{aspect:(sw/sd)/(place.wCm/place.hCm)-1,height:(ey/Math.max(sw,sd))/(place.htCm/Math.max(place.wCm,place.hCm))-1};}
 export function bestRot(mdl,place){const[ex,,ez]=mdl.ext,t=place.wCm/place.hCm,d0=Math.abs(ex/ez/t-1),d1=Math.abs(ez/ex/t-1);return d1<d0?1:0;}
 export function orient(mdl,o){const d=Math.PI/180,y=(o.y||0)*d,p=(o.p||0)*d,q=(o.q||0)*d;if(!y&&!p&&!q)return mdl;

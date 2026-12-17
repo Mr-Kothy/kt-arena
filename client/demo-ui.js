@@ -1,7 +1,7 @@
 
-const LS='kt-arena-volkus-layout-v1',STARTS=[...Array.from({length:5},(_,i)=>({x:3+(i%2)*1.5,y:3.5+i*3.4,r:1})),...Array.from({length:5},(_,i)=>({x:27-(i%2)*1.5,y:3.5+i*3.4,r:1}))];
+const LS='kt-arena-volkus-layout-v1';let STARTS=[],CURMAP='custom';
 const BOARD={w:30,h:22};
-const SLOTS=[['A','Stronghold A','stronghold-a'],['B','Stronghold B','stronghold-b'],['C','Large ruin C','large-ruin-1'],['D','Large ruin D','large-ruin-2'],['E','Small ruin E','small-ruin-1'],['F','Small ruin F','small-ruin-2'],['G','Heavy rubble G','heavy-rubble-1'],['H','Heavy rubble H','heavy-rubble-2'],['I','Light rubble I','light-rubble-1'],['J','Light rubble J','light-rubble-2'],['K','Light rubble K','light-rubble-3'],['L','Doplněk strongholdu L',null],['M','Doplněk strongholdu M',null],['N','Doplněk strongholdu N',null]];
+const SLOTS=[['A','Stronghold A','stronghold-a'],['B','Stronghold B','stronghold-b'],['C','Large ruin C','large-ruin-1'],['D','Large ruin D','large-ruin-2'],['E','Small ruin E','small-ruin-1'],['F','Small ruin F','small-ruin-2'],['G','Heavy rubble G','heavy-rubble-1'],['H','Heavy rubble H','heavy-rubble-2'],['I','Light rubble I','light-rubble-1'],['J','Light rubble J','light-rubble-2'],['K','Light rubble K','light-rubble-3'],['L','Fire step L','fire-step-1'],['M','Fire step M','fire-step-2'],['N','Fire step N','fire-step-3']];
 const GUESS={"A":{"m":"M1","r":0,"y":-2.5,"p":0,"q":0},"B":{"m":"M2","r":0,"y":0,"p":0,"q":0},"C":{"m":"M9","r":0,"y":2.5,"p":0,"q":0},"D":{"m":"M3","r":0,"y":0.5,"p":0,"q":0},"E":{"m":"M5","r":0,"y":0,"p":0,"q":0},"F":{"m":"M6","r":0,"y":0,"p":0,"q":0},"G":{"m":"M7","r":0,"y":84.5,"p":0,"q":0},"H":{"m":"M10","r":0,"y":144.5,"p":0,"q":0},"I":{"m":"M11","r":0,"y":28.5,"p":0,"q":0},"J":{"m":"M4","r":0,"y":-7.5,"p":0,"q":0},"K":{"m":"M14","r":0,"y":170.5,"p":0,"q":0},"L":{"m":"M8","r":0,"y":158.5,"p":0,"q":0},"M":{"m":"M12","r":0,"y":121.5,"p":0,"q":0},"N":{"m":"M13","r":0,"y":-47,"p":0,"q":0}};
 const defMap=()=>JSON.parse(JSON.stringify(GUESS));
 const fixMap=m=>{for(const s of SLOTS){const e=m[s[0]];e.r=e.r||0;e.y=e.y||0;e.p=e.p||0;e.q=e.q||0;}return m;};
@@ -9,17 +9,22 @@ const omCache=new Map();const OM=e=>{const k=e.m+'|'+e.y+'|'+e.p+'|'+e.q;let o=o
 function loadMap(){try{const j=JSON.parse(localStorage.getItem(LS+'-models'));if(j&&j.map&&SLOTS.every(s=>j.map[s[0]])){fixMap(j.map);return j;}}catch(e){}return{map:defMap(),show:true};}
 const MD=loadMap();let MAP=MD.map,SHOWM=MD.show,selSlot='A',thumbs={};
 function saveMap(){try{localStorage.setItem(LS+'-models',JSON.stringify({map:MAP,show:SHOWM}));}catch(e){}}
-function loadLayout(){try{const j=JSON.parse(localStorage.getItem(LS));if(Array.isArray(j)&&j.length===VOLKUS.features.length)return j;}catch(e){}return JSON.parse(JSON.stringify(VOLKUS.layout));}
-function loadObj(){try{const j=JSON.parse(localStorage.getItem(LS+'-obj'));if(Array.isArray(j)&&j.length===3)return j;}catch(e){}return JSON.parse(JSON.stringify(VOLKUS.objectives));}
-function saveLayout(){try{localStorage.setItem(LS,JSON.stringify(LAYOUT));localStorage.setItem(LS+'-obj',JSON.stringify(OBJ));}catch(e){}}
+function loadLayout(){try{const mp=localStorage.getItem(LS+'-map'),m=VOLKUS.maps.find(x=>x.id===mp);if(m){CURMAP=mp;return JSON.parse(JSON.stringify(m.layout));}const j=JSON.parse(localStorage.getItem(LS));if(Array.isArray(j)&&j.length===VOLKUS.features.length)return j;}catch(e){}return JSON.parse(JSON.stringify(VOLKUS.layout));}
+function loadObj(){try{const m=VOLKUS.maps.find(x=>x.id===CURMAP);if(m)return JSON.parse(JSON.stringify(m.objectives));const j=JSON.parse(localStorage.getItem(LS+'-obj'));if(Array.isArray(j)&&j.length===3)return j;}catch(e){}return JSON.parse(JSON.stringify(VOLKUS.objectives));}
+function saveLayout(){try{localStorage.setItem(LS,JSON.stringify(LAYOUT));localStorage.setItem(LS+'-obj',JSON.stringify(OBJ));localStorage.setItem(LS+'-map',CURMAP);}catch(e){}}
 let gameKind='pvp',JM=1,LAYOUT=loadLayout(),OBJ=loadObj(),CRIT=0,TERRAIN,geo,problems=[],objProblems=[],mode='game',selId=null,selObj=null,edDrag=null;
-function rebuild(){TERRAIN=buildTerrain(VOLKUS,LAYOUT);geo=createGeo(TERRAIN,{board:BOARD,escape:gameKind==='joint'&&JM===3?{owner:'A'}:undefined});problems=validateLayout(VOLKUS,LAYOUT,BOARD,STARTS);objProblems=validateObjectives(OBJ,BOARD,TERRAIN);}
+function computeStarts(){const bl=TERRAIN.filter(t=>!t.types.includes('insignificant')),clear=(x,y,m)=>bl.every(t=>!inPoly([x,y],t.poly)&&ptPoly([x,y],t.poly)>m),out=[];
+for(const side of['A','B']){const xs=side==='A'?[1.3,2.4,3.5,4.6]:[28.7,27.6,26.5,25.4],cand=[];for(const x of xs)for(let y=1.3;y<=20.8;y+=0.5)cand.push([x,y]);const chosen=[];
+for(let i=0;i<5;i++){const ty=3.5+i*4,tx=side==='A'?3:27;let best=null;for(const[m,sp]of[[1.0,2.2],[0.5,1.8]]){for(const[x,y]of cand){if(!clear(x,y,m)||chosen.some(c=>Math.hypot(c[0]-x,c[1]-y)<sp))continue;const d=Math.hypot(x-tx,(y-ty)*0.6);if(!best||d<best[0])best=[d,x,y];}if(best)break;}if(best)chosen.push([best[1],best[2]]);}
+chosen.forEach(c=>out.push({x:c[0],y:c[1],r:1,side}));}return out;}
+const SS=(s,i)=>STARTS.filter(q=>q.side===s)[i]||{x:s==='A'?3:27,y:3.5+i*3.4};
+function rebuild(){TERRAIN=buildTerrain(VOLKUS,LAYOUT);STARTS=computeStarts();geo=createGeo(TERRAIN,{board:BOARD,escape:gameKind==='joint'&&JM===3?{owner:'A'}:undefined});problems=CURMAP==='custom'?validateLayout(VOLKUS,LAYOUT,BOARD,[]):[];objProblems=CURMAP==='custom'?validateObjectives(OBJ,BOARD,TERRAIN):[];}
 rebuild();
 const pick=(team,id,names)=>{const t=team.operatives.find(o=>o.id===id);return{...t,weapons:names?t.weapons.filter(w=>names.includes(w.name)):t.weapons};};
 function playerOps(){const ops=[];
 const add=(owner,t,i,x,y)=>ops.push({id:owner+i,owner,typeId:t.id,name:t.name.replace('Sanctifier ','').replace('Canoptek ','').replace('Macrocyte ',''),apl:t.apl,move:t.move,save:t.save,wounds:t.wounds,baseMm:t.baseMm,weapons:t.weapons,pos:{x,y}});
-[pick(SANCT,'confessor'),pick(SANCT,'cherub'),pick(SANCT,'missionary',['Ministorum flamer','Chainsword','Gun butt']),pick(SANCT,'persecutor'),pick(SANCT,'preacher')].forEach((t,i)=>add('A',t,i,3+(i%2)*1.5,3.5+i*3.4));
-if(gameKind==='pvp')[pick(CANOP,'geomancer'),pick(CANOP,'tomb-crawler',['Twin gauss reapers (focused)','Twin gauss reapers (sweeping)','Claws']),pick(CANOP,'warrior',['Gauss scalpel','Claws & tail']),pick(CANOP,'warrior',['Gauss scalpel','Claws & tail']),pick(CANOP,'accelerator')].forEach((t,i)=>add('B',t,i,27-(i%2)*1.5,3.5+i*3.4));
+[pick(SANCT,'confessor'),pick(SANCT,'cherub'),pick(SANCT,'missionary',['Ministorum flamer','Chainsword','Gun butt']),pick(SANCT,'persecutor'),pick(SANCT,'preacher')].forEach((t,i)=>add('A',t,i,SS('A',i).x,SS('A',i).y));
+if(gameKind==='pvp')[pick(CANOP,'geomancer'),pick(CANOP,'tomb-crawler',['Twin gauss reapers (focused)','Twin gauss reapers (sweeping)','Claws']),pick(CANOP,'warrior',['Gauss scalpel','Claws & tail']),pick(CANOP,'warrior',['Gauss scalpel','Claws & tail']),pick(CANOP,'accelerator')].forEach((t,i)=>add('B',t,i,SS('B',i).x,SS('B',i).y));
 return ops;}
 function setup(){if(gameKind==='joint')return setupJoint();
 return createGame({seed:(Date.now()%1000000)|0,players:[{id:'A'},{id:'B'}],operatives:playerOps(),turningPoints:4,firstInitiative:'A',mission:{markers:JSON.parse(JSON.stringify(OBJ)),critOp:CRIT||undefined}});}
@@ -43,10 +48,10 @@ function npoTurn(){if(!S.joint)return;const before=snap(),r=runNpo(S,geo);S=r.st
 function doApply(a){const before=snap(),now=performance.now();
 try{const r=applyAction(S,a,geo);S=r.state;absorb(r.events,before,now);npoTurn();msg='';}catch(err){msg='Nelze: '+err.message;}pend=null;path=[];render();}
 const W=780,H=572,FOC=640,V3={sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm:a=>{const l=Math.hypot(...a)||1;return a.map(x=>x/l);}};
-const CAM0={yaw:0,pitch:0.85,dist:36},CAM={...CAM0,T:[15,11,0]};
+const CAM0={yaw:Math.PI,pitch:0.85,dist:36},CAM={...CAM0,T:[15,11,0]};
 const img=cx.createImageData(W,H),buf32=new Uint32Array(img.data.buffer),zb=new Float32Array(W*H);
 let dirty=true,anim={},fx=[],drag=false;
-function basis(){const cp=Math.cos(CAM.pitch),T=CAM.T,eye=[T[0]+CAM.dist*cp*Math.sin(CAM.yaw),T[1]-CAM.dist*cp*Math.cos(CAM.yaw),T[2]+CAM.dist*Math.sin(CAM.pitch)];const f=V3.norm(V3.sub(T,eye)),r=V3.norm(V3.cross(f,[0,0,1])),u=V3.cross(r,f);return{eye,f,r,u};}
+function basis(){const cp=Math.cos(CAM.pitch),T=CAM.T,eye=[T[0]+CAM.dist*cp*Math.sin(CAM.yaw),T[1]-CAM.dist*cp*Math.cos(CAM.yaw),T[2]+CAM.dist*Math.sin(CAM.pitch)];const f=V3.norm(V3.sub(T,eye)),r0=V3.norm(V3.cross(f,[0,0,1])),u=V3.cross(r0,f),r=r0.map(x=>-x);return{eye,f,r,u};}
 function proj(P,B){const v=V3.sub(P,B.eye),z=V3.dot(v,B.f);return[W/2+FOC*V3.dot(v,B.r)/z,H/2-FOC*V3.dot(v,B.u)/z,z];}
 function unproj(sx,sy,B){const d=[0,1,2].map(i=>B.f[i]+(sx-W/2)/FOC*B.r[i]-(sy-H/2)/FOC*B.u[i]),t=-B.eye[2]/d[2];return[B.eye[0]+t*d[0],B.eye[1]+t*d[1]];}
 const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
@@ -72,7 +77,7 @@ cx.strokeStyle='#f84';cx.setLineDash([5,5]);for(const[a,b]of[[[10,11],[20,11]],[
 cx.fillStyle='#fff';cx.font='bold 14px sans-serif';cx.textAlign='left';cx.fillText(sl.m+'  rozměry '+m.ext.map(v=>v.toFixed(2)).join(' x ')+' (x, výška, hloubka) | natočení yaw '+sl.y.toFixed(1)+'° sklon '+sl.p+'° naklopení '+sl.q+'°',10,22);cx.font='12px sans-serif';cx.fillText('azurový obdélník = půdorys modelu, oranžové čáry = osy stolu',10,40);return;}buf32.fill(0xff140f0f);zb.fill(0);
 prism([[0,0],[30,0],[30,22],[0,22]],-0.6,-0.001,[70,50,35],B);
 for(let i=0;i<30;i++)for(let j=0;j<22;j++)face([[i,j,0],[i+1,j,0],[i+1,j+1,0],[i,j+1,0]],((i+j)&1)?[76,76,62]:[68,68,56],B);
-const TC={stronghold:[140,112,88],'large-ruin':[130,108,90],'small-ruin':[150,128,100],'heavy-rubble':[132,126,110],'light-rubble':[140,140,106]};
+const TC={stronghold:[140,112,88],'large-ruin':[130,108,90],'small-ruin':[150,128,100],'heavy-rubble':[132,126,110],'light-rubble':[140,140,106],'fire-step':[120,130,140]};
 for(const t of TERRAIN){const sl=SHOWM&&SLOTS.find(s=>s[2]===t.id),mm=sl&&MODELS[MAP[sl[0]].m]&&OM(MAP[sl[0]]);if(mm){const f=VOLKUS.features.find(x=>x.id===t.id),pl0=placementOf(f,layoutEntry(t.id)),V=fitVerts(mm,(bestRot(mm,pl0)+MAP[sl[0]].r)%4,pl0),col=TC[t.featureType]||[130,120,100];for(let i=0;i<mm.t.length;i+=3)face([V[mm.t[i]],V[mm.t[i+1]],V[mm.t[i+2]]],col,B);}else prism(t.poly,0,t.h,TC[t.featureType]||[130,120,100],B);}
 const MKS=S.mission?S.mission.markers:(S.joint?S.joint.markers:[]);for(const mk of(S.joint&&S.joint.reinforceMarkers||[]))prism(circ(mk.x,mk.y,0.5,12),0,0.08,[170,90,200],B);
 for(const mk of MKS){const c=markerControl(S,geo,mk);prism(circ(mk.x,mk.y,MARKER_R,20),0,0.08,c==='A'?[232,195,74]:c==='B'?[74,194,122]:[150,150,160],B);}
@@ -137,8 +142,9 @@ add(btn('Obnovit výchozí přiřazení',()=>{MAP=defMap();MD.map=MAP;saveMap();
 const ta=document.createElement('textarea');ta.rows=4;ta.style.width='100%';add(btn('Export přiřazení (JSON)',()=>{ta.value=JSON.stringify(MAP);}));add(ta);
 add(btn('Import přiřazení z pole',()=>{try{const j=JSON.parse(ta.value);if(!SLOTS.every(s=>j[s[0]]&&MODELS[j[s[0]].m]))throw new Error('neplatný formát');MAP=fixMap(j);MD.map=MAP;saveMap();render();}catch(err){const d=document.createElement('div');d.className='err';d.textContent='Import selhal: '+err.message;add(d);}}));
 add(btn('Zpět do hry',()=>startKind(gameKind),'ok'));}
+let keepMap=false;function syncMap(){const s=el('msel');if(s)s.value=CURMAP;}
 function layoutEntry(id){return LAYOUT.find(l=>l.id===id);}
-function changed(){rebuild();saveLayout();render();}
+function changed(){if(!keepMap)CURMAP='custom';keepMap=false;syncMap();rebuild();saveLayout();render();}
 function renderEditor(P,add,h){h('Editor terénu Volkus – táhni kus myší, rozměry jsou předběžné');
 const note=document.createElement('div');note.textContent='Modré kroužky = výchozí pozice operativců. Červený okraj = překryv, kus mimo stůl nebo blokovaná pozice.';note.style.fontSize='12px';note.style.color='#aaa';add(note);
 if(problems.length){h('Problémy ('+problems.length+')');for(const p of problems){const d=document.createElement('div');d.className='err';d.textContent=p.id+': '+(p.kind==='overlap'?'překryv s '+p.other:p.kind==='outside'?'mimo stůl':'blokuje výchozí pozici');add(d);}}else{const d=document.createElement('div');d.textContent='Rozložení terénu je v pořádku.';add(d);}
@@ -151,13 +157,13 @@ if(selId){const f=VOLKUS.features.find(x=>x.id===selId),e=layoutEntry(selId),q=p
 const field=(label,key,val,step)=>{const w=document.createElement('div');const l=document.createElement('span');l.textContent=label+' ';const i=document.createElement('input');i.type='number';i.step=step;i.value=val;i.style.width='80px';i.onchange=()=>{const v=parseFloat(i.value);if(!isFinite(v))return;e[key]=v;changed();};w.appendChild(l);w.appendChild(i);add(w);};
 field('x (palce)','x',+q.x.toFixed(2),0.1);field('y (palce)','y',+q.y.toFixed(2),0.1);field('otočení (°)','rot',q.rot,5);field('šířka (cm)','wCm',q.wCm,0.5);field('hloubka (cm)','hCm',q.hCm,0.5);field('výška (cm)','htCm',q.htCm,0.5);
 add(btn('Otočit −15°',()=>{e.rot=((e.rot||0)-15+360)%360;changed();}));add(btn('Otočit +15°',()=>{e.rot=((e.rot||0)+15)%360;changed();}));add(btn('Otočit +90°',()=>{e.rot=((e.rot||0)+90)%360;changed();}));}
-h('Rozložení');add(btn('Obnovit výchozí rozložení',()=>{LAYOUT=JSON.parse(JSON.stringify(VOLKUS.layout));OBJ=JSON.parse(JSON.stringify(VOLKUS.objectives));selId=null;selObj=null;changed();}));
+h('Rozložení');add(btn('Obnovit výchozí rozložení',()=>{CURMAP='custom';LAYOUT=JSON.parse(JSON.stringify(VOLKUS.layout));OBJ=JSON.parse(JSON.stringify(VOLKUS.objectives));selId=null;selObj=null;changed();}));
 const ta=document.createElement('textarea');ta.rows=5;ta.style.width='100%';ta.placeholder='JSON rozložení pro import';
 add(btn('Export JSON (zobrazit a stáhnout)',()=>{const s=JSON.stringify({layout:LAYOUT,objectives:OBJ},null,1);ta.value=s;try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'application/json'}));a.download='volkus-layout.json';a.click();}catch(err){}}));
 add(ta);add(btn('Import JSON z pole',()=>{try{const raw=JSON.parse(ta.value),j=Array.isArray(raw)?raw:raw.layout,ob=Array.isArray(raw)?null:raw.objectives;if(!Array.isArray(j)||j.some(x=>!VOLKUS.features.some(f=>f.id===x.id)||!isFinite(x.x)||!isFinite(x.y)))throw new Error('neplatný formát');if(ob&&(!Array.isArray(ob)||ob.length!==3||ob.some(x=>!x.id||!x.role||!isFinite(x.x)||!isFinite(x.y))))throw new Error('neplatné cíle');LAYOUT=j;if(ob)OBJ=ob;msg='';changed();}catch(err){const d=document.createElement('div');d.className='err';d.textContent='Import selhal: '+err.message;add(d);}}));
 add(btn('Hrát na tomto terénu',()=>setMode('game'),'ok'));}
 function enterModels(){mode='models';pend=null;path=[];ensureThumbs();Object.assign(CAM,{yaw:0.6,pitch:0.55,dist:18});modelCam(MAP[selSlot].m,MAP[selSlot]);render();}
-function setMode(m){mode=m;CAM.T=[15,11,0];pend=null;path=[];selId=null;selObj=null;rebuild();S=setup();log=[];msg='';npoTurn();if(m==='editor')Object.assign(CAM,{yaw:0,pitch:1.5,dist:38});else if(problems.length)msg='Pozor: rozložení má '+problems.length+' problém(ů), hra může fungovat divně.';render();}
+function setMode(m){mode=m;CAM.T=[15,11,0];pend=null;path=[];selId=null;selObj=null;rebuild();S=setup();log=[];msg='';npoTurn();if(m==='editor')Object.assign(CAM,{yaw:Math.PI,pitch:1.5,dist:38});else if(problems.length)msg='Pozor: rozložení má '+problems.length+' problém(ů), hra může fungovat divně.';render();}
 
 const ptr=new Map();let mv0=0,pd=0;
 const ground=e=>{const r=cv.getBoundingClientRect();return unproj((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height,basis());};
@@ -173,12 +179,14 @@ const up=e=>{if(edDrag){edDrag=null;ptr.delete(e.pointerId);saveLayout();render(
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{ptr.delete(e.pointerId);drag=false;});
 cv.addEventListener('wheel',e=>{e.preventDefault();CAM.dist=Math.min(60,Math.max(7,CAM.dist*Math.exp(e.deltaY*0.001)));dirty=true;},{passive:false});
 el('v3d').onclick=()=>{Object.assign(CAM,CAM0);dirty=true;};
-el('v2d').onclick=()=>{Object.assign(CAM,{yaw:0,pitch:1.5,dist:38});dirty=true;};
+el('v2d').onclick=()=>{Object.assign(CAM,{yaw:Math.PI,pitch:1.5,dist:38});dirty=true;};
 el('vrot').onclick=()=>{CAM.yaw+=Math.PI/2;dirty=true;};
 const startKind=(k,m)=>{gameKind=k;JM=m||JM;mode='game';CAM.T=[15,11,0];Object.assign(CAM,CAM0);rebuild();pend=null;path=[];S=setup();log=[];msg='';anim={};fx=[];npoTurn();render();};
 el('mmod').onclick=()=>{if(!Object.keys(MODELS).length){msg='Modely nejsou nahrané: spusť node tools/decimate-obj.mjs <složka s OBJ> a znovu sestav demo.';render();return;}enterModels();};el('medit').onclick=()=>setMode('editor');el('mgame').onclick=()=>startKind(gameKind);
 el('kpvp').onclick=()=>startKind('pvp');el('kj1').onclick=()=>startKind('joint',1);el('kj2').onclick=()=>startKind('joint',2);el('kj3').onclick=()=>startKind('joint',3);
 el('reset').onclick=()=>startKind(gameKind);
+const ms=el('msel');ms.innerHTML='<option value="custom">Mapa: vlastní / ilustrační</option>'+VOLKUS.maps.map(m=>'<option value="'+m.id+'">'+m.name+'</option>').join('');ms.value=CURMAP;
+ms.onchange=()=>{const m=VOLKUS.maps.find(x=>x.id===ms.value);if(m){LAYOUT=JSON.parse(JSON.stringify(m.layout));OBJ=JSON.parse(JSON.stringify(m.objectives));CURMAP=m.id;keepMap=true;}else{CURMAP='custom';try{const j=JSON.parse(localStorage.getItem(LS+'-custom'));LAYOUT=Array.isArray(j)&&j.length===VOLKUS.features.length?j:JSON.parse(JSON.stringify(VOLKUS.layout));}catch(e){LAYOUT=JSON.parse(JSON.stringify(VOLKUS.layout));}OBJ=JSON.parse(JSON.stringify(VOLKUS.objectives));keepMap=true;}selId=null;selObj=null;changed();startKind(gameKind);};
 render();
 
 requestAnimationFrame(loop);
