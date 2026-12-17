@@ -1,0 +1,19 @@
+{
+ "note": "Assignment and orientation of kit pieces A-N (official manual) to decimated OBJ models M1-M14, confirmed by the project owner 2026-12-17. Every model is used exactly once. y = yaw in degrees.",
+ "slots": {
+  "A": {"m": "M1", "r": 0, "y": -2.5, "p": 0, "q": 0},
+  "B": {"m": "M2", "r": 0, "y": 0, "p": 0, "q": 0},
+  "C": {"m": "M9", "r": 0, "y": 2.5, "p": 0, "q": 0},
+  "D": {"m": "M3", "r": 0, "y": 0.5, "p": 0, "q": 0},
+  "E": {"m": "M5", "r": 0, "y": 0, "p": 0, "q": 0},
+  "F": {"m": "M6", "r": 0, "y": 0, "p": 0, "q": 0},
+  "G": {"m": "M7", "r": 0, "y": 84.5, "p": 0, "q": 0},
+  "H": {"m": "M10", "r": 0, "y": 144.5, "p": 0, "q": 0},
+  "I": {"m": "M11", "r": 0, "y": 28.5, "p": 0, "q": 0},
+  "J": {"m": "M4", "r": 0, "y": -7.5, "p": 0, "q": 0},
+  "K": {"m": "M14", "r": 0, "y": 170.5, "p": 0, "q": 0},
+  "L": {"m": "M8", "r": 0, "y": 158.5, "p": 0, "q": 0},
+  "M": {"m": "M12", "r": 0, "y": 121.5, "p": 0, "q": 0},
+  "N": {"m": "M13", "r": 0, "y": -47, "p": 0, "q": 0}
+ }
+}

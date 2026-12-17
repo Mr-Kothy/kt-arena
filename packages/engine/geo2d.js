@@ -1,4 +1,4 @@
-const MM=25.4;
+const MM=25.4,OBJ_R=20/25.4;
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
 const ccw=(a,b,c)=>(c[1]-a[1])*(b[0]-a[0])-(b[1]-a[1])*(c[0]-a[0]);
 const segX=(p,q,r,s)=>{const d1=ccw(p,q,r),d2=ccw(p,q,s),d3=ccw(r,s,p),d4=ccw(r,s,q);return((d1>0&&d2<0)||(d1<0&&d2>0))&&((d3>0&&d4<0)||(d3<0&&d4>0));};
@@ -38,27 +38,31 @@ let lim=kind==='dash'?3:kind==='charge'?mv+2:mv;if(mo.counteract)lim=Math.min(li
 const from=[a.pos.x,a.pos.y],r=base(a).r,others=alive(s,a),enemies=others.filter(x=>x.owner!==a.owner);
 let p=from,cost=0;
 for(const q of path){cost+=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])-EPS);
-if(opts.board&&(q[0]<r-EPS||q[1]<r-EPS||q[0]>opts.board.w-r+EPS||q[1]>opts.board.h-r+EPS))return{ok:false,reason:'outside killzone'};
+const esc=opts.escape&&a.owner===opts.escape.owner;
+if(opts.board&&(q[0]<r-EPS||q[1]<r-EPS||q[0]>opts.board.w-r+EPS||q[1]>opts.board.h-r+EPS)&&!(esc&&q[1]>=r-EPS&&q[1]<=opts.board.h-r+EPS&&q[0]>=r-EPS&&q[0]<=opts.board.w+4))return{ok:false,reason:'outside killzone'};
 for(const t of terrain)if(blocksMove(t)&&segPoly(p,q,t.poly)<r-EPS)return{ok:false,reason:'blocked by terrain '+t.id};
 for(const e of enemies)if(ptSeg([e.pos.x,e.pos.y],p,q)<r+base(e).r-EPS)return{ok:false,reason:'blocked by enemy '+e.id};
 p=q;}
 for(const t of terrain)if(t.types.includes('accessible')&&path.some((q,i)=>{const s0=i?path[i-1]:from;return polyX(s0,q,t.poly)||inPoly(q,t.poly);}))cost+=1;
 if(cost>lim)return{ok:false,reason:'too far: '+cost+' > '+lim,cost};
 const end=path[path.length-1];
-for(const o of others)if(Math.hypot(end[0]-o.pos.x,end[1]-o.pos.y)<r+base(o).r-EPS)return{ok:false,reason:'overlaps '+o.id};
+const escaped=!!(opts.escape&&a.owner===opts.escape.owner&&opts.board&&end[0]>opts.board.w-r+EPS);
+if(escaped&&end[0]-r<opts.board.w-EPS)return{ok:false,reason:'partly over the killzone edge'};
+for(const o of others)if(!escaped&&Math.hypot(end[0]-o.pos.x,end[1]-o.pos.y)<r+base(o).r-EPS)return{ok:false,reason:'overlaps '+o.id};
 const sm=samples(from,path),friends=others.filter(x=>x.owner===a.owner);
 const startCr=e=>friends.some(f=>controlRange(f,e));
 const entered=new Set();
 if(kind==='reposition'||kind==='dash'){for(const e of enemies){if(startCr(e))continue;if(sm.some(pt=>crAt(s,a,pt,e)))return{ok:false,reason:'enters control range of '+e.id};}}
 if(kind==='charge'){for(const e of enemies){if(startCr(e))continue;let inside=false;for(const pt of sm){const c=crAt(s,a,pt,e);if(c)inside=true;else if(inside)return{ok:false,reason:'leaves control range of '+e.id};}}}
-const endIn=enemies.some(e=>crAt(s,a,end,e));
+const endIn=!escaped&&enemies.some(e=>crAt(s,a,end,e));
 if(kind==='charge'&&!endIn)return{ok:false,reason:'charge must end in control range'};
 if(kind!=='charge'&&endIn)return{ok:false,reason:'cannot finish in control range'};
-return{ok:true,cost,end};};
+return{ok:true,cost,end,escaped};};
 const assists=(s,fid,oid)=>{const f=s.operatives[fid],o=s.operatives[oid];return alive(s,f).filter(x=>x.owner===f.owner&&controlRange(x,o)&&!enemiesOf(s,x).some(e=>e.id!==oid&&controlRange(x,e))).length;};
+const contests=(s,oid,mk)=>{const a=s.operatives[oid],A=base(a);if(Math.hypot(A.c[0]-mk.x,A.c[1]-mk.y)-A.r-OBJ_R>1)return false;return!blocks(A.c,[mk.x,mk.y],A,{c:[mk.x,mk.y],r:OBJ_R});};
 const distance=(s,aid,bid)=>gap(base(s.operatives[aid]),base(s.operatives[bid]));
 const within=(s,pid,x,ex=[])=>{const p=s.operatives[pid];return alive(s,p).filter(o=>!ex.includes(o.id)&&distance(s,pid,o.id)<=x&&visible(p,o)).map(o=>o.id);};
-return{visible,controlRange,cover,validateMove,assists,distance,within,
+return{visible,controlRange,cover,validateMove,assists,distance,within,contests,terrain,board:opts.board,
 inEnemyControlRange:(s,id)=>{const a=s.operatives[id];return enemiesOf(s,a).some(e=>controlRange(a,e));},
 fightTargets:(s,id)=>{const a=s.operatives[id];return enemiesOf(s,a).filter(e=>controlRange(a,e)).map(e=>e.id);},
 shootTargets:(s,id,so={})=>{const a=s.operatives[id];return enemiesOf(s,a).filter(t=>{if(!visible(a,t))return false;
