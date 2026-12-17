@@ -1,0 +1,13 @@
+import test from'node:test';import assert from'node:assert/strict';
+import{buildTerrain,validateLayout,placementPolygon,placementOf,createGeo}from'../packages/engine/index.js';
+import vk from'../content/kt3/killzones/volkus.js';
+const starts=[...Array.from({length:5},(_,i)=>({x:3+(i%2)*1.5,y:3.5+i*3.4,r:1})),...Array.from({length:5},(_,i)=>({x:27-(i%2)*1.5,y:3.5+i*3.4,r:1}))];
+test('default Volkus layout has all 11 features and is valid',()=>{assert.equal(vk.layout.length,11);assert.equal(new Set(vk.layout.map(l=>l.id)).size,11);assert.deepEqual(validateLayout(vk,vk.layout,{w:30,h:22},starts),[]);});
+test('polygon matches footprint and rotation swaps sides',()=>{const f=vk.features[0],p=placementOf(f,{x:10,y:10,rot:0}),a=placementPolygon(p),w=a[1][0]-a[0][0],h=a[2][1]-a[1][1];
+assert.ok(Math.abs(w-18/2.54)<1e-9&&Math.abs(h-13/2.54)<1e-9);const b=placementPolygon({...p,rot:90}),w2=Math.max(...b.map(q=>q[0]))-Math.min(...b.map(q=>q[0]));assert.ok(Math.abs(w2-13/2.54)<1e-9);});
+test('validation finds overlaps, outside pieces and blocked starts',()=>{const l=structuredClone(vk.layout);l[1].x=l[0].x;l[1].y=l[0].y;l[2].x=-5;l[3].x=3;l[3].y=3.5;const r=validateLayout(vk,l,{w:30,h:22},starts);
+assert.ok(r.some(x=>x.kind==='overlap'));assert.ok(r.some(x=>x.kind==='outside'&&x.id==='large-ruin-1'));assert.ok(r.some(x=>x.kind==='blocks-start'));});
+test('terrain objects carry rules, heights and work with the geometry',()=>{const t=buildTerrain(vk,vk.layout);assert.equal(t.length,11);const sh=t.find(x=>x.id==='stronghold-a'),lr=t.find(x=>x.id==='light-rubble-1');
+assert.deepEqual([sh.types,sh.opaque],[['heavy'],true]);assert.deepEqual([lr.types,lr.opaque],[['light'],false]);assert.ok(Math.abs(sh.h-15/2.54)<1e-9);
+const geo=createGeo(t,{board:{w:30,h:22}}),s={operatives:{A:{id:'A',owner:'A',pos:{x:2,y:6.5},baseMm:32,wounds:5,maxWounds:5},B:{id:'B',owner:'B',pos:{x:17,y:6.5},baseMm:32,wounds:5,maxWounds:5}}};
+assert.equal(geo.visible(s.operatives.A,s.operatives.B),false);const v=geo.validateMove(s,'A','reposition',[[7,6.5]]);assert.equal(v.ok,false);assert.match(v.reason,/terrain/);});
