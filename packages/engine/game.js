@@ -1,6 +1,7 @@
 import{createRng}from'./rng.js';import{shoot}from'./dice.js';
 export const ACTIONS={reposition:{ap:1},dash:{ap:1},fallBack:{ap:2},charge:{ap:1},shoot:{ap:1},fight:{ap:1,todo:true},pickUpMarker:{ap:1,todo:true},placeMarker:{ap:1,todo:true}};
-export const defaultGeo={inEnemyControlRange:()=>false,shootTargets:()=>[],fightTargets:()=>[],cover:()=>({cover:false,obscured:false})};
+export const defaultGeo={validateMove:()=>({ok:true}),inEnemyControlRange:()=>false,shootTargets:()=>[],fightTargets:()=>[],cover:()=>({cover:false,obscured:false})};
+const MOVES=new Set(['reposition','dash','fallBack','charge']);
 const ops=(s,p)=>Object.values(s.operatives).filter(o=>o.owner===p&&!o.removed);
 const readyOps=(s,p)=>ops(s,p).filter(o=>o.ready);
 const nextP=(s,p)=>s.order[(s.order.indexOf(p)+1)%s.order.length];
@@ -51,7 +52,9 @@ case'endActivation':{const o=s.operatives[action.operativeId];o.ready=false;s.cu
 case'counteract':{const o=s.operatives[action.operativeId];o.counteracted=true;s.mode='counteract';doAction(s,action,ev,geo);s.mode=null;afterActivation();break;}
 case'declineCounteract':advance(s,ev);break;}
 return{state:s,events:ev};}
-function doAction(s,a,ev,geo){const o=s.operatives[a.operativeId];if(s.mode!=='counteract'){o.spent+=ACTIONS[a.kind].ap;o.done.push(a.kind);}
+function doAction(s,a,ev,geo){const o=s.operatives[a.operativeId];
+if(MOVES.has(a.kind)){const v=geo.validateMove(s,o.id,a.kind,a.path,{counteract:s.mode==='counteract'});if(!v.ok)throw new Error('illegal move: '+v.reason);if(v.end){o.pos={x:v.end[0],y:v.end[1]};ev.push({t:'move',operativeId:o.id,kind:a.kind,cost:v.cost,end:v.end});}}
+if(s.mode!=='counteract'){o.spent+=ACTIONS[a.kind].ap;o.done.push(a.kind);}
 ev.push({t:'action',operativeId:o.id,kind:a.kind});
 if(a.kind==='shoot'){const w=o.weapons[a.weapon],t=s.operatives[a.target],c=geo.cover(s,o.id,t.id),rng=createRng(s.rng);
 const hit=o.wounds<o.maxWounds/2?w.hit+1:w.hit,acc=(w.wr.find(x=>x.id==='accurate')||{x:0}).x;
