@@ -22,9 +22,9 @@ const alive=(s,o)=>Object.values(s.operatives).filter(x=>!x.removed&&x.id!==o.id
 const visible=(a,b)=>{const A=base(a),B=base(b);return[B.c,...ring(B)].some(q=>!blocks(A.c,q,A,B));};
 const controlRange=(a,b)=>gap(base(a),base(b))<=1&&(visible(a,b)||visible(b,a));
 const enemiesOf=(s,a)=>alive(s,a).filter(x=>x.owner!==a.owner);
-const cover=(s,aid,tid)=>{const a=s.operatives[aid],t=s.operatives[tid],A=base(a),B=base(t),tg=facing(B,A.c),origins=[A.c,...ring(A)];
+const cover=(s,aid,tid,mo={})=>{const a=s.operatives[aid],t=s.operatives[tid],A=base(a),B=base(t),tg=facing(B,A.c),origins=[A.c,...ring(A)];
 const crossed=(o,t2)=>tg.some(q=>polyX(o,q,t2.poly));
-const cp=terrain.filter(x=>(x.types.includes('heavy')||x.types.includes('light'))&&!x.types.includes('exposed')&&near(B,x,1));
+const cp=terrain.filter(x=>(x.types.includes('heavy')||x.types.includes('light'))&&!x.types.includes('exposed')&&mo.ignore!=='all'&&!(mo.ignore==='light'&&x.types.includes('light'))&&near(B,x,1));
 const op=terrain.filter(x=>x.types.includes('heavy')&&!x.types.includes('exposed')&&!near(A,x,1)&&!near(B,x,1));
 let c=gap(A,B)>2&&origins.every(o=>cp.some(x=>crossed(o,x)));
 const ob=origins.every(o=>op.some(x=>crossed(o,x)));
@@ -56,9 +56,11 @@ if(kind==='charge'&&!endIn)return{ok:false,reason:'charge must end in control ra
 if(kind!=='charge'&&endIn)return{ok:false,reason:'cannot finish in control range'};
 return{ok:true,cost,end};};
 const assists=(s,fid,oid)=>{const f=s.operatives[fid],o=s.operatives[oid];return alive(s,f).filter(x=>x.owner===f.owner&&controlRange(x,o)&&!enemiesOf(s,x).some(e=>e.id!==oid&&controlRange(x,e))).length;};
-return{visible,controlRange,cover,validateMove,assists,
+const distance=(s,aid,bid)=>gap(base(s.operatives[aid]),base(s.operatives[bid]));
+const within=(s,pid,x,ex=[])=>{const p=s.operatives[pid];return alive(s,p).filter(o=>!ex.includes(o.id)&&distance(s,pid,o.id)<=x&&visible(p,o)).map(o=>o.id);};
+return{visible,controlRange,cover,validateMove,assists,distance,within,
 inEnemyControlRange:(s,id)=>{const a=s.operatives[id];return enemiesOf(s,a).some(e=>controlRange(a,e));},
 fightTargets:(s,id)=>{const a=s.operatives[id];return enemiesOf(s,a).filter(e=>controlRange(a,e)).map(e=>e.id);},
-shootTargets:(s,id)=>{const a=s.operatives[id];return enemiesOf(s,a).filter(t=>{if(!visible(a,t))return false;
+shootTargets:(s,id,so={})=>{const a=s.operatives[id];return enemiesOf(s,a).filter(t=>{if(!visible(a,t))return false;
 if(alive(s,t).some(f=>f.owner===a.owner&&controlRange(t,f))||controlRange(t,a))return false;
-if(t.order==='conceal'&&cover(s,a.id,t.id).cover)return false;return true;}).map(t=>t.id);}};}
+if(t.order==='conceal'&&cover(s,a.id,t.id,{ignore:so.seek}).cover)return false;return true;}).map(t=>t.id);}};}

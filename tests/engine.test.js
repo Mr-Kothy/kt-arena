@@ -10,7 +10,7 @@ test('rng deterministic',()=>{const a=createRng(5),b=createRng(5);assert.deepEqu
 test('classify and obscured',()=>{assert.deepEqual(classify([6,5,4,3,2,1],4),{n:2,c:1});});
 test('bestBlock picks cheapest',()=>{assert.equal(bestBlock({n:2,c:1},{n:2,c:0},[3,5]).damage,5);assert.equal(bestBlock({n:1,c:1},{n:0,c:1},[3,5]).damage,3);assert.equal(bestBlock({n:0,c:1},{n:1,c:0},[3,5]).damage,5);});
 test('shoot conserves wounds math',()=>{const r=shoot(createRng(3),{atk:4,hit:3,dmg:[3,4]},{save:5,cover:true,obscured:false});assert.equal(r.attackRolls.length,4);assert.equal(r.defenceRolls.length,2);assert.ok(r.damage>=0);});
-test('accurate retains dice without rolling',()=>{const r=shoot(createRng(3),{atk:4,hit:3,dmg:[3,4]},{save:5,cover:false,obscured:false},{accurate:2});assert.equal(r.attackRolls.length,2);});
+test('accurate retains dice without rolling',()=>{const r=shoot(createRng(3),{atk:4,hit:3,dmg:[3,4],wr:[{id:'accurate',x:2}]},{save:5,cover:false,obscured:false});assert.equal(r.attackRolls.length,2);});
 test('TP1 CP and gambit flow',()=>{let s=game();assert.deepEqual(s.cp,{A:1,B:1});assert.equal(s.phase,'strategy');s=pass2(s);assert.equal(s.phase,'firefight');assert.equal(s.active,'A');});
 test('activation limits and restrictions',()=>{let s=pass2(game());let l=legalActions(s);assert.equal(l.length,2);s=run(s,{type:'activate',operativeId:'A0',order:'conceal'});let k=legalActions(s).map(a=>a.kind).filter(Boolean);assert.ok(k.includes('reposition')&&k.includes('dash'));assert.ok(!k.includes('charge')&&!k.includes('fallBack')&&!k.includes('shoot'));
 s=run(s,{type:'performAction',kind:'reposition',operativeId:'A0'});k=legalActions(s).map(a=>a.kind).filter(Boolean);assert.ok(!k.includes('reposition')&&k.includes('dash'));
