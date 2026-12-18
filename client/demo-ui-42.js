@@ -8,7 +8,7 @@ const gap=(a,b)=>Math.hypot(a.pos.x-b.pos.x,a.pos.y-b.pos.y)-rad(a)-rad(b);
 const aliveOps=(s,p)=>Object.values(s.operatives).filter(o=>o.owner===p&&!o.removed&&o.placed!==false);
 const teamOfOp=(s,o)=>(s.teams||{})[o.owner];
 const vis=(g,a,b)=>{try{return g.visible(a,b)||g.visible(b,a);}catch(e){return true;}};
-const NOTYET={'canoptek-control':1,'molecular-breach':1};
+const NOTYET={};
 const KINDS={incentivise:'incentivise',changeOrder:'trained-assassin',medikit:'medikit',overcharge:'overcharge',cranial:'cranial-overload',beam:'nanoscarab-beam',disturb:'geomantic-disturbance'};
 const D3=r=>Math.ceil(r.d6()/2);
 const _la=legalActions;legalActions=function(s,geo){const base=_la(s,geo);
