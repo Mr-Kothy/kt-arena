@@ -2,8 +2,8 @@ import{wp,op}from'../lib.js';
 const K=['SANCTIFIER','IMPERIUM','ADEPTUS MINISTORUM'];
 const HF='range:6 saturate torrent:1 blaze';
 export default{id:'sanctifiers',name:'Sanctifiers',ruleset:'kt3',faction:'IMPERIUM',archetypes:['SECURITY','SEEK & DESTROY'],source:'KT3 team rules, errata Feb 2026',
-selection:{fixed:['confessor','cherub'],pick:{count:9,from:['conflagrator','death-cult-assassin','drill-abbot','miraculist','missionary','persecutor','preacher','reliquant','salvationist'],unique:true,exceptions:{preacher:4}},
-missionaryOptions:[['ministorum flamer','brazier of holy fire (melee)'],['ministorum flamer','gun butt','holy relic'],['meltagun','chainsword','holy relic'],['plasma gun','chainsword','brazier of holy fire (melee)']],limits:['brazier option max once per battle']},
+selection:{fixed:['confessor','cherub'],pick:{count:9,from:['conflagrator','death-cult-assassin','drill-abbot','miraculist','missionary','persecutor','preacher','reliquant','salvationist'],unique:true,exceptions:{preacher:4,missionary:2}},
+missionaryGroups:[[0,1],[2,3]],missionaryOptions:[['ministorum flamer','brazier of holy fire (melee)'],['ministorum flamer','gun butt','holy relic'],['meltagun','chainsword','holy relic'],['plasma gun','chainsword','brazier of holy fire (melee)']],limits:['brazier option max once per battle']},
 factionRules:['blaze','ministorum-sermon'],
 strategyPloys:['the-emperor-protects','fervent-brawl','zealous-persecution','rally-the-flock'],
 firefightPloys:['rosarius','ardent-eradication','redeemed-through-fire','unwavering-devotion'],

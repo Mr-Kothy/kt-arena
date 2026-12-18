@@ -1,0 +1,45 @@
+<canvas id="cv" width="1024" height="576"></canvas>
+<header id="top"><div id="logo"><span>Kill Team</span><i></i><b>Arena</b></div><div id="chips"></div>
+<div id="tools"><button id="v3d" data-i18n="ui.v3d" data-i18n-title="ui.v3d.t">3D</button><button id="v2d" data-i18n="ui.v2d" data-i18n-title="ui.v2d.t">Top</button><button id="vrot" data-i18n-title="ui.vrot.t">&#8635;</button><button id="mbtn" data-i18n="ui.menu">Menu</button></div></header>
+<div id="hud">
+<section class="win" id="wPanel"><header class="wh"><span data-i18n="win.panel">Game</span><button class="wc" title="min/max">&#8211;</button></header><div class="wbody"><div id="panel"></div></div></section>
+<section class="win cardwin" id="cardL"></section>
+<section class="win cardwin" id="cardR"></section>
+<section class="win min" id="wLog"><header class="wh"><span data-i18n="ui.log">Log</span><button class="wc" title="min/max">&#8211;</button></header><div class="wbody"><div id="log"></div></div></section>
+</div>
+<div id="toast"></div>
+<div id="menu" class="ov show"><div id="mwrap">
+<div id="mleft"><div class="mt">Kill Team <b>Arena</b></div><div class="ms" data-i18n="menu.sub"></div>
+<nav id="mnav">
+<button id="mresume" data-close="1" class="pri" hidden data-i18n="menu.resume"></button>
+<button id="reset" data-close="1" hidden data-i18n="menu.restart"></button>
+<button data-sec="solo" data-i18n="menu.solo"></button>
+<button data-sec="hot" data-i18n="menu.hot"></button>
+<button data-sec="online" data-i18n="menu.online"></button>
+<button data-sec="painter" data-i18n="menu.painter"></button>
+<button data-sec="settings" data-i18n="menu.settings"></button>
+<button data-sec="rules" data-i18n="menu.rules"></button>
+<button id="mmain" hidden data-i18n="menu.toMain"></button>
+<button data-sec="quit" data-i18n="menu.quit"></button>
+</nav></div>
+<div id="mright">
+<div class="sec" data-sec="solo"><h2 data-i18n="menu.solo"></h2><p class="sd" data-i18n="menu.solo.d"></p>
+<div class="msec" data-i18n="menu.map"></div><select class="msel"></select>
+<div class="msec" data-i18n="menu.joint.pick"></div><select id="jsel" style="background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:6px;font-family:var(--body);width:100%"><option value="1" data-i18n="menu.j1"></option><option value="2" data-i18n="menu.j2"></option><option value="3" data-i18n="menu.j3"></option></select><p class="sd" id="jdesc"></p>
+<div class="mg"><button id="kjoint" data-close="1" class="pri"><span data-i18n="menu.joint"></span><small data-i18n="menu.joint.s"></small></button></div></div>
+<div class="sec" data-sec="hot"><h2 data-i18n="menu.hot"></h2><p class="sd" data-i18n="menu.hot.d"></p>
+<div class="msec" data-i18n="menu.map"></div><select class="msel"></select>
+<div class="mg"><button id="kpvp" data-close="1" class="pri"><span data-i18n="menu.pvp"></span><small data-i18n="menu.pvp.s"></small></button></div></div>
+<div class="sec" data-sec="online"><h2 data-i18n="menu.online"></h2><div class="wip" data-i18n="menu.wip"></div><p class="sd" data-i18n="menu.online.d"></p></div>
+<div class="sec" data-sec="painter"><h2 data-i18n="menu.painter"></h2><div class="wip" data-i18n="menu.wip"></div><p class="sd" data-i18n="menu.painter.d"></p></div>
+<div class="sec" data-sec="settings"><h2 data-i18n="menu.settings"></h2>
+<div class="msec" data-i18n="menu.lang"></div><select id="lsel"></select>
+<label class="chk"><input type="checkbox" id="rxon" checked> <span data-i18n="menu.reactions"></span></label>
+<div class="msec" data-i18n="menu.tools"></div>
+<div class="mg"><button id="medit" data-close="1"><span data-i18n="menu.editor"></span><small data-i18n="menu.editor.s"></small></button>
+<button id="mmod" data-close="1"><span data-i18n="menu.models"></span><small data-i18n="menu.models.s"></small></button></div></div>
+<div class="sec" data-sec="rules"><h2 data-i18n="menu.rules"></h2><div id="help" data-i18n-html="menu.help"></div><div class="wip" data-i18n="menu.rules.wip"></div></div>
+<div class="sec" data-sec="quit"><h2 data-i18n="menu.quit"></h2><p class="sd" data-i18n="menu.quit.ask"></p>
+<div class="mg"><button id="qyes" class="pri" data-i18n="menu.quit.yes"></button><button id="qno" data-i18n="menu.quit.no"></button></div></div>
+</div></div></div>
+<div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>

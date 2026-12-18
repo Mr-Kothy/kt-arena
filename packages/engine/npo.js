@@ -49,7 +49,7 @@ const isA=f.turn===f.attackerId,me=isA?f.a:f.d,opp=isA?f.d:f.a,mo=s.operatives[f
 const threat=opp.n*ow.dmg[0]+opp.c*ow.dmg[1];const blocks=L.filter(a=>a.type==='fightBlock');
 if(threat>=mo.wounds&&blocks.length)return blocks.sort((a,b)=>(b.blocks==='c'?1:0)-(a.blocks==='c'?1:0)||(b.die==='c'?1:0)-(a.die==='c'?1:0))[0];
 const st=L.filter(a=>a.type==='fightStrike');return st.find(a=>a.die==='c')||st[0];}
-export function npoAction(s,geo,npo='N'){if(s.phase==='ended')return null;const L=legalActions(s,geo);if(!L.length)return null;
+export function npoAction(s,geo,npo='N'){if(s.phase==='ended')return null;if(s.react)return s.react.player===npo?{type:'passReaction',player:npo}:null;const L=legalActions(s,geo);if(!L.length)return null;
 if(s.phase==='strategy')return s.turn===npo?L[0]:null;
 if(s.fight){return s.operatives[L[0].operativeId]&&s.operatives[L[0].operativeId].owner===npo?fightChoice(s,L):null;}
 if(s.active!==npo)return null;
