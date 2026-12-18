@@ -26,10 +26,10 @@ if(k==='orator'){cx.lineWidth=0.13;cx.beginPath();cx.arc(-0.5,0,0.16,0,7);cx.fil
 if(k==='injured'){cx.fillStyle='#8f1d18';P([[-0.18,-0.8],[0.18,-0.8],[0.18,-0.18],[0.8,-0.18],[0.8,0.18],[0.18,0.18],[0.18,0.8],[-0.18,0.8],[-0.18,0.18],[-0.8,0.18],[-0.8,-0.18],[-0.18,-0.18]]);cx.fill();}}
 function drawTok(B,x,y,rad,t,col){const c=proj([x,y,0.05],B),ux=proj([x+rad,y,0.05],B),vy=proj([x,y+rad,0.05],B);
 const a=ux[0]-c[0],b=ux[1]-c[1],cc=vy[0]-c[0],d=vy[1]-c[1];cx.save();cx.transform(a,b,cc,d,c[0],c[1]);
-const ord=t.k==='engage'||t.k==='conceal',p=ord?PAL[t.k]:BONE,ready=ord?t.ready:true,fill=ready?p.fill:p.dfill,ring=ready?p.ring:p.dring,ink=ready?p.ink:p.dink;
+const ord=t.k==='engage'||t.k==='conceal',p=ord?PAL[t.k]:BONE,ready=ord?t.ready:true,fill=ready?p.fill:p.dfill,ring=ready?p.ring:p.dring,ink=ready?p.ink:p.dink,art=window.KT_TOKART;
 cx.globalAlpha=0.97;cx.fillStyle=col;cx.beginPath();cx.arc(0,0,1.06,0,7);cx.fill();
-cx.fillStyle=fill;cx.beginPath();cx.arc(0,0,0.98,0,7);cx.fill();cx.strokeStyle=ring;cx.lineWidth=0.14;cx.beginPath();cx.arc(0,0,0.9,0,7);cx.stroke();
-glyph(t.k,ink);cx.restore();
+if(art&&art.has(t.k))art.draw(cx,t.k,ready);else{cx.fillStyle=fill;cx.beginPath();cx.arc(0,0,0.98,0,7);cx.fill();cx.strokeStyle=ring;cx.lineWidth=0.14;cx.beginPath();cx.arc(0,0,0.9,0,7);cx.stroke();
+glyph(t.k,ink);}cx.restore();
 return{x:c[0],y:c[1],r:Math.max(6,(Math.hypot(a,b)+Math.hypot(cc,d))/2)};}
 function drawTokens(B){TOK=[];if(!S||!S.operatives)return 0;
 for(const o of Object.values(S.operatives)){if(o.removed||o.placed===false||!o.pos||o.pos.x<0)continue;const list=tokensOf(o),r=o.baseMm/2/25.4,col=(OWN[o.owner]||{}).c||'#fff';
