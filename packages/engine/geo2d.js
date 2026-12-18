@@ -17,6 +17,11 @@ const segPoly=(p,q,poly)=>inPoly(p,poly)||inPoly(q,poly)?0:Math.min(...poly.map(
 export const blocksMove=t=>t.passable===false||t.types.includes('wall')||(['heavy','light','vantage','blocking'].some(k=>t.types.includes(k))&&!t.types.includes('accessible')&&!t.types.includes('insignificant')&&!t.standable);
 const samples=(from,path)=>{const out=[];let p=from;for(const q of path){const L=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.ceil(L/STEP));for(let i=1;i<=n;i++)out.push([p[0]+(q[0]-p[0])*i/n,p[1]+(q[1]-p[1])*i/n]);p=q;}return out;};
 export function createGeo(terrain=[],opts={}){
+const CLIMB=!!opts.climb,climbable=t=>CLIMB&&blocksMove(t)&&Number.isFinite(t.h)&&t.h<=3&&!t.types.includes('wall')&&!t.types.includes('blocking');
+const enters=(p,q,poly)=>inPoly(p,poly)||inPoly(q,poly)||polyX(p,q,poly);
+const climbCost=(cl,from,path)=>{const sm=[from,...samples(from,path)],inn=cl.map(t=>inPoly(from,t.poly));let U=0,D=0;
+for(let i=1;i<sm.length;i++)cl.forEach((t,j)=>{const now=inPoly(sm[i],t.poly);if(now&&!inn[j])U+=Math.max(2,t.h);else if(!now&&inn[j])D+=t.h;inn[j]=now;});
+return Math.ceil(U-EPS)+Math.ceil(Math.max(0,D-2)-EPS);};
 const near=(B,t,d)=>ptPoly(B.c,t.poly)-B.r<=d;
 const repulsion=(s,a,from,path)=>{if(!s.gam||!s.nodes)return 0;const at=(x,y)=>({...a,pos:{x,y},placed:true});
 for(const q of Object.keys(s.nodes)){if(q===a.owner||!(s.gam.ploys[q]||[]).includes('cryptogravitic-repulsion')||plInMatrix(s,q,a))continue;if(samples(from,path).some(([x,y])=>plInMatrix(s,q,at(x,y))))return 1;}return 0;};
@@ -43,10 +48,11 @@ let p=from,cost=0;
 for(const q of path){cost+=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])-EPS);
 const esc=opts.escape&&a.owner===opts.escape.owner;
 if(opts.board&&(q[0]<r-EPS||q[1]<r-EPS||q[0]>opts.board.w-r+EPS||q[1]>opts.board.h-r+EPS)&&!(esc&&q[1]>=r-EPS&&q[1]<=opts.board.h-r+EPS&&q[0]>=r-EPS&&q[0]<=opts.board.w+4))return{ok:false,reason:'outside killzone'};
-for(const t of terrain)if(blocksMove(t)&&segPoly(p,q,t.poly)<r-EPS)return{ok:false,reason:'blocked by terrain '+t.id};
+for(const t of terrain)if(blocksMove(t)&&segPoly(p,q,t.poly)<r-EPS&&!(kind!=='dash'&&climbable(t)&&enters(p,q,t.poly)))return{ok:false,reason:'blocked by terrain '+t.id};
 for(const e of enemies)if(ptSeg([e.pos.x,e.pos.y],p,q)<r+base(e).r-EPS)return{ok:false,reason:'blocked by enemy '+e.id};
 p=q;}
 for(const t of terrain)if(t.types.includes('accessible')&&path.some((q,i)=>{const s0=i?path[i-1]:from;return polyX(s0,q,t.poly)||inPoly(q,t.poly);}))cost+=1;
+if(CLIMB&&kind!=='dash'){const cl=terrain.filter(climbable);if(cl.length){cost+=climbCost(cl,from,path);const e0=path[path.length-1];for(const t of terrain)if(blocksMove(t)&&ptPoly(e0,t.poly)<r-EPS)return{ok:false,reason:'cannot finish on terrain '+t.id};}}
 cost+=repulsion(s,a,from,path);
 if(cost>lim)return{ok:false,reason:'too far: '+cost+' > '+lim,cost};
 const end=path[path.length-1];
@@ -72,7 +78,7 @@ const blocksIn=(p,q,A,mk)=>terrain.some(t=>t.opaque&&!inPoly([mk.x,mk.y],t.poly)
 const contests=(s,oid,mk)=>{const a=s.operatives[oid],A=base(a);if(Math.hypot(A.c[0]-mk.x,A.c[1]-mk.y)-A.r-OBJ_R>1)return false;return!(mk.inside?blocksIn(A.c,[mk.x,mk.y],A,mk):blocks(A.c,[mk.x,mk.y],A,{c:[mk.x,mk.y],r:OBJ_R}));};
 const distance=(s,aid,bid)=>gap(base(s.operatives[aid]),base(s.operatives[bid]));
 const within=(s,pid,x,ex=[])=>{const p=s.operatives[pid];return alive(s,p).filter(o=>!ex.includes(o.id)&&distance(s,pid,o.id)<=x&&visible(p,o)).map(o=>o.id);};
-return{visible,controlRange,cover,validateMove,validateDeploy,assists,distance,within,contests,terrain,board:opts.board,
+return{climbOn:CLIMB,climbable,visible,controlRange,cover,validateMove,validateDeploy,assists,distance,within,contests,terrain,board:opts.board,
 inEnemyControlRange:(s,id)=>{const a=s.operatives[id];return enemiesOf(s,a).some(e=>controlRange(a,e));},
 fightTargets:(s,id)=>{const a=s.operatives[id];return enemiesOf(s,a).filter(e=>controlRange(a,e)).map(e=>e.id);},
 shootTargets:(s,id,so={})=>{const a=s.operatives[id];return enemiesOf(s,a).filter(t=>{if(!visible(a,t))return false;

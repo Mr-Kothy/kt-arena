@@ -12,21 +12,23 @@ const nrm=(a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;return[
 for(let i=0;i<n;i++){const p=poly[(i+n-1)%n],v=poly[i],q=poly[(i+1)%n],n1=nrm(p,v),n2=nrm(v,q);out.push([v[0]+n1[0]*d,v[1]+n1[1]*d],[v[0]+n2[0]*d,v[1]+n2[1]*d]);
 const m=[n1[0]+n2[0],n1[1]+n2[1]],ml=Math.hypot(m[0],m[1]);if(ml>1e-6&&n1[0]*n2[0]+n1[1]*n2[1]<0.95)out.push([v[0]+m[0]/ml*d,v[1]+m[1]/ml*d]);}return out;}
 export function pfWorld(S,geo,id,opts={}){const a=S.operatives[id],r=a.baseMm/2/25.4;
-const polys=geo.terrain.filter(blocksMove).map(t=>t.poly),circles=[];
+const polys=geo.terrain.filter(blocksMove).map(t=>t.poly),circles=[];const cl=geo.climbOn&&!opts.noClimb?geo.terrain.filter(t=>blocksMove(t)&&geo.climbable(t)):[];
 for(const o of Object.values(S.operatives)){if(o.removed||o.id===id)continue;if(o.owner!==a.owner)circles.push({c:[o.pos.x,o.pos.y],r:o.baseMm/2/25.4,enemy:true});else circles.push({c:[o.pos.x,o.pos.y],r:o.baseMm/2/25.4,enemy:false});}
 const B=geo.board||{w:30,h:22},x1=opts.escape?B.w+4:B.w-r;
-return{r,polys,circles,bounds:{x0:r,y0:r,x1,y1:B.h-r},start:[a.pos.x,a.pos.y]};}
+return{r,polys,circles,climb:cl.map(t=>({poly:t.poly,h:t.h})),climbSet:new Set(cl.map(t=>t.poly)),bounds:{x0:r,y0:r,x1,y1:B.h-r},start:[a.pos.x,a.pos.y]};}
 export function pfOk(W,p){const e=1e-6;return p[0]>=W.bounds.x0-e&&p[0]<=W.bounds.x1+e&&p[1]>=W.bounds.y0-e&&p[1]<=W.bounds.y1+e&&W.polys.every(P=>!inPoly(p,P)&&ptPoly(p,P)>=W.r-e)&&W.circles.every(C=>Math.hypot(p[0]-C.c[0],p[1]-C.c[1])>=C.r+W.r-e);}
 const pfSolid=C=>C.enemy;
-export function pfClear(W,p,q){const e=1e-6;for(const P of W.polys)if(pfSegPoly(p,q,P)<W.r-e)return false;for(const C of W.circles)if(pfSolid(C)&&pfSegPt(p,q,C.c)<C.r+W.r-e)return false;return true;}
+const pfEnters=(p,q,P)=>inPoly(p,P)||inPoly(q,P)||P.some((a,i)=>pfCross(p,q,a,P[(i+1)%P.length]));
+export function pfEdge(W,p,q){let c=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])-PF_EPS);if(W.climb&&W.climb.length)for(const C of W.climb){if(inPoly(p,C.poly)||inPoly(q,C.poly))continue;if(C.poly.some((a,i)=>pfCross(p,q,a,C.poly[(i+1)%C.poly.length])))c+=Math.ceil(Math.max(2,C.h)-1e-9)+Math.ceil(Math.max(0,C.h-2)-1e-9);}return c;}
+export function pfClear(W,p,q){const e=1e-6;for(const P of W.polys)if(pfSegPoly(p,q,P)<W.r-e&&!(W.climbSet&&W.climbSet.has(P)&&pfEnters(p,q,P)))return false;for(const C of W.circles)if(pfSolid(C)&&pfSegPt(p,q,C.c)<C.r+W.r-e)return false;return true;}
 export function pfNav(W,cap=14){const nodes=[W.start];
 for(const P of W.polys)for(const n of pfCornerNodes(P,W.r*1.1+0.02))if(pfOk(W,n))nodes.push(n);
 for(const C of W.circles)if(C.enemy)for(let k=0;k<12;k++){const a=2*Math.PI*k/12,rr=(C.r+W.r)*1.05;const n=[C.c[0]+rr*Math.cos(a),C.c[1]+rr*Math.sin(a)];if(pfOk(W,n))nodes.push(n);}
 const N=nodes.length,dist=new Array(N).fill(Infinity),prev=new Array(N).fill(-1),done=new Array(N).fill(false);dist[0]=0;
 for(;;){let u=-1;for(let i=0;i<N;i++)if(!done[i]&&dist[i]<Infinity&&(u<0||dist[i]<dist[u]))u=i;if(u<0||dist[u]>cap)break;done[u]=true;
-for(let j=0;j<N;j++){if(done[j])continue;const c=dist[u]+Math.ceil(Math.hypot(nodes[j][0]-nodes[u][0],nodes[j][1]-nodes[u][1])-PF_EPS);if(c<dist[j]&&pfClear(W,nodes[u],nodes[j])){dist[j]=c;prev[j]=u;}}}
-return{nodes,dist,prev,query(q){let best=null;if(pfClear(W,W.start,q))best={cost:Math.ceil(Math.hypot(q[0]-W.start[0],q[1]-W.start[1])-PF_EPS),via:0};
-for(let i=1;i<N;i++){if(dist[i]===Infinity)continue;const lb=dist[i];if(best&&lb>=best.cost)continue;const c=lb+Math.ceil(Math.hypot(q[0]-nodes[i][0],q[1]-nodes[i][1])-PF_EPS);if((!best||c<best.cost)&&pfClear(W,nodes[i],q))best={cost:c,via:i};}
+for(let j=0;j<N;j++){if(done[j])continue;const c=dist[u]+pfEdge(W,nodes[u],nodes[j]);if(c<dist[j]&&pfClear(W,nodes[u],nodes[j])){dist[j]=c;prev[j]=u;}}}
+return{nodes,dist,prev,query(q){let best=null;if(pfClear(W,W.start,q))best={cost:pfEdge(W,W.start,q),via:0};
+for(let i=1;i<N;i++){if(dist[i]===Infinity)continue;const lb=dist[i];if(best&&lb>=best.cost)continue;const c=lb+pfEdge(W,nodes[i],q);if((!best||c<best.cost)&&pfClear(W,nodes[i],q))best={cost:c,via:i};}
 if(!best){let bi=-1,bs=Infinity;for(let i=1;i<N;i++){if(dist[i]===Infinity)continue;const s=Math.hypot(nodes[i][0]-q[0],nodes[i][1]-q[1])+dist[i]*0.1;if(s<bs){bs=s;bi=i;}}if(bi<0)return null;const ch=[];for(let i=bi;i>0;i=prev[i])ch.push(nodes[i]);ch.reverse();return{path:ch,cost:dist[bi],partial:true};}
 const chain=[];for(let i=best.via;i>0;i=prev[i])chain.push(nodes[i]);chain.reverse();return{path:[...chain,q],cost:best.cost};}};}
 export function pfSnap(W,q){let p=[Math.min(W.bounds.x1,Math.max(W.bounds.x0,q[0])),Math.min(W.bounds.y1,Math.max(W.bounds.y0,q[1]))];
