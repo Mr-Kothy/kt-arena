@@ -1,0 +1,26 @@
+import test from'node:test';import assert from'node:assert/strict';
+import{createGame,legalActions,applyAction,createGeo}from'../packages/engine/index.js';
+const wpn={name:'gun',type:'ranged',atk:4,hit:3,dmg:[3,4],wr:[]};
+const O=(id,owner)=>({id,owner,apl:2,move:6,wounds:7,save:4,weapons:[wpn],baseMm:32,pos:{x:0,y:0}});
+const ZONES={left:{x0:0,y0:0,x1:6,y1:22},right:{x0:24,y0:0,x1:30,y1:22}};
+const mk=(n=5,extra={})=>createGame({seed:5,players:[{id:'A'},{id:'B'}],operatives:[...Array.from({length:n},(_,i)=>O('A'+i,'A')),...Array.from({length:n},(_,i)=>O('B'+i,'B'))],deploy:{zones:ZONES,owners:['A','B']},...extra});
+const box=(x0,y0,x1,y1)=>({id:'wall',types:['heavy'],poly:[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]});
+const G=(t=[])=>createGeo(t,{board:{w:30,h:22}});
+test('game starts in the deploy phase with a rolled initiative and unplaced operatives',()=>{const s=mk();assert.equal(s.phase,'deploy');assert.equal(s.deploy.step,'zone');assert.ok(['A','B'].includes(s.initiative));assert.equal(s.initRoll.length,2);assert.ok(Object.values(s.operatives).every(o=>o.placed===false));
+const L=legalActions(s,G());assert.deepEqual(L.map(a=>a.zone).sort(),['left','right']);assert.ok(L.every(a=>a.player===s.initiative));});
+test('the initiative player picks a zone and the opponent gets the other one',()=>{const g=G();let s=mk();const first=s.initiative,other=first==='A'?'B':'A';s=applyAction(s,{type:'selectZone',player:first,zone:'right'},g).state;
+assert.equal(s.deploy.assign[first],'right');assert.equal(s.deploy.assign[other],'left');assert.equal(s.deploy.step,'place');assert.equal(s.deploy.cur,first);assert.equal(s.deploy.size,2);});
+test('players alternate placing one third of their team rounded up',()=>{const g=G();let s=mk();const first=s.initiative,other=first==='A'?'B':'A';s=applyAction(s,{type:'selectZone',player:first,zone:'left'},g).state;
+const seq=[];let ys={A:1.5,B:1.5};
+while(s.phase==='deploy'){const a=legalActions(s,g)[0],p=a.player,zone=s.deploy.zones[s.deploy.assign[p]],x=(zone.x0+zone.x1)/2;seq.push(p);s=applyAction(s,{...a,x,y:ys[p]},g).state;ys[p]+=2.2;}
+assert.deepEqual(seq,[first,first,other,other,first,first,other,other,first,other]);assert.equal(s.phase,'strategy');assert.equal(s.tp,1);assert.ok(Object.values(s.operatives).every(o=>o.placed&&o.order==='conceal'));});
+test('placement must be wholly inside the own zone, off terrain and off other bases',()=>{const g=G([box(2,8,4,12)]);let s=mk(6);const f=s.initiative;s=applyAction(s,{type:'selectZone',player:f,zone:'left'},g).state;const a=legalActions(s,g)[0];
+const ok=(x,y)=>g.validateDeploy(s,a.operativeId,x,y);
+assert.equal(ok(3,2).ok,true);assert.equal(ok(5.7,2).ok,false);assert.equal(ok(10,2).ok,false);assert.equal(ok(0.3,2).ok,false);assert.equal(ok(3,10).ok,false);
+assert.throws(()=>applyAction(s,{...a,x:10,y:2},g),/illegal deploy/);
+s=applyAction(s,{...a,x:3,y:2},g).state;const b=legalActions(s,g)[0];assert.equal(g.validateDeploy(s,b.operativeId,3.5,2).ok,false);assert.equal(g.validateDeploy(s,b.operativeId,3,4).ok,true);});
+test('only the current player can deploy and only unplaced operatives',()=>{const g=G();let s=mk(3);const f=s.initiative;s=applyAction(s,{type:'selectZone',player:f,zone:'left'},g).state;
+const L=legalActions(s,g);assert.ok(L.every(a=>a.type==='deploy'&&a.player===f&&s.operatives[a.operativeId].owner===f));
+assert.throws(()=>applyAction(s,{type:'deploy',operativeId:f==='A'?'B0':'A0',x:3,y:3},g));});
+test('joint ops: only the player team is deployed, NPO zone is fixed',()=>{const g=G();const s=createGame({seed:2,players:[{id:'A'},{id:'N'}],operatives:[O('A0','A'),O('A1','A'),{...O('N0','N'),placed:true,pos:{x:27,y:5}}],joint:{mission:1,markers:[],reinforceMarkers:[],zones:{A:{x0:0,x1:8},N:{x0:22,x1:30}}},deploy:{zones:{left:{x0:0,y0:0,x1:8,y1:22},right:{x0:22,y0:0,x1:30,y1:22}},owners:['A'],assign:{A:'left',N:'right'}}});
+assert.equal(s.phase,'deploy');assert.equal(s.deploy.step,'place');assert.equal(s.operatives.N0.placed,true);let t=s;for(const id of['A0','A1'])t=applyAction(t,{type:'deploy',operativeId:id,player:'A',x:3,y:id==='A0'?3:6},g).state;assert.equal(t.phase,'strategy');});
