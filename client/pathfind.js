@@ -15,15 +15,16 @@ export function pfWorld(S,geo,id,opts={}){const a=S.operatives[id],r=a.baseMm/2/
 const polys=geo.terrain.filter(blocksMove).map(t=>t.poly),circles=[];const cl=geo.climbOn&&!opts.noClimb?geo.terrain.filter(t=>blocksMove(t)&&geo.climbable(t)):[];
 for(const o of Object.values(S.operatives)){if(o.removed||o.id===id)continue;if(o.owner!==a.owner)circles.push({c:[o.pos.x,o.pos.y],r:o.baseMm/2/25.4,enemy:true});else circles.push({c:[o.pos.x,o.pos.y],r:o.baseMm/2/25.4,enemy:false});}
 const B=geo.board||{w:30,h:22},x1=opts.escape?B.w+4:B.w-r;
-return{r,polys,circles,climb:cl.map(t=>({poly:t.poly,h:t.h})),climbSet:new Set(cl.map(t=>t.poly)),bounds:{x0:r,y0:r,x1,y1:B.h-r},start:[a.pos.x,a.pos.y]};}
-export function pfOk(W,p){const e=1e-6;return p[0]>=W.bounds.x0-e&&p[0]<=W.bounds.x1+e&&p[1]>=W.bounds.y0-e&&p[1]<=W.bounds.y1+e&&W.polys.every(P=>!inPoly(p,P)&&ptPoly(p,P)>=W.r-e)&&W.circles.every(C=>Math.hypot(p[0]-C.c[0],p[1]-C.c[1])>=C.r+W.r-e);}
+return{r,rt:Math.min(r,geo.maxTerrainR||Infinity),polys,circles,climb:cl.map(t=>({poly:t.poly,h:t.h})),climbSet:new Set(cl.map(t=>t.poly)),bounds:{x0:r,y0:r,x1,y1:B.h-r},start:[a.pos.x,a.pos.y]};}
+export function pfOk(W,p){const e=1e-6;return p[0]>=W.bounds.x0-e&&p[0]<=W.bounds.x1+e&&p[1]>=W.bounds.y0-e&&p[1]<=W.bounds.y1+e&&W.polys.every(P=>!inPoly(p,P)&&ptPoly(p,P)>=W.rt-e)&&W.circles.every(C=>Math.hypot(p[0]-C.c[0],p[1]-C.c[1])>=C.r+W.r-e);}
+export function pfOkNode(W,p){const e=1e-6;return p[0]>=W.bounds.x0-e&&p[0]<=W.bounds.x1+e&&p[1]>=W.bounds.y0-e&&p[1]<=W.bounds.y1+e&&W.polys.every(P=>!inPoly(p,P)&&ptPoly(p,P)>=W.rt-e)&&W.circles.every(C=>!C.enemy||Math.hypot(p[0]-C.c[0],p[1]-C.c[1])>=C.r+W.r-e);}
 const pfSolid=C=>C.enemy;
 const pfEnters=(p,q,P)=>inPoly(p,P)||inPoly(q,P)||P.some((a,i)=>pfCross(p,q,a,P[(i+1)%P.length]));
 export function pfEdge(W,p,q){let c=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])-PF_EPS);if(W.climb&&W.climb.length)for(const C of W.climb){if(inPoly(p,C.poly)||inPoly(q,C.poly))continue;if(C.poly.some((a,i)=>pfCross(p,q,a,C.poly[(i+1)%C.poly.length])))c+=Math.ceil(Math.max(2,C.h)-1e-9)+Math.ceil(Math.max(0,C.h-2)-1e-9);}return c;}
-export function pfClear(W,p,q){const e=1e-6;for(const P of W.polys)if(pfSegPoly(p,q,P)<W.r-e&&!(W.climbSet&&W.climbSet.has(P)&&pfEnters(p,q,P)))return false;for(const C of W.circles)if(pfSolid(C)&&pfSegPt(p,q,C.c)<C.r+W.r-e)return false;return true;}
+export function pfClear(W,p,q){const e=1e-6;for(const P of W.polys)if(pfSegPoly(p,q,P)<W.rt-e&&!(W.climbSet&&W.climbSet.has(P)&&pfEnters(p,q,P)))return false;for(const C of W.circles)if(pfSolid(C)&&pfSegPt(p,q,C.c)<C.r+W.r-e)return false;return true;}
 export function pfNav(W,cap=14){const nodes=[W.start];
-for(const P of W.polys)for(const n of pfCornerNodes(P,W.r*1.1+0.02))if(pfOk(W,n))nodes.push(n);
-for(const C of W.circles)if(C.enemy)for(let k=0;k<12;k++){const a=2*Math.PI*k/12,rr=(C.r+W.r)*1.05;const n=[C.c[0]+rr*Math.cos(a),C.c[1]+rr*Math.sin(a)];if(pfOk(W,n))nodes.push(n);}
+for(const P of W.polys)for(const n of pfCornerNodes(P,W.rt*1.1+0.02))if(pfOkNode(W,n))nodes.push(n);
+for(const C of W.circles)if(C.enemy)for(let k=0;k<12;k++){const a=2*Math.PI*k/12,rr=(C.r+W.r)*1.05;const n=[C.c[0]+rr*Math.cos(a),C.c[1]+rr*Math.sin(a)];if(pfOkNode(W,n))nodes.push(n);}
 const N=nodes.length,dist=new Array(N).fill(Infinity),prev=new Array(N).fill(-1),done=new Array(N).fill(false);dist[0]=0;
 for(;;){let u=-1;for(let i=0;i<N;i++)if(!done[i]&&dist[i]<Infinity&&(u<0||dist[i]<dist[u]))u=i;if(u<0||dist[u]>cap)break;done[u]=true;
 for(let j=0;j<N;j++){if(done[j])continue;const c=dist[u]+pfEdge(W,nodes[u],nodes[j]);if(c<dist[j]&&pfClear(W,nodes[u],nodes[j])){dist[j]=c;prev[j]=u;}}}
@@ -33,9 +34,9 @@ if(!best){let bi=-1,bs=Infinity;for(let i=1;i<N;i++){if(dist[i]===Infinity)conti
 const chain=[];for(let i=best.via;i>0;i=prev[i])chain.push(nodes[i]);chain.reverse();return{path:[...chain,q],cost:best.cost};}};}
 export function pfSnap(W,q){let p=[Math.min(W.bounds.x1,Math.max(W.bounds.x0,q[0])),Math.min(W.bounds.y1,Math.max(W.bounds.y0,q[1]))];
 for(let it=0;it<6;it++){let moved=false;
-for(const P of W.polys){const ins=inPoly(p,P);if(!ins&&ptPoly(p,P)>=W.r)continue;let bd=Infinity,bc=null;
+for(const P of W.polys){const ins=inPoly(p,P);if(!ins&&ptPoly(p,P)>=W.rt)continue;let bd=Infinity,bc=null;
 for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;let t=L?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L:0;t=Math.max(0,Math.min(1,t));const c=[a[0]+dx*t,a[1]+dy*t],d=Math.hypot(p[0]-c[0],p[1]-c[1]);if(d<bd){bd=d;bc=c;}}
-let dir=ins?[bc[0]-p[0],bc[1]-p[1]]:[p[0]-bc[0],p[1]-bc[1]];const dl=Math.hypot(dir[0],dir[1])||1;dir=[dir[0]/dl,dir[1]/dl];p=[bc[0]+dir[0]*(W.r+0.02),bc[1]+dir[1]*(W.r+0.02)];moved=true;}
+let dir=ins?[bc[0]-p[0],bc[1]-p[1]]:[p[0]-bc[0],p[1]-bc[1]];const dl=Math.hypot(dir[0],dir[1])||1;dir=[dir[0]/dl,dir[1]/dl];p=[bc[0]+dir[0]*(W.rt+0.02),bc[1]+dir[1]*(W.rt+0.02)];moved=true;}
 for(const C of W.circles){const d=Math.hypot(p[0]-C.c[0],p[1]-C.c[1]);if(d<C.r+W.r){const k=d||1,ux=d?(p[0]-C.c[0])/k:1,uy=d?(p[1]-C.c[1])/k:0;p=[C.c[0]+ux*(C.r+W.r+0.02),C.c[1]+uy*(C.r+W.r+0.02)];moved=true;}}
 p=[Math.min(W.bounds.x1,Math.max(W.bounds.x0,p[0])),Math.min(W.bounds.y1,Math.max(W.bounds.y0,p[1]))];if(!moved)break;}
 return pfOk(W,p)?p:null;}
