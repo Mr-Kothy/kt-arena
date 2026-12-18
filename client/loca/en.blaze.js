@@ -24,4 +24,7 @@ texts:{
   "rally.end":"Done",
   "err.rally":"it must end closer to the ORATOR and visible",
   "ploy.r.first":"cannot be used in the first turning point",
+  "menu.joint":"Start Joint Ops",
+  "menu.joint.s":"Play the selected mission against NPOs",
+  "menu.joint.pick":"Mission",
 }};

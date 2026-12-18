@@ -24,4 +24,7 @@ texts:{
   "rally.end":"Hotovo",
   "err.rally":"musí skončit blíž k ORATORovi a viditelně",
   "ploy.r.first":"nelze použít v prvním turning pointu",
+  "menu.joint":"Spustit Joint Ops",
+  "menu.joint.s":"Hrát vybranou misi proti NPO",
+  "menu.joint.pick":"Mise",
 }};
