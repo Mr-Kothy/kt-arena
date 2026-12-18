@@ -1,12 +1,10 @@
 name: Pages
 on:
   push:
-    branches: [main, feature/menu-pregame-ploys]
+    branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -19,16 +17,9 @@ jobs:
         with:
           node-version: 20
       - run: node tools/build-demo.mjs
-      - run: mkdir site && cp dist/kt-arena-demo-3d.html site/index.html
-      - uses: actions/upload-pages-artifact@v3
+      - run: mkdir site && cp dist/kt-arena-demo-3d.html site/index.html && touch site/.nojekyll
+      - uses: peaceiris/actions-gh-pages@v4
         with:
-          path: site
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./site
+          publish_branch: gh-pages
