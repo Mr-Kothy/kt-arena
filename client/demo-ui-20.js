@@ -19,7 +19,7 @@ return[Math.max(0,Math.min(255,c[0]))|0,Math.max(0,Math.min(255,c[1]))|0,Math.ma
 const cache=new Map(),q=v=>(v*1000)|0,im=Math.imul;
 function key(P,ck){const a=P[0],b=P[1],c=P[2];return im(q(a[0]),73856093)^im(q(a[1]),19349663)^im(q(a[2]),83492791)^im(q(b[0]),2654435761)^im(q(b[1]),40503)^im(q(b[2]),69069)^im(q(c[0]),12345)^im(q(c[1]),1013904223)^im(q(c[2]),1597334677)^ck;}
 const _f=face;face=function(P,col,B){if(on&&P.length===3){const ck=col[0]*65536+col[1]*256+col[2],b=BASE[ck];if(b){const k=key(P,ck);let c=cache.get(k);if(!c){if(cache.size>400000)cache.clear();c=shade(P,b);cache.set(k,c);}return _f(P,c,B);}}return _f(P,col,B);};
-window.__ui20={shade,BASE};
+window.__ui20={shade,BASE,on:()=>on};
 const sec=document.querySelector('.sec[data-sec=settings]');
 if(sec){const row=E('div','mg'),lab=E('div','msec','');let bt;
 const refresh=()=>{lab.textContent=T2('Barvy terénu','Terrain colours');bt.textContent=on?T2('Detailní barvy: zapnuto','Detailed colours: on'):T2('Detailní barvy: vypnuto','Detailed colours: off');};
