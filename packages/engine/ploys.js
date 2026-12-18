@@ -1,7 +1,7 @@
 import{ptPoly}from'./geo2d.js';
 const plR=o=>o.baseMm/2/25.4,plGap=(a,b)=>Math.hypot(a.pos.x-b.pos.x,a.pos.y-b.pos.y)-plR(a)-plR(b),PL_MR=20/25.4/2,PL_CL=15;
 export const TEAM_GAMBITS={sanctifiers:['ministorum-sermon','the-emperor-protects','fervent-brawl','zealous-persecution','rally-the-flock'],'canoptek-circle':['obelisk-node-matrix','hypershielding','cryptogravitic-repulsion','transdynamic-amplification','souldrain']};
-export const PLOY_DEFS={'ministorum-sermon':{cost:0,faction:true},'the-emperor-protects':{cost:1},'fervent-brawl':{cost:1},'zealous-persecution':{cost:1},'rally-the-flock':{cost:1,todo:true},
+export const PLOY_DEFS={'ministorum-sermon':{cost:0,faction:true},'the-emperor-protects':{cost:1},'fervent-brawl':{cost:1},'zealous-persecution':{cost:1},'rally-the-flock':{cost:1},
 'obelisk-node-matrix':{cost:0,faction:true},'hypershielding':{cost:1},'cryptogravitic-repulsion':{cost:1},'transdynamic-amplification':{cost:1},'souldrain':{cost:1}};
 const plTeam=(s,p)=>(s.teams||{})[p];
 export const plHas=(s,p,id)=>!!(s.gam&&(s.gam.ploys[p]||[]).includes(id));
@@ -15,9 +15,12 @@ export function plWithin(s,o){const id=s.sermon&&s.sermon[o.owner],or=id&&s.oper
 export const plBenefit=(s,o)=>plTeam(s,o.owner)==='sanctifiers'&&(!!o.sermonAct||plWithin(s,o));
 export function plRefresh(s){for(const o of Object.values(s.operatives)){if(plTeam(s,o.owner)!=='canoptek-circle'||o.removed)continue;o.aplBonus=plInMatrix(s,o.owner,o)?Math.max(0,Math.min(3,o.apl+1)-o.apl):0;}}
 function plCandidates(s,p){const ops=Object.values(s.operatives).filter(o=>o.owner===p&&!o.removed&&o.placed!==false);const c=ops.find(o=>o.typeId==='confessor');return c?[c]:ops;}
+export function rallyElig(s,p){const or=plOrator(s,p);return or?Object.values(s.operatives).filter(o=>o.owner===p&&!o.removed&&o.placed!==false&&o.id!==or.id&&plWithin(s,o)):[];}
 export function gambitCatalog(s,p){const team=plTeam(s,p),ids=TEAM_GAMBITS[team]||[],out=[];if(!s.gam)return out;
 for(const id of ids){const d=PLOY_DEFS[id];let reason=null;if(d.todo)reason='todo';else if(s.gam.used[p].includes(id))reason='used';else if(s.cp[p]<d.cost)reason='cp';
 else if(id==='ministorum-sermon'&&!plCandidates(s,p).length)reason='none';
+else if(id==='rally-the-flock'&&s.tp<2)reason='first';
+else if(id==='rally-the-flock'&&!rallyElig(s,p).length)reason='none';
 else if(id==='obelisk-node-matrix'){const has=s.nodes&&s.nodes[p];if(s.tp===1&&has)reason='used';else if(s.tp>1&&!has)reason='tp1';}
 out.push({id,cost:d.cost,ok:!reason,reason,faction:!!d.faction});}return out;}
 export function gambitActions(s,p){const out=[];for(const g of gambitCatalog(s,p)){if(!g.ok)continue;
@@ -33,7 +36,7 @@ if(a.gambit==='obelisk-node-matrix'){const v=plCheckNodes(s,p,a.nodes,geo);if(!v
 s.cp[p]-=d.cost;s.gam.used[p].push(a.gambit);
 if(a.gambit==='ministorum-sermon'){s.sermon=s.sermon||{};s.sermon[p]=a.orator;}
 else if(a.gambit!=='obelisk-node-matrix')s.gam.ploys[p].push(a.gambit);
-ev.push({t:'gambit',player:p,gambit:a.gambit,orator:a.orator,cost:d.cost});plRefresh(s);}
+ev.push({t:'gambit',player:p,gambit:a.gambit,orator:a.orator,cost:d.cost});if(a.gambit==='rally-the-flock')s.rally={player:p,left:rallyElig(s,p).map(o=>o.id)};plRefresh(s);}
 export function plMergeWr(wr,extra){const out=(wr||[]).map(r=>({...r}));for(const e of extra||[]){const ex=out.find(r=>r.id===e.id);if(e.id==='accurate'){if(ex)ex.x=2;else out.push({id:'accurate',x:1});}else if(e.id==='lethal'){if(ex)ex.x=Math.min(ex.x,e.x);else out.push({...e});}else if(!ex)out.push({...e});}return out;}
 export function plShootFx(s,att,tgt,w){const wr=[],ap=att.owner,dp=tgt.owner;let defReroll=false;
 if(plTeam(s,ap)==='canoptek-circle'){if(plInMatrix(s,ap,att))wr.push({id:'accurate',x:1});if(plHas(s,ap,'transdynamic-amplification')&&(plIntervening(s,ap,att.pos,tgt.pos)||plInMatrix(s,ap,tgt)))wr.push({id:'ceaseless'});}

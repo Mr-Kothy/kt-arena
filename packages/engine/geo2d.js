@@ -37,7 +37,7 @@ const crAt=(s,a,pos,e)=>controlRange({...a,pos:{x:pos[0],y:pos[1]}},e);
 const validateMove=(s,id,kind,path,mo={})=>{const a=s.operatives[id];
 if(!Array.isArray(path)||!path.length)return{ok:false,reason:'path required'};
 const inj=a.wounds<a.maxWounds/2,mv=inj?Math.max(4,a.move-2):a.move;
-let lim=kind==='dash'?3:kind==='charge'?mv+2:mv;if(mo.counteract)lim=Math.min(lim,2);
+let lim=kind==='dash'?3:kind==='charge'?mv+2:mv;if(mo.counteract)lim=Math.min(lim,2);if(mo.cap)lim=Math.min(lim,mo.cap);
 const from=[a.pos.x,a.pos.y],r=base(a).r,others=alive(s,a),enemies=others.filter(x=>x.owner!==a.owner);
 let p=from,cost=0;
 for(const q of path){cost+=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])-EPS);
