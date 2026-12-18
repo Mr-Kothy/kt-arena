@@ -69,7 +69,7 @@ canvas#cv{position:fixed;inset:0;width:100vw;height:100vh;display:block;backgrou
 #panel{display:flex;flex-direction:column;gap:8px}#panel button{width:100%;text-align:left}#panel .row button{width:auto}
 .cardwin{width:380px;max-height:60vh;overflow:auto;transition:transform .28s cubic-bezier(.2,.8,.2,1),opacity .2s;opacity:0;pointer-events:none;border-top-width:0;padding:0}
 #cardL{left:12px;bottom:12px;transform:translateX(-120%)}#cardR{right:12px;bottom:12px;transform:translateX(120%)}
-.cardwin.show{transform:none;opacity:1;pointer-events:auto}.cardwin .card{border:0}
+.cardwin.show,#cardL.show,#cardR.show{transform:none;opacity:1;pointer-events:auto}.cardwin .card{border:0}
 .cardwin .xb{position:absolute;right:6px;top:6px;padding:0 8px;line-height:20px;clip-path:none;background:rgba(0,0,0,.4);border:1px solid var(--line);z-index:2}
 body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 .ov{position:fixed;inset:0;z-index:50;display:none;background:linear-gradient(90deg,rgba(6,7,8,.88),rgba(6,7,8,.35) 70%);overflow:auto}
