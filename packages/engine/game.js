@@ -1,5 +1,5 @@
-import{createRng}from'./rng.js';import{shoot,attackPool,wrMap,rollPool,finishPool,rerollDie,classify,bestBlock}from'./dice.js';import{initJoint,jointTargets,jointReinforce,jointCheck}from'./joint.js';import{eqInit,eqPlace,eqCheck,eqPending,eqAmmoTargets,eqStunTargets,eqSmokeOk,eqAction,eqSmoke,eqEndActivation,eqBeginTp,eqActivate,eqMines,eqHas,eqFree}from'./equip.js';import{plInitState,gambitActions,applyGambit,plRefresh,plShootFx,plMeleeFx,plMergeWr,plDmg,plBenefit,plWithin,ffAvail,ffSpend,ffArdentOk,ffRedirect,ffIgnoreOk,nodalOptions,plCheckAnimate,FF_PLOYS}from'./ploys.js';import{initMission,missionStartTp,missionTargets,applyMissionAction,onIncapacitated,missionEndTp,MISSION_ACTIONS}from'./mission.js';
-export const ACTIONS={reposition:{ap:1},dash:{ap:1},fallBack:{ap:2},charge:{ap:1},shoot:{ap:1},fight:{ap:1},sabotage:{ap:1},secure:{ap:1},loot:{ap:1},transmit:{ap:1},ammoResupply:{ap:0},stunGrenade:{ap:1},smokeGrenade:{ap:1},pickUpMarker:{ap:1,todo:true},placeMarker:{ap:1,todo:true}};
+import{createRng}from'./rng.js';import{shoot,attackPool,wrMap,rollPool,finishPool,rerollDie,classify,bestBlock}from'./dice.js';import{initJoint,jointTargets,jointReinforce,jointCheck}from'./joint.js';import{eqInit,eqPlace,eqCheck,eqPending,eqAmmoTargets,eqStunTargets,eqSmokeOk,eqAction,eqSmoke,eqEndActivation,eqBeginTp,eqActivate,eqMines,eqHas,eqFree}from'./equip.js';import{plInitState,gambitActions,applyGambit,plRefresh,plShootFx,plMeleeFx,plMergeWr,plDmg,plBenefit,plWithin,ffAvail,ffSpend,ffArdentOk,ffRedirect,ffIgnoreOk,nodalOptions,plCheckAnimate,FF_PLOYS}from'./ploys.js';import{blazeStart,blazeChoose,blazeActions,blazeOnDamage,dousedClear,isDoused,giveBlaze,orbTargets,orbAct,redeemCheck}from'./blaze.js';import{initMission,missionStartTp,missionTargets,applyMissionAction,onIncapacitated,missionEndTp,MISSION_ACTIONS}from'./mission.js';
+export const ACTIONS={reposition:{ap:1},dash:{ap:1},fallBack:{ap:2},charge:{ap:1},shoot:{ap:1},fight:{ap:1},sabotage:{ap:1},secure:{ap:1},loot:{ap:1},transmit:{ap:1},ammoResupply:{ap:0},stunGrenade:{ap:1},smokeGrenade:{ap:1},sanctificationOrb:{ap:1},pickUpMarker:{ap:1,todo:true},placeMarker:{ap:1,todo:true}};
 export const defaultGeo={contests:()=>false,distance:()=>0,within:()=>[],assists:()=>0,validateMove:()=>({ok:true}),validateDeploy:()=>({ok:true}),inEnemyControlRange:()=>false,shootTargets:()=>[],fightTargets:()=>[],cover:()=>({cover:false,obscured:false})};
 let GEO=null;
 const MOVES=new Set(['reposition','dash','fallBack','charge']);
@@ -7,14 +7,14 @@ const ops=(s,p)=>Object.values(s.operatives).filter(o=>o.owner===p&&!o.removed);
 const readyOps=(s,p)=>ops(s,p).filter(o=>o.ready);
 const nextP=(s,p)=>s.order[(s.order.indexOf(p)+1)%s.order.length];
 const anyReady=s=>s.order.some(p=>readyOps(s,p).length>0);
-const key=a=>[a.type,a.kind,a.operativeId,a.order,a.weapon,a.target,a.die,a.blocks,a.marker,a.zone,a.gambit,a.orator,a.item,a.ploy,a.use,a.replace].join('|');
-const aplEff=o=>o.apl+(o.aplBonus||0)-(o.stun?1:0);
+const key=a=>[a.type,a.kind,a.operativeId,a.order,a.weapon,a.target,a.die,a.blocks,a.marker,a.zone,a.gambit,a.orator,a.item,a.ploy,a.use,a.replace,a.choice].join('|');
+const aplEff=o=>o.apl+(o.aplBonus||0)-(o.stun?1:0)-(o.aplPen||0);
 const exhausted=(o,w)=>{const m=wrMap(w);return m.limited!==undefined&&((o.used||{})[w.name]||0)>=m.limited;};
 const moved=o=>o.done.some(k=>MOVES.has(k));
 const meleeIdx=o=>o.weapons.map((w,i)=>w.type==='melee'&&!exhausted(o,w)?i:-1).filter(i=>i>=0);
 const seekOf=m=>m.seek?'all':m['seek-light']?'light':null;
 function shootOpts(s,o,geo){const out=[],ty=s.mode==='counteract'?'counteract':'performAction';o.weapons.forEach((w,i)=>{if(w.type!=='ranged'||exhausted(o,w))return;const m=wrMap(w);if(o.order!=='engage'&&!m.silent)return;if(m.heavy&&moved(o))return;
-let ts=geo.shootTargets(s,o.id,{seek:seekOf(m)});if(m.range!==undefined)ts=ts.filter(t=>geo.distance(s,o.id,t)<=m.range);for(const t of ts)out.push({type:ty,kind:'shoot',operativeId:o.id,weapon:i,target:t});});return out;}
+let ts=geo.shootTargets(s,o.id,{seek:seekOf(m)});if(m.blaze){const ex=geo.shootTargets(s,o.id,{seek:'all'}).filter(t=>isDoused(s.operatives[t],o.owner));ts=[...new Set([...ts,...ex])];}if(m.range!==undefined)ts=ts.filter(t=>geo.distance(s,o.id,t)<=m.range);for(const t of ts)out.push({type:ty,kind:'shoot',operativeId:o.id,weapon:i,target:t});});return out;}
 export function createGame({seed=1,players,operatives,firstInitiative,turningPoints=4,mission=null,joint=null,deploy=null,startCp=0,equipment=null,teams=null,reactions=false}){
 const s={rng:seed>>>0,tp:0,maxTp:turningPoints,phase:'strategy',order:players.map(p=>p.id),cp:Object.fromEntries(players.map(p=>[p.id,startCp])),equipment:equipment||{},teams:teams||{},reactions:!!reactions,operatives:{},initiative:firstInitiative??players[0].id,passes:0,turn:null,active:null,current:null,mode:null};
 plInitState(s);for(const o of operatives)s.operatives[o.id]={...o,maxWounds:o.wounds,order:'conceal',ready:true,spent:0,done:[],counteracted:false,removed:false};
@@ -39,7 +39,7 @@ while(w===null){const r=s.order.map(p=>[p,rng.d6()]),top=Math.max(...r.map(x=>x[
 s.rng=rng.state;s.initiative=w;}
 for(const p of s.order)s.cp[p]+=(s.tp>1&&p!==s.initiative)?2:1;
 plInitState(s);for(const o of Object.values(s.operatives))o.sermonAct=false;plRefresh(s);eqBeginTp(s,ev);
-for(const o of Object.values(s.operatives)){if(!o.removed){o.ready=true;}o.counteracted=false;o.spent=0;o.done=[];}
+for(const o of Object.values(s.operatives)){if(!o.removed){o.ready=true;}o.counteracted=false;o.spent=0;o.done=[];o.aplPen=0;}
 s.phase='strategy';s.turn=s.initiative;s.passes=0;s.current=null;s.mode=null;ev.push({t:'turningPoint',tp:s.tp,initiative:s.initiative,cp:{...s.cp}});
 if(s.joint&&s.tp>1)jointReinforce(s,ev,GEO||defaultGeo);}
 const canDo=(s,o,kind,geo)=>{if(ACTIONS[kind].todo)return false;const cap=aplEff(o)-o.spent;if(ACTIONS[kind].ap>cap&&s.mode!=='counteract')return false;
@@ -55,15 +55,17 @@ case'fight':return inCr;
 case'ammoResupply':return!inCr&&eqAmmoTargets(s,o,geo).length>0;
 case'stunGrenade':return!inCr&&eqStunTargets(s,o,geo).length>0;
 case'smokeGrenade':return!inCr&&eqSmokeOk(s,o);
+case'sanctificationOrb':return!inCr&&orbTargets(s,o,geo).length>0;
 case'secure':case'loot':case'transmit':return missionTargets(s,o,kind,geo).length>0;
 case'sabotage':return jointTargets(s,o,kind,geo).length>0;default:return false;}};
-function actionOpts(s,o,kind,geo){const ty=s.mode==='counteract'?'counteract':'performAction';if(kind==='fight'){const out=[];for(const t of geo.fightTargets(s,o.id))for(const i of meleeIdx(o))out.push({type:ty,kind,operativeId:o.id,weapon:i,target:t});return out;}if(kind==='shoot')return shootOpts(s,o,geo);if(kind==='ammoResupply')return eqAmmoTargets(s,o,geo).map(mk=>({type:ty,kind,operativeId:o.id,marker:mk}));if(kind==='stunGrenade')return eqStunTargets(s,o,geo).map(t=>({type:ty,kind,operativeId:o.id,target:t}));if(kind==='sabotage')return jointTargets(s,o,kind,geo).map(mk=>({type:ty,kind,operativeId:o.id,marker:mk}));if(MISSION_ACTIONS[kind])return missionTargets(s,o,kind,geo).map(mk=>({type:ty,kind,operativeId:o.id,marker:mk}));
+function actionOpts(s,o,kind,geo){const ty=s.mode==='counteract'?'counteract':'performAction';if(kind==='fight'){const out=[];for(const t of geo.fightTargets(s,o.id))for(const i of meleeIdx(o))out.push({type:ty,kind,operativeId:o.id,weapon:i,target:t});return out;}if(kind==='shoot')return shootOpts(s,o,geo);if(kind==='ammoResupply')return eqAmmoTargets(s,o,geo).map(mk=>({type:ty,kind,operativeId:o.id,marker:mk}));if(kind==='sanctificationOrb')return orbTargets(s,o,geo).map(t=>({type:ty,kind,operativeId:o.id,target:t}));if(kind==='stunGrenade')return eqStunTargets(s,o,geo).map(t=>({type:ty,kind,operativeId:o.id,target:t}));if(kind==='sabotage')return jointTargets(s,o,kind,geo).map(mk=>({type:ty,kind,operativeId:o.id,marker:mk}));if(MISSION_ACTIONS[kind])return missionTargets(s,o,kind,geo).map(mk=>({type:ty,kind,operativeId:o.id,marker:mk}));
 return[{type:s.mode==='counteract'?'counteract':'performAction',kind,operativeId:o.id}];}
 function reactActions(s,geo){const r=s.react,out=[{type:'passReaction',player:r.player}];
 if(r.kind==='shoot'){if(r.window==='target'){for(const x of r.red)for(const c of x.cands)out.push({type:'reaction',player:r.player,ploy:x.ploy,target:c});}else if(r.window==='attack')out.push(...rxAttackActions(s,r));else if(r.window==='defence')out.push(...rxDefenceActions(s,r));else if(r.window==='damage')out.push({type:'reaction',player:r.player,ploy:r.ploy});}
 else if(r.kind==='fightTarget'){for(const x of r.red)for(const c of x.cands)out.push({type:'reaction',player:r.player,ploy:x.ploy,target:c});}
 else if(r.kind==='fight')out.push(...rxFightActions(s,r.player));
 else if(r.kind==='strike')out.push({type:'reaction',player:r.player,ploy:r.ploy});
+else if(r.kind==='redeem')out.push({type:'reaction',player:r.player,ploy:'redeemed-through-fire'});
 return out;}
 function ployActions(s,p,cur){const out=[],team=(s.teams||{})[p];if(team!=='canoptek-circle')return out;
 if(cur){for(const x of nodalOptions(s,p))out.push({type:'ploy',player:p,ploy:'nodal-response',use:x.use,replace:x.replace});}
@@ -71,6 +73,7 @@ else if(s.nodes&&s.nodes[p]&&ffAvail(s,p,'animate-obelisk-nodes'))out.push({type
 export function legalActions(s,geo=defaultGeo){
 if(s.phase==='ended')return[];
 if(s.react)return reactActions(s,geo);
+if(s.blazePend)return blazeActions(s);
 if(s.phase==='deploy'){const d=s.deploy;if(d.step==='zone')return Object.keys(d.zones).map(z=>({type:'selectZone',player:s.initiative,zone:z}));
 if(d.step==='equip'){const out=[];for(const it of eqPending(s,d.cur)){out.push({type:'placeItem',player:d.cur,item:it.id});out.push({type:'skipItem',player:d.cur,item:it.id});}return out;}
 return Object.values(s.operatives).filter(o=>o.owner===d.cur&&o.placed===false&&!o.removed).map(o=>({type:'deploy',operativeId:o.id,player:d.cur}));}
@@ -86,6 +89,7 @@ s.mode=saved;out.push({type:'declineCounteract',player:p});out.push(...ployActio
 
 function chk(r,i,done){if(!Number.isInteger(i)||i<0||i>=done.length||done[i])throw new Error('illegal action: die');}
 function reactApply(s,ev,a,geo){const r=s.react,rng=createRng(s.rng),p=a.player;
+if(r.kind==='redeem'){ffSpend(s,ev,p,a.ploy);for(const id of r.targets){const q=s.operatives[id];if(q&&!q.removed)giveBlaze(s,ev,q,p);}s.react=null;return;}
 if((r.kind==='shoot'&&r.window==='target')||r.kind==='fightTarget'){ffSpend(s,ev,p,a.ploy);
 if(r.kind==='shoot'){const from=r.seq[0];r.seq=[{id:a.target,cover:from.cover,obscured:from.obscured}];ev.push({t:'redirect',ploy:a.ploy,to:a.target});r.window=null;s.rng=rng.state;runShoot(s,ev,geo);}
 else{s.fight.defenderId=a.target;ev.push({t:'redirect',ploy:a.ploy,to:a.target});s.react=null;s.rng=rng.state;fightProceed(s,ev,geo);}return;}
@@ -101,6 +105,7 @@ else{const idx=(a.dice||[]).filter((i,k,arr)=>arr.indexOf(i)===k);if(!idx.length
 r.passes=0;r.idx++;s.rng=rng.state;fightWin(s,ev,geo);return;}
 if(r.kind==='strike'){ffSpend(s,ev,p,a.ploy);strikeResume(s,ev,r,true);}}
 function reactPass(s,ev,geo){const r=s.react;
+if(r.kind==='redeem'){s.react=null;return;}
 if((r.kind==='shoot'&&r.window==='target')||r.kind==='fightTarget'){if(r.kind==='shoot'){r.window=null;runShoot(s,ev,geo);}else{s.react=null;fightProceed(s,ev,geo);}return;}
 if(r.kind==='shoot'){r.cur.passed[r.window]=true;r.window=null;runShoot(s,ev,geo);return;}
 if(r.kind==='fight'){r.passes++;r.idx++;fightWin(s,ev,geo);return;}
@@ -125,9 +130,10 @@ case'passReaction':reactPass(s,ev,geo);break;
 case'ploy':ployApply(s,ev,action,geo);break;
 case'passGambit':s.passes++;ev.push({t:'passGambit',player:s.turn});
 if(s.passes>=s.order.length){s.phase='firefight';s.active=s.initiative;s.mode=null;ev.push({t:'firefight'});if(!anyReady(s))endFirefight(s,ev);else advanceFrom(s,s.active,ev,true);}else s.turn=nextP(s,s.turn);break;
-case'activate':{const o=s.operatives[action.operativeId];o.order=action.order;o.spent=0;o.done=[];o.heavyUsed=false;o.stunActive=!!o.stun;o.sermonAct=plWithin(s,o);eqActivate(s,ev,o);s.current=o.id;ev.push({t:'activate',operativeId:o.id,order:o.order});break;}
+case'activate':{const o=s.operatives[action.operativeId];o.order=action.order;o.spent=0;o.done=[];o.heavyUsed=false;o.stunActive=!!o.stun;o.sermonAct=plWithin(s,o);eqActivate(s,ev,o);s.current=o.id;ev.push({t:'activate',operativeId:o.id,order:o.order});if(blazeStart(s,ev,o)&&o.wounds<=0){s.current=null;removeDead(s,ev);advance(s,ev);}break;}
 case'performAction':{doAction(s,action,ev,geo);if(s.operatives[action.operativeId].escaped){s.current=null;advance(s,ev);}else if(action.kind!=='fight'&&!s.react)settle(s,ev);break;}
-case'endActivation':{const o=s.operatives[action.operativeId];if(o.stunActive){o.stun=false;o.stunActive=false;}o.sermonAct=false;eqEndActivation(s);o.ready=false;s.current=null;ev.push({t:'expended',operativeId:o.id});afterActivation();break;}
+case'blazeChoice':blazeChoose(s,ev,action);break;
+case'endActivation':{const o=s.operatives[action.operativeId];o.aplPen=0;if(o.stunActive){o.stun=false;o.stunActive=false;}o.sermonAct=false;eqEndActivation(s);o.ready=false;s.current=null;ev.push({t:'expended',operativeId:o.id});afterActivation();break;}
 case'counteract':{const o=s.operatives[action.operativeId];o.counteracted=true;s.mode='counteract';doAction(s,action,ev,geo);if(action.kind!=='fight'&&!s.react){s.mode=null;afterActivation();}break;}
 case'fightWeapon':{s.fight.dw=action.weapon;rollFight(s,ev,geo);break;}
 case'fightStrike':fightResolve(s,ev,action,false);break;
@@ -145,12 +151,13 @@ if(a.kind==='fight'){const t=s.operatives[a.target];s.fight={attackerId:o.id,def
 if(a.kind==='sabotage'){s.joint.sabotaged[a.marker]=true;ev.push({t:'sabotage',marker:a.marker,operativeId:o.id});}
 if(MISSION_ACTIONS[a.kind])applyMissionAction(s,ev,o,a.kind,a.marker);
 if(a.kind==='shoot')doShoot(s,o,a,ev,geo);
-if(a.kind==='ammoResupply'||a.kind==='stunGrenade'||a.kind==='smokeGrenade')eqAction(s,ev,o,a,geo);}
+if(a.kind==='ammoResupply'||a.kind==='stunGrenade'||a.kind==='smokeGrenade')eqAction(s,ev,o,a,geo);
+if(a.kind==='sanctificationOrb')orbAct(s,ev,o,a,geo);}
 function advance(s,ev){if(!anyReady(s)){endFirefight(s,ev);return;}advanceFrom(s,s.active,ev,false);}
 function advanceFrom(s,p,ev,stay){let q=stay?p:nextP(s,p);for(let i=0;i<s.order.length;i++){if(readyOps(s,q).length||opponentsReady(s,q)){s.active=q;return;}q=nextP(s,q);}s.active=q;}
 const opponentsReady=(s,p)=>s.order.some(x=>x!==p&&readyOps(s,x).length>0);
 function endFirefight(s,ev){if(s.mission)missionEndTp(s,ev,GEO||defaultGeo);if(s.tp>=s.maxTp){s.phase='ended';ev.push({t:'battleEnded'});}else beginTp(s,ev);}
-function removeDead(s,ev){for(const o of Object.values(s.operatives))if(!o.removed&&o.wounds<=0){o.removed=true;o.ready=false;ev.push({t:'incapacitated',operativeId:o.id});onIncapacitated(s,ev,o);}}
+function removeDead(s,ev){for(const o of Object.values(s.operatives))if(!o.removed&&o.wounds<=0){const rd=s.react?null:redeemCheck(s,o,GEO||defaultGeo);o.removed=true;o.ready=false;ev.push({t:'incapacitated',operativeId:o.id});onIncapacitated(s,ev,o);if(rd)s.react=rd;}}
 function settle(s,ev){removeDead(s,ev);const c=s.current&&s.operatives[s.current];if(c&&c.removed){s.current=null;advance(s,ev);}}
 function fightActions(s){const f=s.fight,out=[];
 if(f.step==='weapon'){const d=s.operatives[f.defenderId];for(const i of meleeIdx(d))out.push({type:'fightWeapon',operativeId:d.id,weapon:i});return out;}
@@ -181,14 +188,14 @@ function strikeOpt(s,mo,oo,dmg,die){if(die!=='n'||dmg<=0)return null;return ffIg
 function stepFight(s,ev){const f=s.fight;for(;;){const isA=f.turn===f.attackerId,me=isA?f.a:f.d,opp=isA?f.d:f.a,mine=me.n+me.c,theirs=opp.n+opp.c;
 if(mine&&theirs)return;
 if(mine){const mo=s.operatives[f.turn],oo=s.operatives[isA?f.defenderId:f.attackerId],w=mo.weapons[isA?f.aw:f.dw];
-for(const die of['c','n'])while(me[die]>0){me[die]--;const dmg=plDmg(s,mo,oo,w,die==='n'?0:1,true);shock(me,opp,die);const pl=strikeOpt(s,mo,oo,dmg,die);if(pl){s.react={kind:'strike',window:'strike',player:oo.owner,ploy:pl,attackerId:mo.id,targetId:oo.id,dmg,die,auto:true,turnAfter:null};return;}oo.wounds-=dmg;ev.push({t:'fightStrike',operativeId:mo.id,die,damage:dmg,auto:true});if(oo.wounds<=0){endFight(s,ev);return;}}
+for(const die of['c','n'])while(me[die]>0){me[die]--;const dmg=plDmg(s,mo,oo,w,die==='n'?0:1,true);shock(me,opp,die);const pl=strikeOpt(s,mo,oo,dmg,die);if(pl){s.react={kind:'strike',window:'strike',player:oo.owner,ploy:pl,attackerId:mo.id,targetId:oo.id,dmg,die,auto:true,turnAfter:null};return;}oo.wounds-=dmg;if(die==='c')blazeOnDamage(s,ev,mo,oo,w,dmg>0);ev.push({t:'fightStrike',operativeId:mo.id,die,damage:dmg,auto:true});if(oo.wounds<=0){endFight(s,ev);return;}}
 endFight(s,ev);return;}
 if(theirs){f.turn=isA?f.defenderId:f.attackerId;continue;}
 endFight(s,ev);return;}}
 function fightResolve(s,ev,a,isBlock){const f=s.fight,isA=a.operativeId===f.attackerId,me=isA?f.a:f.d,opp=isA?f.d:f.a,mo=s.operatives[a.operativeId],oo=s.operatives[isA?f.defenderId:f.attackerId],wi=isA?f.aw:f.dw;
 me[a.die]--;
 if(isBlock){opp[a.blocks]--;ev.push({t:'fightBlock',operativeId:mo.id,die:a.die,blocks:a.blocks});}
-else{const dmg=plDmg(s,mo,oo,mo.weapons[wi],a.die==='n'?0:1,true);shock(me,opp,a.die);const pl=strikeOpt(s,mo,oo,dmg,a.die);if(pl){s.react={kind:'strike',window:'strike',player:oo.owner,ploy:pl,attackerId:mo.id,targetId:oo.id,dmg,die:a.die,auto:false,turnAfter:isA?f.defenderId:f.attackerId};return;}oo.wounds-=dmg;ev.push({t:'fightStrike',operativeId:mo.id,die:a.die,damage:dmg});if(oo.wounds<=0){endFight(s,ev);return;}}
+else{const dmg=plDmg(s,mo,oo,mo.weapons[wi],a.die==='n'?0:1,true);shock(me,opp,a.die);const pl=strikeOpt(s,mo,oo,dmg,a.die);if(pl){s.react={kind:'strike',window:'strike',player:oo.owner,ploy:pl,attackerId:mo.id,targetId:oo.id,dmg,die:a.die,auto:false,turnAfter:isA?f.defenderId:f.attackerId};return;}oo.wounds-=dmg;if(a.die==='c')blazeOnDamage(s,ev,mo,oo,mo.weapons[wi],dmg>0);ev.push({t:'fightStrike',operativeId:mo.id,die:a.die,damage:dmg});if(oo.wounds<=0){endFight(s,ev);return;}}
 f.turn=isA?f.defenderId:f.attackerId;stepFight(s,ev);}
 function endFight(s,ev){const f=s.fight;s.fight=null;ev.push({t:'fightEnd',attacker:f.attackerId,defender:f.defenderId});removeDead(s,ev);
 if(f.counteract){s.mode=null;advance(s,ev);return;}
@@ -228,7 +235,7 @@ const def=classify(c.def.rolls,t.save);def.n+=c.def.free;c.defc=def;c.res=bestBl
 if(c.stage==='damage'){const ig=ffIgnoreOk(s,o,t);if(c.res.normalsLeft>0&&ig&&!c.passed.damage){s.rng=rng.state;r.window='damage';r.player=t.owner;r.ploy=ig;return;}}
 const dmg=Math.max(0,c.res.damage-(c.ignore?c.wmod.dmg[0]:0))+c.pf.devastating;
 if(c.pf.purityUsed)s.eq.use[o.owner].purity=s.tp;if(c.icUsed)s.eq.use[t.owner].ic=s.tp;if(c.psUsed)s.eq.use[t.owner].ps=s.tp;
-t.wounds-=dmg;if(c.pf.stun)t.stun=true;
+t.wounds-=dmg;if(c.pf.stun)t.stun=true;blazeOnDamage(s,ev,o,t,w,c.res.critsLeft>0||c.pf.devastating>0);dousedClear(o,t,w);
 ev.push({t:'shoot',attacker:o.id,target:t.id,purityUsed:c.pf.purityUsed,icUsed:c.icUsed,psUsed:c.psUsed,attackRolls:c.pf.rolls,defenceRolls:c.def.rolls,attack:c.att,defence:c.defc,damage:dmg,devastating:c.pf.devastating,stun:c.pf.stun,ignored:!!c.ignore});
 r.i++;r.cur=null;}}
 function shock(me,opp,die){if(die==='c'&&me.shock&&!me.shockUsed){me.shockUsed=true;if(opp.n>0)opp.n--;else if(opp.c>0)opp.c--;}}
