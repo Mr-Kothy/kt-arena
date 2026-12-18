@@ -67,10 +67,10 @@ else if(r.kind==='fight')out.push(...rxFightActions(s,r.player));
 else if(r.kind==='strike')out.push({type:'reaction',player:r.player,ploy:r.ploy});
 else if(r.kind==='redeem')out.push({type:'reaction',player:r.player,ploy:'redeemed-through-fire'});
 return out;}
-function ployActions(s,p,cur){const out=[],team=(s.teams||{})[p];if(team!=='canoptek-circle')return out;
+function ployActions(s,p,cur,counter){const out=[],team=(s.teams||{})[p];if(team!=='canoptek-circle')return out;
 if(cur){for(const x of nodalOptions(s,p))out.push({type:'ploy',player:p,ploy:'nodal-response',use:x.use,replace:x.replace});}
 else if(s.nodes&&s.nodes[p]&&ffAvail(s,p,'animate-obelisk-nodes'))out.push({type:'ploy',player:p,ploy:'animate-obelisk-nodes'});
-if(cur&&eqHas(s,p,'matrix-manipulator')&&!(s.manipUsed&&s.manipUsed[p])&&findGeo(s,p))out.push({type:'ploy',player:p,ploy:'matrix-manipulator'});return out;}
+if((cur||counter)&&eqHas(s,p,'matrix-manipulator')&&!(s.manipUsed&&s.manipUsed[p])&&findGeo(s,p))out.push({type:'ploy',player:p,ploy:'matrix-manipulator'});return out;}
 const findGeo=(s,p)=>Object.values(s.operatives).find(o=>o.owner===p&&o.typeId==='geomancer'&&!o.removed&&o.placed!==false);
 export function legalActions(s,geo=defaultGeo){
 if(s.phase==='ended')return[];
@@ -88,7 +88,7 @@ const r=readyOps(s,p);
 if(r.length){for(const o of r)for(const order of['engage','conceal'])out.push({type:'activate',operativeId:o.id,order});out.push(...ployActions(s,p,false));return out;}
 const saved=s.mode;s.mode='counteract';
 for(const o of ops(s,p))if(!o.ready&&!o.counteracted&&o.order==='engage')for(const k of Object.keys(ACTIONS)){if(ACTIONS[k].ap!==1)continue;const tmp={...o,spent:0,done:[]};if(canDo(s,tmp,k,geo))out.push(...actionOpts(s,o,k,geo));}
-s.mode=saved;out.push({type:'declineCounteract',player:p});out.push(...ployActions(s,p,false));return out;}
+s.mode=saved;out.push({type:'declineCounteract',player:p});out.push(...ployActions(s,p,false,true));return out;}
 
 function rallyActions(s,geo){const out=[{type:'rallyEnd',player:s.rally.player}];for(const id of s.rally.left){out.push({type:'rallyMove',kind:geo.inEnemyControlRange(s,id)?'fallBack':'dash',operativeId:id});out.push({type:'rallySkip',operativeId:id});}return out;}
 function rallyDone(s,id){if(id)s.rally.left=s.rally.left.filter(x=>x!==id);if(!s.rally.left.length){s.rally=null;s.turn=nextP(s,s.turn);}}
@@ -164,7 +164,7 @@ if(MISSION_ACTIONS[a.kind])applyMissionAction(s,ev,o,a.kind,a.marker);
 if(a.kind==='shoot')doShoot(s,o,a,ev,geo);
 if(a.kind==='ammoResupply'||a.kind==='stunGrenade'||a.kind==='smokeGrenade')eqAction(s,ev,o,a,geo);
 if(a.kind==='sanctificationOrb')orbAct(s,ev,o,a,geo);}
-function advance(s,ev){if(!anyReady(s)){endFirefight(s,ev);return;}advanceFrom(s,s.active,ev,false);}
+function advance(s,ev){s.manip={};if(!anyReady(s)){endFirefight(s,ev);return;}advanceFrom(s,s.active,ev,false);}
 function advanceFrom(s,p,ev,stay){let q=stay?p:nextP(s,p);for(let i=0;i<s.order.length;i++){if(readyOps(s,q).length||opponentsReady(s,q)){s.active=q;return;}q=nextP(s,q);}s.active=q;}
 const opponentsReady=(s,p)=>s.order.some(x=>x!==p&&readyOps(s,x).length>0);
 function endFirefight(s,ev){if(s.mission)missionEndTp(s,ev,GEO||defaultGeo);if(s.tp>=s.maxTp){s.phase='ended';ev.push({t:'battleEnded'});}else beginTp(s,ev);}
@@ -191,7 +191,7 @@ const fin=(me,opp,x)=>{if(!x)return{n:0,c:0,rolls:[]};const mm=wrMap(me.weapons[
 if(mm.limited!==undefined){me.used=me.used||{};me.used[me.weapons[x.wi].name]=(me.used[me.weapons[x.wi].name]||0)+1;}
 if(p.devastating)opp.wounds-=p.devastating;if(p.stun)opp.stun=true;
 return{n:p.n,c:p.c,rolls:p.rolls,hit:x.hit,assists:x.as,brutal:!!mm.brutal,shock:!!mm.shock,shockUsed:false,devastating:p.devastating};};
-f.a=fin(A,D,pre.a);f.d=fin(D,A,pre.d);f.step='resolve';f.turn=f.attackerId;
+f.a=fin(A,D,pre.a);f.d=fin(D,A,pre.d);if(pre.a)dousedClear(A,D,A.weapons[pre.a.wi]);if(pre.d)dousedClear(D,A,D.weapons[pre.d.wi]);f.step='resolve';f.turn=f.attackerId;
 ev.push({t:'fightRoll',attacker:A.id,defender:D.id,a:{...f.a},d:{...f.d}});
 if(D.wounds<=0||A.wounds<=0){f.a.n=f.a.c=f.d.n=f.d.c=0;}stepFight(s,ev);}
 function fightProceed(s,ev,geo){const t=s.operatives[s.fight.defenderId],dws=meleeIdx(t);if(dws.length<=1){s.fight.dw=dws.length?dws[0]:null;rollFight(s,ev,geo);}}
