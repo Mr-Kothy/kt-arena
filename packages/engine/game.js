@@ -1,4 +1,4 @@
-import{createRng}from'./rng.js';import{shoot,attackPool,wrMap,rollPool,finishPool,rerollDie,classify,bestBlock}from'./dice.js';import{initJoint,jointTargets,jointReinforce,jointCheck}from'./joint.js';import{eqInit,eqPlace,eqCheck,eqPending,eqAmmoTargets,eqStunTargets,eqSmokeOk,eqAction,eqSmoke,eqEndActivation,eqBeginTp,eqActivate,eqMines,eqHas,eqFree}from'./equip.js';import{plInitState,gambitActions,applyGambit,plRefresh,plShootFx,plMeleeFx,plMergeWr,plDmg,plBenefit,plWithin,ffAvail,ffSpend,ffArdentOk,ffRedirect,ffIgnoreOk,nodalOptions,plCheckAnimate,FF_PLOYS}from'./ploys.js';import{blazeStart,blazeChoose,blazeActions,blazeOnDamage,dousedClear,isDoused,giveBlaze,orbTargets,orbAct,redeemCheck}from'./blaze.js';import{initMission,missionStartTp,missionTargets,applyMissionAction,onIncapacitated,missionEndTp,MISSION_ACTIONS}from'./mission.js';
+import{createRng}from'./rng.js';import{shoot,attackPool,wrMap,rollPool,finishPool,rerollDie,classify,bestBlock}from'./dice.js';import{initJoint,jointTargets,jointReinforce,jointCheck}from'./joint.js';import{eqInit,eqPlace,eqCheck,eqPending,eqAmmoTargets,eqStunTargets,eqSmokeOk,eqAction,eqSmoke,eqEndActivation,eqBeginTp,eqActivate,eqMines,eqHas,eqFree}from'./equip.js';import{plInitState,gambitActions,applyGambit,plRefresh,plShootFx,plMeleeFx,plMergeWr,plDmg,plBenefit,plWithin,ffAvail,ffSpend,ffArdentOk,ffRedirect,ffIgnoreOk,nodalOptions,plCheckAnimate,plOrator,FF_PLOYS}from'./ploys.js';import{blazeStart,blazeChoose,blazeActions,blazeOnDamage,dousedClear,isDoused,giveBlaze,orbTargets,orbAct,redeemCheck}from'./blaze.js';import{initMission,missionStartTp,missionTargets,applyMissionAction,onIncapacitated,missionEndTp,MISSION_ACTIONS}from'./mission.js';
 export const ACTIONS={reposition:{ap:1},dash:{ap:1},fallBack:{ap:2},charge:{ap:1},shoot:{ap:1},fight:{ap:1},sabotage:{ap:1},secure:{ap:1},loot:{ap:1},transmit:{ap:1},ammoResupply:{ap:0},stunGrenade:{ap:1},smokeGrenade:{ap:1},sanctificationOrb:{ap:1},pickUpMarker:{ap:1,todo:true},placeMarker:{ap:1,todo:true}};
 export const defaultGeo={contests:()=>false,distance:()=>0,within:()=>[],assists:()=>0,validateMove:()=>({ok:true}),validateDeploy:()=>({ok:true}),inEnemyControlRange:()=>false,shootTargets:()=>[],fightTargets:()=>[],cover:()=>({cover:false,obscured:false})};
 let GEO=null;
@@ -76,6 +76,7 @@ export function legalActions(s,geo=defaultGeo){
 if(s.phase==='ended')return[];
 if(s.react)return reactActions(s,geo);
 if(s.blazePend)return blazeActions(s);
+if(s.rally)return rallyActions(s,geo);
 if(s.phase==='deploy'){const d=s.deploy;if(d.step==='zone')return Object.keys(d.zones).map(z=>({type:'selectZone',player:s.initiative,zone:z}));
 if(d.step==='equip'){const out=[];for(const it of eqPending(s,d.cur)){out.push({type:'placeItem',player:d.cur,item:it.id});out.push({type:'skipItem',player:d.cur,item:it.id});}return out;}
 return Object.values(s.operatives).filter(o=>o.owner===d.cur&&o.placed===false&&!o.removed).map(o=>({type:'deploy',operativeId:o.id,player:d.cur}));}
@@ -89,6 +90,8 @@ const saved=s.mode;s.mode='counteract';
 for(const o of ops(s,p))if(!o.ready&&!o.counteracted&&o.order==='engage')for(const k of Object.keys(ACTIONS)){if(ACTIONS[k].ap!==1)continue;const tmp={...o,spent:0,done:[]};if(canDo(s,tmp,k,geo))out.push(...actionOpts(s,o,k,geo));}
 s.mode=saved;out.push({type:'declineCounteract',player:p});out.push(...ployActions(s,p,false));return out;}
 
+function rallyActions(s,geo){const out=[{type:'rallyEnd',player:s.rally.player}];for(const id of s.rally.left){out.push({type:'rallyMove',kind:geo.inEnemyControlRange(s,id)?'fallBack':'dash',operativeId:id});out.push({type:'rallySkip',operativeId:id});}return out;}
+function rallyDone(s,id){if(id)s.rally.left=s.rally.left.filter(x=>x!==id);if(!s.rally.left.length){s.rally=null;s.turn=nextP(s,s.turn);}}
 function chk(r,i,done){if(!Number.isInteger(i)||i<0||i>=done.length||done[i])throw new Error('illegal action: die');}
 function reactApply(s,ev,a,geo){const r=s.react,rng=createRng(s.rng),p=a.player;
 if(r.kind==='redeem'){ffSpend(s,ev,p,a.ploy);for(const id of r.targets){const q=s.operatives[id];if(q&&!q.removed)giveBlaze(s,ev,q,p);}s.react=null;return;}
@@ -126,7 +129,12 @@ const afterActivation=()=>{removeDead(s,ev);advance(s,ev);};
 switch(action.type){
 case'selectZone':{const d=s.deploy,zs=Object.keys(d.zones),other=zs.find(z=>z!==action.zone);d.assign={};d.assign[s.initiative]=action.zone;for(const p of s.order)if(p!==s.initiative)d.assign[p]=other;ev.push({t:'selectZone',player:s.initiative,zone:action.zone});startPlace(s);break;}
 case'deploy':{const o=s.operatives[action.operativeId],v=geo.validateDeploy(s,o.id,action.x,action.y);if(!v.ok)throw new Error('illegal deploy: '+v.reason);o.pos={x:action.x,y:action.y};o.placed=true;o.order='conceal';ev.push({t:'deploy',operativeId:o.id,at:[action.x,action.y]});stepDeploy(s,ev,o.owner);break;}
-case'useGambit':applyGambit(s,ev,action,geo);s.passes=0;s.turn=nextP(s,s.turn);break;
+case'useGambit':applyGambit(s,ev,action,geo);s.passes=0;if(!s.rally)s.turn=nextP(s,s.turn);break;
+case'rallyMove':{const o=s.operatives[action.operativeId],or=plOrator(s,o.owner),before=geo.distance(s,o.id,or.id),v=geo.validateMove(s,o.id,action.kind,action.path,{cap:3});if(!v.ok)throw new Error('illegal move: '+v.reason);if(v.escaped)throw new Error('illegal move: rally');
+o.pos={x:v.end[0],y:v.end[1]};if(!(geo.distance(s,o.id,or.id)<before-1e-9&&(geo.visible(o,or)||geo.visible(or,o))))throw new Error('illegal move: rally');
+ev.push({t:'move',operativeId:o.id,kind:action.kind,cost:v.cost,end:v.end,path:action.path});rallyDone(s,o.id);break;}
+case'rallySkip':rallyDone(s,action.operativeId);break;
+case'rallyEnd':s.rally.left=[];rallyDone(s,null);break;
 case'placeItem':case'skipItem':eqPlace(s,ev,action,geo);stepEquip(s,ev,action.player);break;
 case'reaction':reactApply(s,ev,action,geo);break;
 case'passReaction':reactPass(s,ev,geo);break;
