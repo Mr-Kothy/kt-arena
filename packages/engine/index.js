@@ -3,3 +3,4 @@ export{createPregame,pgAct,pregameToGame,validateRoster,validateEquipment,autoRo
 export{TEAM_GAMBITS,PLOY_DEFS,gambitCatalog,gambitActions,plSegs,plInMatrix,plWithin,plBenefit,plCheckNodes,plHas}from'./ploys.js';
 export{EQ_IMPL,EQ_PIECES,eqCheck,eqPoly,eqHas}from'./equip.js';
 export{FF_PLOYS,TEAM_FF,ffAvail,nodalOptions,plCheckAnimate,plOrator}from'./ploys.js';
+export{hasBlaze,hasBlazeTok,isDoused,orbTargets,ORB_EXCLUDED}from'./blaze.js';

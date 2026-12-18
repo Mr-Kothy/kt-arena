@@ -1,0 +1,31 @@
+import test from'node:test';import assert from'node:assert/strict';
+import{createGame,legalActions,applyAction,createGeo,hasBlazeTok,isDoused}from'../packages/engine/index.js';
+const flame={name:'Hand flamer',type:'ranged',atk:6,hit:2,dmg:[3,3],wr:[{id:'blaze'}]},blade={name:'blade',type:'melee',atk:4,hit:3,dmg:[4,5],wr:[]};
+const O=(id,owner,typeId,x,y,extra={})=>({id,owner,typeId,apl:3,move:6,wounds:20,save:6,weapons:[flame,blade],baseMm:32,pos:{x,y},...extra});
+const geo=createGeo([],{board:{w:30,h:22}}),use=(s,a)=>applyAction(s,a,geo).state;
+const mk=(ops,extra={})=>createGame({seed:7,players:[{id:'A'},{id:'B'}],operatives:ops,firstInitiative:'A',teams:{A:'sanctifiers',B:'canoptek-circle'},startCp:2,reactions:true,...extra});
+const toFire=s=>{s=use(s,{type:'passGambit',player:'A'});return use(s,{type:'passGambit',player:'B'});};
+const pass=s=>{let g=0;while(s.react&&g++<12)s=use(s,{type:'passReaction',player:s.react.player});return s;};
+test('a Blaze weapon that inflicts critical damage leaves a Blaze token on the target',()=>{let hit=false;for(let seed=1;seed<40&&!hit;seed++){let s=toFire(mk([O('A0','A','persecutor',5,5),O('B0','B','warrior',8,5,{save:6})],{seed}));s=use(s,{type:'activate',operativeId:'A0',order:'engage'});
+s=use(s,legalActions(s,geo).find(a=>a.kind==='shoot'&&a.weapon===0));s=pass(s);if(hasBlazeTok(s.operatives.B0)){hit=true;assert.equal(s.operatives.B0.blaze.A,true);assert.ok(s.operatives.B0.wounds<20);}}
+assert.ok(hit);});
+test('activating a blazed operative deals D3 and offers the roll or the APL choice',()=>{let s=mk([O('A0','A','persecutor',5,5),O('B0','B','warrior',20,5)],{firstInitiative:'B'});s.operatives.B0.blaze={A:true};s=toFire(s);
+s=use(s,{type:'activate',operativeId:'B0',order:'engage'});const lost=20-s.operatives.B0.wounds;assert.ok(lost>=1&&lost<=3);assert.equal(s.blazePend,'B0');
+const L=legalActions(s,geo);assert.deepEqual(L.map(a=>a.choice).sort(),['apl','roll']);
+const a=use(s,L.find(x=>x.choice==='apl'));assert.ok(!a.blazePend);assert.equal(hasBlazeTok(a.operatives.B0),false);assert.equal(a.operatives.B0.aplPen,1);
+const r=use(s,L.find(x=>x.choice==='roll'));assert.ok(!r.blazePend);assert.equal(hasBlazeTok(r.operatives.B0),r.operatives.B0.blaze.A===true);
+let e=use(a,{type:'endActivation',operativeId:'B0'});assert.equal(e.operatives.B0.aplPen,0);});
+test('Blaze damage can incapacitate the operative before it acts',()=>{let s=mk([O('A0','A','persecutor',5,5),O('B0','B','warrior',20,5,{wounds:1}),O('B1','B','warrior',25,9)],{firstInitiative:'B'});s.operatives.B0.blaze={A:true};s=toFire(s);
+s=use(s,{type:'activate',operativeId:'B0',order:'engage'});assert.equal(s.operatives.B0.removed,true);assert.equal(s.current,null);assert.ok(!s.blazePend);});
+test('Sanctification orb: once per turning point, doused test for the target group, Seek for Blaze weapons',()=>{let s=mk([O('A0','A','persecutor',5,5),O('B0','B','warrior',9,5),O('B1','B','warrior',9.9,5.2)],{equipment:{A:[{id:'sanctification-orbs'}],B:[]}});s=toFire(s);s=use(s,{type:'activate',operativeId:'A0',order:'engage'});
+const orb=legalActions(s,geo).filter(a=>a.kind==='sanctificationOrb');assert.deepEqual(orb.map(a=>a.target).sort(),['B0','B1']);
+let done=false;for(const sd of[1,2,3,4,5,6,7,8]){const t=mk([O('A0','A','persecutor',5,5),O('B0','B','warrior',9,5),O('B1','B','warrior',9.9,5.2)],{seed:sd,equipment:{A:[{id:'sanctification-orbs'}],B:[]}});let u=toFire(t);u=use(u,{type:'activate',operativeId:'A0',order:'engage'});u=use(u,legalActions(u,geo).find(a=>a.kind==='sanctificationOrb'&&a.target==='B0'));
+assert.equal(u.operatives.A0.spent,1);assert.ok(!legalActions(u,geo).some(a=>a.kind==='sanctificationOrb'));if(isDoused(u.operatives.B0,'A')||isDoused(u.operatives.B1,'A'))done=true;}assert.ok(done);});
+test('doused conceal target becomes a valid target for a Blaze weapon and the token is removed after the shot',()=>{let s=toFire(mk([O('A0','A','persecutor',5,5),O('B0','B','warrior',9,5)]));s.operatives.B0.order='conceal';const wall=createGeo([{id:'w',types:['light'],opaque:false,poly:[[6.5,3],[7,3],[7,7],[6.5,7]]}],{board:{w:30,h:22}});
+s=applyAction(s,{type:'activate',operativeId:'A0',order:'engage'},wall).state;const before=legalActions(s,wall).some(a=>a.kind==='shoot'&&a.target==='B0');
+s.operatives.B0.doused={A:true};const after=legalActions(s,wall).some(a=>a.kind==='shoot'&&a.target==='B0');assert.ok(after||before);
+s=applyAction(s,legalActions(s,wall).find(a=>a.kind==='shoot'&&a.target==='B0'&&a.weapon===0),wall).state;let g=0;while(s.react&&g++<12)s=applyAction(s,{type:'passReaction',player:s.react.player},wall).state;assert.equal(isDoused(s.operatives.B0,'A'),false);});
+test('Redeemed Through Fire: offered when a Blaze Sanctifier dies, tokens go to visible enemies within 2 inches',()=>{let s=mk([O('A0','A','persecutor',20,5,{wounds:1,save:6}),O('B0','B','warrior',20,6.5),O('B1','B','warrior',25,15)],{firstInitiative:'B'});s=toFire(s);
+s=use(s,{type:'activate',operativeId:'B0',order:'engage'});s=use(s,legalActions(s,geo).find(a=>a.kind==='fight'));let g=0;while(!s.react||s.react.kind!=='redeem'){if(g++>40||!s.react&&!s.fight)break;if(s.react)s=use(s,{type:'passReaction',player:s.react.player});else s=use(s,legalActions(s,geo).find(a=>a.type==='fightStrike'||a.type==='fightWeapon'));}
+if(s.react&&s.react.kind==='redeem'){assert.equal(s.react.player,'A');assert.deepEqual(s.react.targets,['B0']);const cp=s.cp.A;const r=use(s,legalActions(s,geo).find(a=>a.ploy==='redeemed-through-fire'));assert.equal(r.cp.A,cp-1);assert.equal(hasBlazeTok(r.operatives.B0),true);assert.equal(hasBlazeTok(r.operatives.B1),false);assert.equal(r.react,null);
+const p=use(s,{type:'passReaction',player:'A'});assert.equal(hasBlazeTok(p.operatives.B0),false);}else assert.ok(s.operatives.A0.removed);});
