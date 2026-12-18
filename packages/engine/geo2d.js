@@ -13,7 +13,7 @@ const facing=(B,from,n=9)=>{const a0=Math.atan2(from[1]-B.c[1],from[0]-B.c[0]);r
 const EPS=1e-9,STEP=0.25;
 const segD=(p,q,r,s)=>segX(p,q,r,s)?0:Math.min(ptSeg(p,r,s),ptSeg(q,r,s),ptSeg(r,p,q),ptSeg(s,p,q));
 const segPoly=(p,q,poly)=>inPoly(p,poly)||inPoly(q,poly)?0:Math.min(...poly.map((a,i)=>segD(p,q,a,poly[(i+1)%poly.length])));
-const blocksMove=t=>t.passable===false||t.types.includes('wall')||(['heavy','light','vantage','blocking'].some(k=>t.types.includes(k))&&!t.types.includes('accessible')&&!t.types.includes('insignificant')&&!t.standable);
+export const blocksMove=t=>t.passable===false||t.types.includes('wall')||(['heavy','light','vantage','blocking'].some(k=>t.types.includes(k))&&!t.types.includes('accessible')&&!t.types.includes('insignificant')&&!t.standable);
 const samples=(from,path)=>{const out=[];let p=from;for(const q of path){const L=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.ceil(L/STEP));for(let i=1;i<=n;i++)out.push([p[0]+(q[0]-p[0])*i/n,p[1]+(q[1]-p[1])*i/n]);p=q;}return out;};
 export function createGeo(terrain=[],opts={}){
 const near=(B,t,d)=>ptPoly(B.c,t.poly)-B.r<=d;
@@ -58,11 +58,16 @@ const endIn=!escaped&&enemies.some(e=>crAt(s,a,end,e));
 if(kind==='charge'&&!endIn)return{ok:false,reason:'charge must end in control range'};
 if(kind!=='charge'&&endIn)return{ok:false,reason:'cannot finish in control range'};
 return{ok:true,cost,end,escaped};};
+const validateDeploy=(s,id,x,y)=>{const a=s.operatives[id],d=s.deploy;if(!d||d.step!=='place')return{ok:false,reason:'not deploying'};if(![x,y].every(Number.isFinite))return{ok:false,reason:'path required'};
+const z=d.zones[d.assign[a.owner]],r=base(a).r;if(!z||x-r<z.x0-EPS||x+r>z.x1+EPS||y-r<z.y0-EPS||y+r>z.y1+EPS)return{ok:false,reason:'outside drop zone'};
+for(const t of terrain)if(blocksMove(t)&&ptPoly([x,y],t.poly)<r-EPS)return{ok:false,reason:'blocked by terrain '+t.id};
+for(const o of alive(s,a))if(o.placed!==false&&Math.hypot(x-o.pos.x,y-o.pos.y)<r+base(o).r-EPS)return{ok:false,reason:'overlaps '+o.id};
+return{ok:true,end:[x,y]};};
 const assists=(s,fid,oid)=>{const f=s.operatives[fid],o=s.operatives[oid];return alive(s,f).filter(x=>x.owner===f.owner&&controlRange(x,o)&&!enemiesOf(s,x).some(e=>e.id!==oid&&controlRange(x,e))).length;};
 const contests=(s,oid,mk)=>{const a=s.operatives[oid],A=base(a);if(Math.hypot(A.c[0]-mk.x,A.c[1]-mk.y)-A.r-OBJ_R>1)return false;return!blocks(A.c,[mk.x,mk.y],A,{c:[mk.x,mk.y],r:OBJ_R});};
 const distance=(s,aid,bid)=>gap(base(s.operatives[aid]),base(s.operatives[bid]));
 const within=(s,pid,x,ex=[])=>{const p=s.operatives[pid];return alive(s,p).filter(o=>!ex.includes(o.id)&&distance(s,pid,o.id)<=x&&visible(p,o)).map(o=>o.id);};
-return{visible,controlRange,cover,validateMove,assists,distance,within,contests,terrain,board:opts.board,
+return{visible,controlRange,cover,validateMove,validateDeploy,assists,distance,within,contests,terrain,board:opts.board,
 inEnemyControlRange:(s,id)=>{const a=s.operatives[id];return enemiesOf(s,a).some(e=>controlRange(a,e));},
 fightTargets:(s,id)=>{const a=s.operatives[id];return enemiesOf(s,a).filter(e=>controlRange(a,e)).map(e=>e.id);},
 shootTargets:(s,id,so={})=>{const a=s.operatives[id];return enemiesOf(s,a).filter(t=>{if(!visible(a,t))return false;
