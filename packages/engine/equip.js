@@ -1,5 +1,5 @@
 import{polysOverlap}from'./terrain.js';import{ptPoly,polyX}from'./geo2d.js';import{createRng}from'./rng.js';import{markerControl}from'./mission.js';
-export const EQ_IMPL=['ammo-cache','mines','light-barricades','heavy-barricade','utility-grenades','explosive-grenades','purity-seals','imperial-cult-symbols','ecclesiarchy-texts','nanoscarab-caskets','phase-shifter'];
+export const EQ_IMPL=['ammo-cache','mines','light-barricades','heavy-barricade','utility-grenades','explosive-grenades','purity-seals','imperial-cult-symbols','ecclesiarchy-texts','nanoscarab-caskets','phase-shifter','sanctification-orbs'];
 export const EQ_PIECES={'light-barricade':{w:2,h:0.5,types:['light'],ht:1,opaque:false},'heavy-barricade':{w:3,h:0.7,types:['heavy'],ht:2,opaque:true}};
 const EQ_ITEMS={'ammo-cache':['ammo'],'mines':['mine'],'light-barricades':['light-barricade','light-barricade'],'heavy-barricade':['heavy-barricade']};
 const EQ_MR=20/25.4/2,eqR=o=>o.baseMm/2/25.4;

@@ -48,7 +48,7 @@ export function plDmg(s,att,def,w,idx,melee){let d=w.dmg[idx];
 if(melee)for(const q of s.order){if(!plHas(s,q,'souldrain')||att.owner===q)continue;if(plInMatrix(s,q,att)||(def.owner===q&&plInMatrix(s,q,def)))d=Math.max(Math.min(d,2),d-1);}
 if(plBenefit(s,def)&&d>=4)d-=1;return d;}
 
-export const FF_PLOYS={'command-reroll':{cost:1,any:true},'ardent-eradication':{cost:1,team:'sanctifiers'},'rosarius':{cost:1,team:'sanctifiers'},'unwavering-devotion':{cost:1,team:'sanctifiers'},'redeemed-through-fire':{cost:1,team:'sanctifiers',todo:true},
+export const FF_PLOYS={'command-reroll':{cost:1,any:true},'ardent-eradication':{cost:1,team:'sanctifiers'},'rosarius':{cost:1,team:'sanctifiers'},'unwavering-devotion':{cost:1,team:'sanctifiers'},'redeemed-through-fire':{cost:1,team:'sanctifiers'},
 'shield-flare':{cost:1,team:'canoptek-circle'},'sacrificial-thrall':{cost:1,team:'canoptek-circle'},'nodal-response':{cost:1,team:'canoptek-circle'},'animate-obelisk-nodes':{cost:1,team:'canoptek-circle'}};
 export const TEAM_FF={sanctifiers:['command-reroll','ardent-eradication','rosarius','unwavering-devotion','redeemed-through-fire'],'canoptek-circle':['command-reroll','shield-flare','sacrificial-thrall','nodal-response','animate-obelisk-nodes']};
 export const ffAvail=(s,p,id)=>{const d=FF_PLOYS[id];if(!d||d.todo||!s.gam||!s.reactions)return false;if(s.cp[p]<d.cost)return false;if(!d.any&&s.gam.used[p].includes(id))return false;if(d.team&&(s.teams||{})[p]!==d.team)return false;return true;};
