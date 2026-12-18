@@ -2,12 +2,12 @@ import{ptPoly}from'./geo2d.js';
 const plR=o=>o.baseMm/2/25.4,plGap=(a,b)=>Math.hypot(a.pos.x-b.pos.x,a.pos.y-b.pos.y)-plR(a)-plR(b),PL_MR=20/25.4/2,PL_CL=15;
 export const TEAM_GAMBITS={sanctifiers:['ministorum-sermon','the-emperor-protects','fervent-brawl','zealous-persecution','rally-the-flock'],'canoptek-circle':['obelisk-node-matrix','hypershielding','cryptogravitic-repulsion','transdynamic-amplification','souldrain']};
 export const PLOY_DEFS={'ministorum-sermon':{cost:0,faction:true},'the-emperor-protects':{cost:1},'fervent-brawl':{cost:1},'zealous-persecution':{cost:1},'rally-the-flock':{cost:1,todo:true},
-'obelisk-node-matrix':{cost:0,faction:true},'hypershielding':{cost:1},'cryptogravitic-repulsion':{cost:1,todo:true},'transdynamic-amplification':{cost:1},'souldrain':{cost:1}};
+'obelisk-node-matrix':{cost:0,faction:true},'hypershielding':{cost:1},'cryptogravitic-repulsion':{cost:1},'transdynamic-amplification':{cost:1},'souldrain':{cost:1}};
 const plTeam=(s,p)=>(s.teams||{})[p];
 export const plHas=(s,p,id)=>!!(s.gam&&(s.gam.ploys[p]||[]).includes(id));
 export function plInitState(s){s.gam={used:Object.fromEntries(s.order.map(p=>[p,[]])),ploys:Object.fromEntries(s.order.map(p=>[p,[]]))};}
 const plSeg=(p,a,b)=>{const dx=b.x-a.x,dy=b.y-a.y,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/l)):0;return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy));};
-export function plSegs(s,p){const n=(s.nodes&&s.nodes[p])||[],out=[];for(let i=0;i<n.length;i++)for(let j=i+1;j<n.length;j++)if(Math.hypot(n[i].x-n[j].x,n[i].y-n[j].y)<=6)out.push([n[i],n[j]]);return out;}
+export function plSegs(s,p){const n=[...((s.nodes&&s.nodes[p])||[])],g=s.manip&&s.manip[p]&&s.operatives[s.manip[p]];if(g&&!g.removed&&g.placed!==false)n.push({x:g.pos.x,y:g.pos.y});const out=[];for(let i=0;i<n.length;i++)for(let j=i+1;j<n.length;j++)if(Math.hypot(n[i].x-n[j].x,n[i].y-n[j].y)<=6)out.push([n[i],n[j]]);return out;}
 export const plInMatrix=(s,p,o)=>o.placed!==false&&plSegs(s,p).some(([a,b])=>plSeg(o.pos,a,b)<=plR(o)+PL_MR);
 const plCross=(p1,p2,p3,p4)=>{const d=(a,b,c)=>(c.x-a.x)*(b.y-a.y)-(b.x-a.x)*(c.y-a.y);const d1=d(p3,p4,p1),d2=d(p3,p4,p2),d3=d(p1,p2,p3),d4=d(p1,p2,p4);return d1*d2<0&&d3*d4<0;};
 export const plIntervening=(s,p,from,to)=>plSegs(s,p).some(([a,b])=>plCross(from,to,a,b));
@@ -51,8 +51,9 @@ if(plBenefit(s,def)&&d>=4)d-=1;return d;}
 export const FF_PLOYS={'command-reroll':{cost:1,any:true},'ardent-eradication':{cost:1,team:'sanctifiers'},'rosarius':{cost:1,team:'sanctifiers'},'unwavering-devotion':{cost:1,team:'sanctifiers'},'redeemed-through-fire':{cost:1,team:'sanctifiers'},
 'shield-flare':{cost:1,team:'canoptek-circle'},'sacrificial-thrall':{cost:1,team:'canoptek-circle'},'nodal-response':{cost:1,team:'canoptek-circle'},'animate-obelisk-nodes':{cost:1,team:'canoptek-circle'}};
 export const TEAM_FF={sanctifiers:['command-reroll','ardent-eradication','rosarius','unwavering-devotion','redeemed-through-fire'],'canoptek-circle':['command-reroll','shield-flare','sacrificial-thrall','nodal-response','animate-obelisk-nodes']};
-export const ffAvail=(s,p,id)=>{const d=FF_PLOYS[id];if(!d||d.todo||!s.gam||!s.reactions)return false;if(s.cp[p]<d.cost)return false;if(!d.any&&s.gam.used[p].includes(id))return false;if(d.team&&(s.teams||{})[p]!==d.team)return false;return true;};
-export function ffSpend(s,ev,p,id,cost){const d=FF_PLOYS[id];s.cp[p]-=(cost===undefined?d.cost:cost);if(!d.any&&!s.gam.used[p].includes(id))s.gam.used[p].push(id);ev.push({t:'ploy',player:p,ploy:id});}
+export const ffCost=(s,p,id)=>id==='animate-obelisk-nodes'&&s.awk&&s.awk[p]>0?0:FF_PLOYS[id].cost;
+export const ffAvail=(s,p,id)=>{const d=FF_PLOYS[id];if(!d||d.todo||!s.gam||!s.reactions)return false;if(s.cp[p]<ffCost(s,p,id))return false;if(!d.any&&s.gam.used[p].includes(id))return false;if(d.team&&(s.teams||{})[p]!==d.team)return false;return true;};
+export function ffSpend(s,ev,p,id,cost){const d=FF_PLOYS[id];if(cost===undefined&&ffCost(s,p,id)===0&&d.cost>0)s.awk[p]--;s.cp[p]-=(cost===undefined?ffCost(s,p,id):cost);if(!d.any&&!s.gam.used[p].includes(id))s.gam.used[p].push(id);ev.push({t:'ploy',player:p,ploy:id});}
 export function plOrator(s,p){const id=s.sermon&&s.sermon[p],o=id&&s.operatives[id];return o&&!o.removed&&o.placed!==false?o:null;}
 export function ffArdentOk(s,att,tgt){const or=plOrator(s,att.owner);return!!or&&plGap(tgt,or)<=(or.typeId==='confessor'?6:3);}
 export function ffRedirect(s,tgt,geo){const p=tgt.owner,t=(s.teams||{})[p],out=[];

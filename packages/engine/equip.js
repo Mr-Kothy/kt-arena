@@ -1,5 +1,5 @@
 import{polysOverlap}from'./terrain.js';import{ptPoly,polyX}from'./geo2d.js';import{createRng}from'./rng.js';import{markerControl}from'./mission.js';
-export const EQ_IMPL=['ammo-cache','mines','light-barricades','heavy-barricade','utility-grenades','explosive-grenades','purity-seals','imperial-cult-symbols','ecclesiarchy-texts','nanoscarab-caskets','phase-shifter','sanctification-orbs'];
+export const EQ_IMPL=['ammo-cache','mines','light-barricades','heavy-barricade','utility-grenades','explosive-grenades','purity-seals','imperial-cult-symbols','ecclesiarchy-texts','nanoscarab-caskets','phase-shifter','sanctification-orbs','matrix-manipulator','awakened-obelisk-nodes'];
 export const EQ_PIECES={'light-barricade':{w:2,h:0.5,types:['light'],ht:1,opaque:false},'heavy-barricade':{w:3,h:0.7,types:['heavy'],ht:2,opaque:true}};
 const EQ_ITEMS={'ammo-cache':['ammo'],'mines':['mine'],'light-barricades':['light-barricade','light-barricade'],'heavy-barricade':['heavy-barricade']};
 const EQ_MR=20/25.4/2,eqR=o=>o.baseMm/2/25.4;
@@ -8,6 +8,7 @@ export const eqFree=(s,p,k)=>(s.eq.use[p]||{})[k]!==s.tp;
 export function eqInit(s){s.eq={queue:{},markers:[],terrain:[],smokes:[],use:{},gren:{}};
 for(const p of s.order){s.eq.use[p]={};const items=[];for(const e of(s.equipment||{})[p]||[])for(const t of EQ_ITEMS[e.id]||[])items.push(t);s.eq.queue[p]=items.map((t,i)=>({id:t+'-'+i,type:t}));
 const g={smoke:0,stun:0},ug=((s.equipment||{})[p]||[]).find(e=>e.id==='utility-grenades');if(ug)for(const x of ug.sub||[])g[x]++;s.eq.gren[p]=g;}
+{const rng=createRng(s.rng);s.awk={};for(const p of s.order)if(eqHas(s,p,'awakened-obelisk-nodes'))s.awk[p]=rng.d3();s.rng=rng.state;}
 for(const p of s.order){const ex=((s.equipment||{})[p]||[]).find(e=>e.id==='explosive-grenades');if(!ex)continue;const c={frag:0,krak:0};for(const x of ex.sub||[])c[x]++;
 const W=[];if(c.frag)W.push({name:'Frag grenade',type:'ranged',atk:4,hit:4,dmg:[2,4],wr:[{id:'range',x:6},{id:'blast',x:2},{id:'saturate'},{id:'limited',x:c.frag}],eq:true});
 if(c.krak)W.push({name:'Krak grenade',type:'ranged',atk:4,hit:4,dmg:[4,5],wr:[{id:'range',x:6},{id:'piercing',x:1},{id:'saturate'},{id:'limited',x:c.krak}],eq:true});
