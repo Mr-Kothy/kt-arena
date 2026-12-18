@@ -69,7 +69,9 @@ else if(r.kind==='redeem')out.push({type:'reaction',player:r.player,ploy:'redeem
 return out;}
 function ployActions(s,p,cur){const out=[],team=(s.teams||{})[p];if(team!=='canoptek-circle')return out;
 if(cur){for(const x of nodalOptions(s,p))out.push({type:'ploy',player:p,ploy:'nodal-response',use:x.use,replace:x.replace});}
-else if(s.nodes&&s.nodes[p]&&ffAvail(s,p,'animate-obelisk-nodes'))out.push({type:'ploy',player:p,ploy:'animate-obelisk-nodes'});return out;}
+else if(s.nodes&&s.nodes[p]&&ffAvail(s,p,'animate-obelisk-nodes'))out.push({type:'ploy',player:p,ploy:'animate-obelisk-nodes'});
+if(cur&&eqHas(s,p,'matrix-manipulator')&&!(s.manipUsed&&s.manipUsed[p])&&findGeo(s,p))out.push({type:'ploy',player:p,ploy:'matrix-manipulator'});return out;}
+const findGeo=(s,p)=>Object.values(s.operatives).find(o=>o.owner===p&&o.typeId==='geomancer'&&!o.removed&&o.placed!==false);
 export function legalActions(s,geo=defaultGeo){
 if(s.phase==='ended')return[];
 if(s.react)return reactActions(s,geo);
@@ -113,6 +115,7 @@ if(r.kind==='strike')strikeResume(s,ev,r,false);}
 function strikeResume(s,ev,r,ignore){const f=s.fight,mo=s.operatives[r.attackerId],oo=s.operatives[r.targetId];s.react=null;const dmg=ignore?0:r.dmg;oo.wounds-=dmg;
 ev.push({t:'fightStrike',operativeId:mo.id,die:r.die,damage:dmg,auto:r.auto,ignored:ignore});if(oo.wounds<=0){endFight(s,ev);return;}if(r.turnAfter)f.turn=r.turnAfter;stepFight(s,ev);}
 function ployApply(s,ev,a,geo){const p=a.player;
+if(a.ploy==='matrix-manipulator'){s.manip=s.manip||{};s.manip[p]=findGeo(s,p).id;s.manipUsed=s.manipUsed||{};s.manipUsed[p]=true;ev.push({t:'ploy',player:p,ploy:a.ploy});return;}
 if(a.ploy==='animate-obelisk-nodes'){const v=plCheckAnimate(s,p,a.nodes,geo);if(!v.ok)throw new Error('illegal gambit: '+v.reason);ffSpend(s,ev,p,a.ploy);s.nodes[p]=a.nodes.map(n=>({x:n.x,y:n.y}));ev.push({t:'nodes',player:p});plRefresh(s);advance(s,ev);return;}
 if(a.ploy==='nodal-response'){const ok=nodalOptions(s,p).some(x=>x.use===a.use&&x.replace===a.replace);if(!ok)throw new Error('illegal action: nodal');ffSpend(s,ev,p,a.ploy,a.replace?1:2);
 if(a.replace)s.gam.ploys[p]=s.gam.ploys[p].filter(x=>x!==a.replace);s.gam.ploys[p].push(a.use);if(!s.gam.used[p].includes(a.use))s.gam.used[p].push(a.use);ev.push({t:'nodal',player:p,use:a.use,replace:a.replace});}}
@@ -133,7 +136,7 @@ if(s.passes>=s.order.length){s.phase='firefight';s.active=s.initiative;s.mode=nu
 case'activate':{const o=s.operatives[action.operativeId];o.order=action.order;o.spent=0;o.done=[];o.heavyUsed=false;o.stunActive=!!o.stun;o.sermonAct=plWithin(s,o);eqActivate(s,ev,o);s.current=o.id;ev.push({t:'activate',operativeId:o.id,order:o.order});if(blazeStart(s,ev,o)&&o.wounds<=0){s.current=null;removeDead(s,ev);advance(s,ev);}break;}
 case'performAction':{doAction(s,action,ev,geo);if(s.operatives[action.operativeId].escaped){s.current=null;advance(s,ev);}else if(action.kind!=='fight'&&!s.react)settle(s,ev);break;}
 case'blazeChoice':blazeChoose(s,ev,action);break;
-case'endActivation':{const o=s.operatives[action.operativeId];o.aplPen=0;if(o.stunActive){o.stun=false;o.stunActive=false;}o.sermonAct=false;eqEndActivation(s);o.ready=false;s.current=null;ev.push({t:'expended',operativeId:o.id});afterActivation();break;}
+case'endActivation':{const o=s.operatives[action.operativeId];o.aplPen=0;s.manip={};if(o.stunActive){o.stun=false;o.stunActive=false;}o.sermonAct=false;eqEndActivation(s);o.ready=false;s.current=null;ev.push({t:'expended',operativeId:o.id});afterActivation();break;}
 case'counteract':{const o=s.operatives[action.operativeId];o.counteracted=true;s.mode='counteract';doAction(s,action,ev,geo);if(action.kind!=='fight'&&!s.react){s.mode=null;afterActivation();}break;}
 case'fightWeapon':{s.fight.dw=action.weapon;rollFight(s,ev,geo);break;}
 case'fightStrike':fightResolve(s,ev,action,false);break;
