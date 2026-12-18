@@ -16,7 +16,7 @@ ${strip(R('client/loca.js'))}
 ${langs}
 ${strip(R('client/model-fit.js'))}
 ${strip(R('client/pathfind.js'))}
-${['demo-ui-1','demo-ui-2','demo-ui-3','demo-ui-4','demo-ui-5','demo-ui-6','demo-ui-7','demo-ui-8','demo-ui-9','demo-ui-10'].map(f=>R('client/'+f+'.js')).join('\n')}
+${['demo-ui-1','demo-ui-2','demo-ui-3','demo-ui-4','demo-ui-5','demo-ui-6','demo-ui-7','demo-ui-8','demo-ui-9','demo-ui-10','demo-ui-11'].map(f=>R('client/'+f+'.js')).join('\n')}
 </script></html>`;
 fs.mkdirSync(new URL('../dist/',import.meta.url),{recursive:true});
 fs.writeFileSync(new URL('../dist/kt-arena-demo-3d.html',import.meta.url),html);
