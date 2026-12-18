@@ -1,5 +1,6 @@
 import fs from'node:fs';
 const R=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const BUILD=JSON.parse(R('client/build.json')).build;
 const strip=s=>s.split('\n').filter(l=>!l.startsWith('import')).map(l=>l.replace('export const ','const ').replace('export function ','function ')).join('\n');
 const iife=(n,s)=>`const ${n}=(()=>{\n${strip(s).replace('export default','const __D=')}\nreturn __D;})();`;
 const eng=['rng','dice','geo2d','terrain','mission','ploys','equip','blaze','pregame','joint','game','npo'].map(f=>strip(R('packages/engine/'+f+'.js'))).join('\n');
@@ -9,6 +10,7 @@ const langs=fs.readdirSync(new URL('../client/loca/',import.meta.url)).filter(f=
 const html=`<!doctype html><html lang="cs"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kill Team Arena</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet"><style>${css}</style>
 <body>${body}
 <script>
+const KT_BUILD=${BUILD};
 ${eng}
 ${cont}
 ${fs.existsSync(new URL('../client/models-data.js',import.meta.url))?R('client/models-data.js'):'const MODELS={};'}
@@ -16,8 +18,8 @@ ${strip(R('client/loca.js'))}
 ${langs}
 ${strip(R('client/model-fit.js'))}
 ${strip(R('client/pathfind.js'))}
-${['demo-ui-1','demo-ui-2','demo-ui-3','demo-ui-4','demo-ui-5','demo-ui-6','demo-ui-7','demo-ui-8','demo-ui-9','demo-ui-10','demo-ui-11','demo-ui-12','demo-ui-13','demo-ui-14','demo-ui-15'].map(f=>R('client/'+f+'.js')).join('\n')}
+${['demo-ui-1','demo-ui-2','demo-ui-3','demo-ui-4','demo-ui-5','demo-ui-6','demo-ui-7','demo-ui-8','demo-ui-9','demo-ui-10','demo-ui-11','demo-ui-12','demo-ui-13','demo-ui-14','demo-ui-15','demo-ui-16'].map(f=>R('client/'+f+'.js')).join('\n')}
 </script></html>`;
 fs.mkdirSync(new URL('../dist/',import.meta.url),{recursive:true});
 fs.writeFileSync(new URL('../dist/kt-arena-demo-3d.html',import.meta.url),html);
-console.log('built',html.length);
+console.log('built',html.length,'build',BUILD);
