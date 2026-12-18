@@ -1,0 +1,10 @@
+import test from'node:test';import assert from'node:assert/strict';
+import{createGame,createGeo,eqCheck}from'../packages/engine/index.js';
+const gun={name:'gun',type:'ranged',atk:4,hit:3,dmg:[3,4],wr:[]};
+const O=(id,owner,x,y)=>({id,owner,typeId:'x',apl:3,move:6,wounds:12,save:4,weapons:[gun],baseMm:32,pos:{x,y}});
+const ZONES={left:{x0:0,y0:0,x1:6,y1:22},right:{x0:24,y0:0,x1:30,y1:22}};
+const bld={id:'b',featureType:'stronghold',types:['heavy'],opaque:true,poly:[[2,2],[8,2],[8,8],[2,8]],h:3};
+const geo=createGeo([bld],{board:{w:30,h:22}});
+const mk=()=>createGame({seed:4,players:[{id:'A'},{id:'B'}],operatives:[O('A0','A',12,5),O('B0','B',25,5)],firstInitiative:'A',teams:{A:'sanctifiers',B:'canoptek-circle'},equipment:{A:[{id:'mines'}],B:[]},deploy:{zones:ZONES,owners:['A','B'],assign:{A:'left',B:'right'}}});
+test('mines and ammo caches can be set up inside a large building, barricades cannot',()=>{const s=mk();assert.equal(eqCheck(s,'A','mine',7.2,5,0,geo).inside,true);assert.equal(eqCheck(s,'A','mine',10,5,0,geo).inside,false);assert.equal(eqCheck(s,'A','light-barricade',5,5,0,geo).reason,'terrain');});
+test('a marker inside a building is in control range of an operative next to the wall',()=>{const s=mk();s.operatives.A0.pos={x:8.9,y:5};assert.equal(geo.contests(s,'A0',{x:7.2,y:5,inside:true}),true);assert.equal(geo.contests(s,'A0',{x:7.2,y:5,inside:false}),false);});

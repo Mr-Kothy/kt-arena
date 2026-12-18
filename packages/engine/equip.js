@@ -1,8 +1,10 @@
-import{polysOverlap}from'./terrain.js';import{ptPoly,polyX}from'./geo2d.js';import{createRng}from'./rng.js';import{markerControl}from'./mission.js';
+import{polysOverlap}from'./terrain.js';import{ptPoly,polyX,inPoly}from'./geo2d.js';import{createRng}from'./rng.js';import{markerControl}from'./mission.js';
 export const EQ_IMPL=['ammo-cache','mines','light-barricades','heavy-barricade','utility-grenades','explosive-grenades','purity-seals','imperial-cult-symbols','ecclesiarchy-texts','nanoscarab-caskets','phase-shifter','sanctification-orbs','matrix-manipulator','awakened-obelisk-nodes'];
 export const EQ_PIECES={'light-barricade':{w:2,h:0.5,types:['light'],ht:1,opaque:false},'heavy-barricade':{w:3,h:0.7,types:['heavy'],ht:2,opaque:true}};
 const EQ_ITEMS={'ammo-cache':['ammo'],'mines':['mine'],'light-barricades':['light-barricade','light-barricade'],'heavy-barricade':['heavy-barricade']};
 const EQ_MR=20/25.4/2,eqR=o=>o.baseMm/2/25.4;
+export const EQ_BUILDINGS=['stronghold','large-ruin','small-ruin'];
+const eqInBld=(t,x,y)=>EQ_BUILDINGS.includes(t.featureType)&&!t.eq&&inPoly([x,y],t.poly);
 export const eqHas=(s,p,id)=>((s.equipment||{})[p]||[]).some(e=>e.id===id);
 export const eqFree=(s,p,k)=>(s.eq.use[p]||{})[k]!==s.tp;
 export function eqInit(s){s.eq={queue:{},markers:[],terrain:[],smokes:[],use:{},gren:{}};
@@ -20,15 +22,15 @@ const pts=mk?[[x-EQ_MR,y-EQ_MR],[x+EQ_MR,y+EQ_MR]]:eqPoly(EQ_PIECES[type],x,y,ro
 if(![x,y].every(Number.isFinite)||Math.min(...xs)<0||Math.max(...xs)>30||Math.min(...ys)<0||Math.max(...ys)>22)return{ok:false,reason:'board'};
 if(type==='heavy-barricade'){const z=s.deploy.zones[side];if(Math.min(...xs)<z.x0-4||Math.max(...xs)>z.x1+4||Math.min(...ys)<z.y0-4||Math.max(...ys)>z.y1+4)return{ok:false,reason:'range'};}
 else{if(side==='left'&&Math.max(...xs)>15)return{ok:false,reason:'territory'};if(side==='right'&&Math.min(...xs)<15)return{ok:false,reason:'territory'};}
-if(mk){for(const t of terr)if(ptPoly([x,y],t.poly)<EQ_MR)return{ok:false,reason:'terrain'};}
+if(mk){for(const t of terr)if(!eqInBld(t,x,y)&&ptPoly([x,y],t.poly)<EQ_MR)return{ok:false,reason:'terrain'};}
 else{for(const t of terr)if(polysOverlap(pts,t.poly))return{ok:false,reason:'terrain'};for(const t of s.eq.terrain)if(eqPolyDist(pts,t.poly)<=2)return{ok:false,reason:'close'};}
 if(type==='mine'){for(const m of[...s.eq.markers,...((s.mission&&s.mission.markers)||[])])if(Math.hypot(m.x-x,m.y-y)-2*EQ_MR<=2)return{ok:false,reason:'close'};}
-return{ok:true,poly:mk?null:pts};}
+return{ok:true,poly:mk?null:pts,inside:mk&&terr.some(t=>eqInBld(t,x,y))};}
 export const eqPending=(s,p)=>(s.eq.queue[p]||[]);
 export function eqPlace(s,ev,a,geo){const q=s.eq.queue[a.player],idx=q.findIndex(i=>i.id===a.item),it=q[idx];
 if(a.type==='placeItem'){const v=eqCheck(s,a.player,it.type,a.x,a.y,a.rot||0,geo);if(!v.ok)throw new Error('illegal item: '+v.reason);
 if(v.poly){const pc=EQ_PIECES[it.type];s.eq.terrain.push({id:'eq-'+a.player+'-'+it.id,featureType:it.type,types:[...pc.types],opaque:pc.opaque,poly:v.poly,h:pc.ht,owner:a.player,eq:true});}
-else s.eq.markers.push({id:'eq-'+a.player+'-'+it.id,type:it.type,owner:a.player,x:a.x,y:a.y});ev.push({t:'item',player:a.player,type:it.type,x:a.x,y:a.y});}
+else s.eq.markers.push({id:'eq-'+a.player+'-'+it.id,type:it.type,owner:a.player,x:a.x,y:a.y,rot:a.rot||0,inside:!!v.inside});ev.push({t:'item',player:a.player,type:it.type,x:a.x,y:a.y});}
 q.splice(idx,1);}
 export function eqAmmoTargets(s,o,geo){return s.eq.markers.filter(m=>m.type==='ammo'&&m.owner===o.owner&&m.usedTp!==s.tp&&geo.contests(s,o.id,m)&&markerControl(s,geo,m)===o.owner).map(m=>m.id);}
 export function eqStunTargets(s,o,geo){if(!(s.eq.gren[o.owner]||{}).stun)return[];return geo.shootTargets(s,o.id,{}).filter(t=>geo.distance(s,o.id,t)<=6);}

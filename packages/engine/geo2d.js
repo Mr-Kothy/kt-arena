@@ -68,7 +68,8 @@ for(const t of terrain)if(blocksMove(t)&&ptPoly([x,y],t.poly)<r-EPS)return{ok:fa
 for(const o of alive(s,a))if(o.placed!==false&&Math.hypot(x-o.pos.x,y-o.pos.y)<r+base(o).r-EPS)return{ok:false,reason:'overlaps '+o.id};
 return{ok:true,end:[x,y]};};
 const assists=(s,fid,oid)=>{const f=s.operatives[fid],o=s.operatives[oid];return alive(s,f).filter(x=>x.owner===f.owner&&controlRange(x,o)&&!enemiesOf(s,x).some(e=>e.id!==oid&&controlRange(x,e))).length;};
-const contests=(s,oid,mk)=>{const a=s.operatives[oid],A=base(a);if(Math.hypot(A.c[0]-mk.x,A.c[1]-mk.y)-A.r-OBJ_R>1)return false;return!blocks(A.c,[mk.x,mk.y],A,{c:[mk.x,mk.y],r:OBJ_R});};
+const blocksIn=(p,q,A,mk)=>terrain.some(t=>t.opaque&&!inPoly([mk.x,mk.y],t.poly)&&polyX(p,q,t.poly)&&!(t.barred&&near(A,t,1)));
+const contests=(s,oid,mk)=>{const a=s.operatives[oid],A=base(a);if(Math.hypot(A.c[0]-mk.x,A.c[1]-mk.y)-A.r-OBJ_R>1)return false;return!(mk.inside?blocksIn(A.c,[mk.x,mk.y],A,mk):blocks(A.c,[mk.x,mk.y],A,{c:[mk.x,mk.y],r:OBJ_R}));};
 const distance=(s,aid,bid)=>gap(base(s.operatives[aid]),base(s.operatives[bid]));
 const within=(s,pid,x,ex=[])=>{const p=s.operatives[pid];return alive(s,p).filter(o=>!ex.includes(o.id)&&distance(s,pid,o.id)<=x&&visible(p,o)).map(o=>o.id);};
 return{visible,controlRange,cover,validateMove,validateDeploy,assists,distance,within,contests,terrain,board:opts.board,
