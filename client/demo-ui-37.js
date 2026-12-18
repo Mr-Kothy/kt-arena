@@ -68,11 +68,11 @@ return _met(s,ev,geo);};
 const L2={cs:{'act.clear':'Clear (vyčistit marker)','act.scan':'Scan Enemies (skenovat)','act.claim':'Claim Trophy (sebrat trofej)','act.device':'Place Device (položit zařízení)','act.disarm':'Zničit nepřátelské zařízení','act.intercept':'Intercept Enemy Plans (zachytit plány)','act.pickup':'Pick Up Marker (zvednout)'},en:{'act.clear':'Clear (clear marker)','act.scan':'Scan Enemies','act.claim':'Claim Trophy','act.device':'Place Device','act.disarm':'Destroy enemy device','act.intercept':'Intercept Enemy Plans','act.pickup':'Pick Up Marker'}};
 for(const k of Object.keys(L2))LOCA[k]=Object.assign(LOCA[k]||{},L2[k]);
 const _fmt=fmt;fmt=function(e){if(e.t==='aoAct'){if(e.kind==='scan')return'Hráč '+e.player+' skenuje: '+e.n+' Scan bodů';if(e.kind==='intercept')return'Hráč '+e.player+' zachytil plány: '+nm(e.target);}return _fmt(e);};
-const IC={trophy:'T',intel:'I',scanner:'S',device:'D',plan:'P'};
+const IC={trophy:'T',intel:'I',scanner:'S',device:'D',plan:'P',flare:'F',ceremony:'C',ritual:'R',sabotage:'X'};
 const _pt=paint;paint=function(now){_pt(now);try{if(mode!=='game'||PG||!S||!S.ao||!S.ao.items||!S.ao.items.length)return;const B=basis(),sc=cv.width/(innerWidth||cv.width),r=Math.max(6,Math.round(9*sc));
 cx.save();cx.textAlign='center';cx.textBaseline='middle';cx.font='700 '+Math.round(r*1.2)+'px Barlow Condensed, Arial Narrow, sans-serif';
 for(const it of S.ao.items){let x=it.x,y=it.y;if(it.carrier){const c=S.operatives[it.carrier];if(!c||c.removed)continue;x=c.pos.x+0.4;y=c.pos.y-0.4;}
-const p=proj([x,y,0.1],B);cx.beginPath();cx.arc(p[0],p[1],r,0,Math.PI*2);cx.fillStyle='rgba(12,13,15,.85)';cx.fill();cx.lineWidth=Math.max(1.5,2*sc);cx.strokeStyle=(OWN[it.owner]||{}).c||'#fff';cx.stroke();cx.fillStyle='#fff';cx.fillText(IC[it.kind]||'?',p[0],p[1]+1);}
+const p=proj([x,y,0.1],B);cx.globalAlpha=(it.disabled||it.flared)?0.4:1;cx.beginPath();cx.arc(p[0],p[1],r,0,Math.PI*2);cx.fillStyle='rgba(12,13,15,.85)';cx.fill();cx.lineWidth=Math.max(1.5,2*sc);cx.strokeStyle=(OWN[it.owner]||{}).c||'#fff';cx.stroke();cx.fillStyle='#fff';cx.fillText(it.kind==='ceremony'?(it.anointed?'A':it.blooded?'B':'C'):(IC[it.kind]||'?'),p[0],p[1]+1);}
 cx.restore();}catch(e){}};
 window.__ao37={addItem};
 }
