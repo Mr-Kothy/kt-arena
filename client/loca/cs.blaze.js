@@ -12,6 +12,7 @@ texts:{
   "blaze.roll":"Hoď D6: na 3+ token odstraníš",
   "blaze.apl":"Sniž APL o 1 do konce aktivace a odstraň token",
   "rx.redeem":"{n} je vyřazen. Redeemed Through Fire: nepřátelští operativci viditelní do 2″ ({k}) dostanou token Blaze.",
+  "ploy.matrix-manipulator":"Matrix Manipulator",
   "tag.blaze":"Blaze",
   "tag.doused":"Doused",
   "ploy.redeemed-through-fire.d":"Sanctifier se zbraní Blaze je vyřazen: každý viditelný nepřátelský operativec do 2″ dostane tvůj token Blaze.",

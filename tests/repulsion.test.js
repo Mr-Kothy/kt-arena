@@ -1,0 +1,27 @@
+import test from'node:test';import assert from'node:assert/strict';
+import{createGame,legalActions,applyAction,createGeo,plInMatrix}from'../packages/engine/index.js';
+const gun={name:'gun',type:'ranged',atk:4,hit:3,dmg:[3,4],wr:[]};
+const O=(id,owner,typeId,x,y,extra={})=>({id,owner,typeId,apl:2,move:6,wounds:20,save:4,weapons:[gun],baseMm:32,pos:{x,y},...extra});
+const geo0=createGeo([],{board:{w:30,h:22}});
+const mk=(ops,extra={})=>{const s=createGame({seed:5,players:[{id:'A'},{id:'B'}],operatives:ops,firstInitiative:'B',teams:{A:'sanctifiers',B:'canoptek-circle'},startCp:3,reactions:true,...extra});s.deploy={assign:{A:'left',B:'right'}};return s;};
+const use=(s,a,g=geo0)=>applyAction(s,a,g).state;
+const NODES=[{x:20,y:4},{x:23,y:4},{x:26,y:4}];
+function withMatrix(extra={}){let s=mk([O('A0','A','confessor',20,10),O('B0','B','geomancer',24,9),O('B1','B','warrior',29,12)],extra);s=use(s,{type:'passGambit',player:'B'});s=use(s,{type:'passGambit',player:'A'});return s;}
+test('Cryptogravitic Repulsion: entering the matrix costs one more inch',()=>{let s=mk([O('A0','A','confessor',22,9),O('B0','B','geomancer',28,15)]);s=use(s,{type:'passGambit',player:'B'});s=use(s,{type:'useGambit',player:'A',gambit:'the-emperor-protects'});
+s=use(s,{type:'passGambit',player:'B'});s=use(s,{type:'passGambit',player:'A'});
+let t=mk([O('A0','A','confessor',22,9),O('B0','B','geomancer',28,15)]);t.nodes={B:NODES.map(n=>({...n}))};t.gam.ploys.B=[];const path=[[22,5]];
+const base=createGeo([],{board:{w:30,h:22}}).validateMove(t,'A0','reposition',path);assert.equal(base.ok,true);
+t.gam.ploys.B=['cryptogravitic-repulsion'];const rep=createGeo([],{board:{w:30,h:22}}).validateMove(t,'A0','reposition',path);assert.equal(rep.ok,true);assert.equal(rep.cost,base.cost+1);
+const far=createGeo([],{board:{w:30,h:22}}).validateMove(t,'A0','reposition',[[22,12]]);assert.equal(far.cost,3);
+t.operatives.A0.pos={x:22,y:4.2};const inside=createGeo([],{board:{w:30,h:22}}).validateMove(t,'A0','reposition',[[22,3.5]]);assert.equal(inside.cost,1);});
+test('Cryptogravitic Repulsion can make a move too long',()=>{let t=mk([O('A0','A','confessor',22,9.9,{move:6}),O('B0','B','geomancer',28,15)]);t.nodes={B:NODES.map(n=>({...n}))};t.gam.ploys.B=['cryptogravitic-repulsion'];
+const g=createGeo([],{board:{w:30,h:22}});assert.equal(g.validateMove(t,'A0','reposition',[[22,3.9]]).ok,false);t.gam.ploys.B=[];assert.equal(g.validateMove(t,'A0','reposition',[[22,3.9]]).ok,true);});
+test('Awakened obelisk nodes: D3 free uses of Animate Obelisk Nodes',()=>{let s=mk([O('A0','A','confessor',5,5),O('B0','B','geomancer',25,5)],{equipment:{A:[],B:[{id:'awakened-obelisk-nodes'}]}});assert.ok(s.awk.B>=1&&s.awk.B<=3);const n=s.awk.B;s.cp.B=0;s.nodes={B:NODES.map(x=>({...x}))};
+s=use(s,{type:'passGambit',player:'B'});s=use(s,{type:'passGambit',player:'A'});s.active='B';const an=legalActions(s,geo0).find(a=>a.ploy==='animate-obelisk-nodes');assert.ok(an);
+const r=use(s,{...an,nodes:[{x:20,y:6},{x:23,y:4},{x:26,y:4}]});assert.equal(r.cp.B,0);assert.equal(r.awk.B,n-1);});
+test('Matrix manipulator: Geomancer counts as a fourth node for one activation, once per battle',()=>{let s=mk([O('A0','A','confessor',5,5),O('B0','B','geomancer',23,8.5),O('B1','B','warrior',22.2,7.4)],{equipment:{A:[],B:[{id:'matrix-manipulator'}]}});s.nodes={B:[{x:20,y:4},{x:30,y:4},{x:26,y:20}]};
+s=use(s,{type:'passGambit',player:'B'});s=use(s,{type:'passGambit',player:'A'});s.active='B';assert.ok(!legalActions(s,geo0).some(a=>a.ploy==='matrix-manipulator'));s=use(s,{type:'activate',operativeId:'B1',order:'engage'});
+const mm=legalActions(s,geo0).find(a=>a.ploy==='matrix-manipulator');assert.ok(mm);assert.equal(plInMatrix(s,'B',s.operatives.B1),false);const cp=s.cp.B;s=use(s,mm);assert.equal(s.cp.B,cp);
+assert.equal(s.manip.B,'B0');assert.equal(plInMatrix(s,'B',s.operatives.B1),true);
+s=use(s,{type:'endActivation',operativeId:'B1'});assert.deepEqual(s.manip,{});assert.equal(s.manipUsed.B,true);
+s.active='B';s=use(s,{type:'activate',operativeId:'B0',order:'engage'});assert.ok(!legalActions(s,geo0).some(a=>a.ploy==='matrix-manipulator'));});

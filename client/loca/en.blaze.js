@@ -12,6 +12,7 @@ texts:{
   "blaze.roll":"Roll a D6: on a 3+ remove the token",
   "blaze.apl":"Subtract 1 from APL until the end of the activation and remove the token",
   "rx.redeem":"{n} is incapacitated. Redeemed Through Fire: enemy operatives visible within 2″ ({k}) gain a Blaze token.",
+  "ploy.matrix-manipulator":"Matrix Manipulator",
   "tag.blaze":"Blaze",
   "tag.doused":"Doused",
   "ploy.redeemed-through-fire.d":"A Sanctifier with a Blaze weapon is incapacitated: each visible enemy operative within 2″ gains your Blaze token.",

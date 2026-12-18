@@ -10,6 +10,7 @@ export const base=o=>({c:[o.pos.x,o.pos.y],r:o.baseMm/2/MM});
 export const gap=(A,B)=>Math.max(0,Math.hypot(A.c[0]-B.c[0],A.c[1]-B.c[1])-A.r-B.r);
 const ring=(B,n=8)=>Array.from({length:n},(_,i)=>[B.c[0]+B.r*Math.cos(2*Math.PI*i/n),B.c[1]+B.r*Math.sin(2*Math.PI*i/n)]);
 const facing=(B,from,n=9)=>{const a0=Math.atan2(from[1]-B.c[1],from[0]-B.c[0]);return Array.from({length:n},(_,i)=>{const a=a0-Math.PI/2+Math.PI*i/(n-1);return[B.c[0]+B.r*Math.cos(a),B.c[1]+B.r*Math.sin(a)];});};
+import{plInMatrix}from'./ploys.js';
 const EPS=1e-9,STEP=0.25;
 const segD=(p,q,r,s)=>segX(p,q,r,s)?0:Math.min(ptSeg(p,r,s),ptSeg(q,r,s),ptSeg(r,p,q),ptSeg(s,p,q));
 const segPoly=(p,q,poly)=>inPoly(p,poly)||inPoly(q,poly)?0:Math.min(...poly.map((a,i)=>segD(p,q,a,poly[(i+1)%poly.length])));
@@ -17,6 +18,8 @@ export const blocksMove=t=>t.passable===false||t.types.includes('wall')||(['heav
 const samples=(from,path)=>{const out=[];let p=from;for(const q of path){const L=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.ceil(L/STEP));for(let i=1;i<=n;i++)out.push([p[0]+(q[0]-p[0])*i/n,p[1]+(q[1]-p[1])*i/n]);p=q;}return out;};
 export function createGeo(terrain=[],opts={}){
 const near=(B,t,d)=>ptPoly(B.c,t.poly)-B.r<=d;
+const repulsion=(s,a,from,path)=>{if(!s.gam||!s.nodes)return 0;const at=(x,y)=>({...a,pos:{x,y},placed:true});
+for(const q of Object.keys(s.nodes)){if(q===a.owner||!(s.gam.ploys[q]||[]).includes('cryptogravitic-repulsion')||plInMatrix(s,q,a))continue;if(samples(from,path).some(([x,y])=>plInMatrix(s,q,at(x,y))))return 1;}return 0;};
 const blocks=(p,q,A,B)=>terrain.some(t=>t.opaque&&polyX(p,q,t.poly)&&!(t.barred&&(near(A,t,1)||near(B,t,1))));
 const alive=(s,o)=>Object.values(s.operatives).filter(x=>!x.removed&&x.id!==o.id);
 const visible=(a,b)=>{const A=base(a),B=base(b);return[B.c,...ring(B)].some(q=>!blocks(A.c,q,A,B));};
@@ -44,6 +47,7 @@ for(const t of terrain)if(blocksMove(t)&&segPoly(p,q,t.poly)<r-EPS)return{ok:fal
 for(const e of enemies)if(ptSeg([e.pos.x,e.pos.y],p,q)<r+base(e).r-EPS)return{ok:false,reason:'blocked by enemy '+e.id};
 p=q;}
 for(const t of terrain)if(t.types.includes('accessible')&&path.some((q,i)=>{const s0=i?path[i-1]:from;return polyX(s0,q,t.poly)||inPoly(q,t.poly);}))cost+=1;
+cost+=repulsion(s,a,from,path);
 if(cost>lim)return{ok:false,reason:'too far: '+cost+' > '+lim,cost};
 const end=path[path.length-1];
 const escaped=!!(opts.escape&&a.owner===opts.escape.owner&&opts.board&&end[0]>opts.board.w-r+EPS);
