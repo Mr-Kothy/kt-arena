@@ -1,6 +1,6 @@
 
 {
-const COL={engage:'#c9372c',conceal:'#3b6ea8'};
+const PAL={engage:{fill:'#f35e27',ring:'#b03e14',ink:'#ffffff',dfill:'#82534e',dring:'#5d3a36',dink:'#e6cfc8'},conceal:{fill:'#2d6489',ring:'#103f60',ink:'#ffffff',dfill:'#4a5a66',dring:'#33414b',dink:'#cdd6dc'}},BONE={fill:'#c4a690',ring:'#6e4a3a',ink:'#2a221d'};
 const TD={doused:{cs:'Doused: token od Sanctification orb. Zbraň s Blaze má proti takovému cíli navíc Seek a po použití se token odstraní.',en:'Doused: placed by Sanctification orbs. Blaze weapons also have Seek against it, and the token is removed after such a shot.'},
 stun:{cs:'Snížené APL: operativec má dočasně méně akních bodů (například po Stun nebo po zhasnutí Blaze).',en:'Reduced APL: the operative temporarily has fewer action points (for example from Stun or from putting out Blaze).'},
 orator:{cs:'Orator: operativec vybraný při Ministorum Sermon. Sanctifieři v jeho blízkosti mají prospěch ze Sermonu.',en:'Orator: the operative chosen by Ministorum Sermon. Sanctifiers close to it benefit from the Sermon.'},
@@ -15,20 +15,21 @@ if(S.sermon&&Object.values(S.sermon).includes(o.id))out.push({k:'orator'});
 if(o.wounds<o.maxWounds/2)out.push({k:'injured'});
 return out;}
 const P=(a)=>{cx.beginPath();a.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.closePath();};
-function glyph(k,ready){cx.lineCap='round';cx.lineJoin='round';
-if(k==='engage'||k==='conceal'){const c=ready?COL[k]:'rgba(190,190,190,.55)';cx.strokeStyle=c;cx.fillStyle=c;cx.lineWidth=0.14;
+function glyph(k,ink){cx.lineCap='round';cx.lineJoin='round';cx.strokeStyle=ink;cx.fillStyle=ink;
+if(k==='engage'||k==='conceal'){cx.lineWidth=0.14;
 if(k==='engage'){cx.beginPath();cx.arc(0,0,0.5,0,7);cx.stroke();for(const[a,b,c2,d]of[[-0.9,0,-0.25,0],[0.25,0,0.9,0],[0,-0.9,0,-0.25],[0,0.25,0,0.9]]){cx.beginPath();cx.moveTo(a,b);cx.lineTo(c2,d);cx.stroke();}}
 else{cx.beginPath();cx.moveTo(-0.85,0);cx.quadraticCurveTo(0,-0.75,0.85,0);cx.quadraticCurveTo(0,0.75,-0.85,0);cx.stroke();cx.beginPath();cx.arc(0,0,0.24,0,7);cx.fill();}return;}
-if(k==='blaze'){cx.fillStyle='#ff8a2a';cx.beginPath();cx.moveTo(0,-0.9);cx.bezierCurveTo(0.5,-0.35,0.8,0.05,0.48,0.5);cx.bezierCurveTo(0.3,0.85,-0.3,0.85,-0.48,0.5);cx.bezierCurveTo(-0.75,0.05,-0.3,-0.2,0,-0.9);cx.fill();cx.fillStyle='#ffd23f';cx.beginPath();cx.arc(0,0.38,0.28,0,7);cx.fill();return;}
-if(k==='doused'){cx.fillStyle='#e0b04a';cx.beginPath();cx.moveTo(0,-0.9);cx.bezierCurveTo(0.5,-0.2,0.68,0.15,0.46,0.5);cx.bezierCurveTo(0.3,0.85,-0.3,0.85,-0.46,0.5);cx.bezierCurveTo(-0.68,0.15,-0.5,-0.2,0,-0.9);cx.fill();return;}
-if(k==='stun'){cx.fillStyle='#ffd23f';P([[0.15,-0.95],[-0.55,0.1],[-0.05,0.1],[-0.2,0.95],[0.55,-0.2],[0.05,-0.2]]);cx.fill();return;}
-if(k==='orator'){cx.strokeStyle='#c9a6ff';cx.fillStyle='#c9a6ff';cx.lineWidth=0.13;cx.beginPath();cx.arc(-0.5,0,0.16,0,7);cx.fill();for(const r of[0.42,0.72,1.0]){cx.beginPath();cx.arc(-0.5,0,r,-0.9,0.9);cx.stroke();}return;}
-if(k==='injured'){cx.fillStyle='#e5534b';P([[-0.18,-0.8],[0.18,-0.8],[0.18,-0.18],[0.8,-0.18],[0.8,0.18],[0.18,0.18],[0.18,0.8],[-0.18,0.8],[-0.18,0.18],[-0.8,0.18],[-0.8,-0.18],[-0.18,-0.18]]);cx.fill();}}
+if(k==='blaze'){cx.beginPath();cx.moveTo(0,-0.9);cx.bezierCurveTo(0.5,-0.35,0.8,0.05,0.48,0.5);cx.bezierCurveTo(0.3,0.85,-0.3,0.85,-0.48,0.5);cx.bezierCurveTo(-0.75,0.05,-0.3,-0.2,0,-0.9);cx.fill();cx.fillStyle=BONE.fill;cx.beginPath();cx.arc(0,0.4,0.24,0,7);cx.fill();return;}
+if(k==='doused'){cx.beginPath();cx.moveTo(0,-0.9);cx.bezierCurveTo(0.5,-0.2,0.68,0.15,0.46,0.5);cx.bezierCurveTo(0.3,0.85,-0.3,0.85,-0.46,0.5);cx.bezierCurveTo(-0.68,0.15,-0.5,-0.2,0,-0.9);cx.fill();return;}
+if(k==='stun'){P([[0.15,-0.95],[-0.55,0.1],[-0.05,0.1],[-0.2,0.95],[0.55,-0.2],[0.05,-0.2]]);cx.fill();return;}
+if(k==='orator'){cx.lineWidth=0.13;cx.beginPath();cx.arc(-0.5,0,0.16,0,7);cx.fill();for(const r of[0.42,0.72,1.0]){cx.beginPath();cx.arc(-0.5,0,r,-0.9,0.9);cx.stroke();}return;}
+if(k==='injured'){cx.fillStyle='#8f1d18';P([[-0.18,-0.8],[0.18,-0.8],[0.18,-0.18],[0.8,-0.18],[0.8,0.18],[0.18,0.18],[0.18,0.8],[-0.18,0.8],[-0.18,0.18],[-0.8,0.18],[-0.8,-0.18],[-0.18,-0.18]]);cx.fill();}}
 function drawTok(B,x,y,rad,t,col){const c=proj([x,y,0.05],B),ux=proj([x+rad,y,0.05],B),vy=proj([x,y+rad,0.05],B);
 const a=ux[0]-c[0],b=ux[1]-c[1],cc=vy[0]-c[0],d=vy[1]-c[1];cx.save();cx.transform(a,b,cc,d,c[0],c[1]);
-const ready=t.k==='engage'||t.k==='conceal'?t.ready:true,fill=(t.k==='engage'||t.k==='conceal')?(ready?'#ece7dc':'#2a2d32'):({blaze:'#4a1a10',doused:'#3a2e12',stun:'#33290a',orator:'#2b2338',injured:'#3a1212'}[t.k]||'#222');
-cx.globalAlpha=0.95;cx.fillStyle=fill;cx.beginPath();cx.arc(0,0,1,0,7);cx.fill();cx.strokeStyle=col;cx.lineWidth=0.16;cx.beginPath();cx.arc(0,0,0.93,0,7);cx.stroke();
-glyph(t.k,ready);cx.restore();
+const ord=t.k==='engage'||t.k==='conceal',p=ord?PAL[t.k]:BONE,ready=ord?t.ready:true,fill=ready?p.fill:p.dfill,ring=ready?p.ring:p.dring,ink=ready?p.ink:p.dink;
+cx.globalAlpha=0.97;cx.fillStyle=col;cx.beginPath();cx.arc(0,0,1.06,0,7);cx.fill();
+cx.fillStyle=fill;cx.beginPath();cx.arc(0,0,0.98,0,7);cx.fill();cx.strokeStyle=ring;cx.lineWidth=0.14;cx.beginPath();cx.arc(0,0,0.9,0,7);cx.stroke();
+glyph(t.k,ink);cx.restore();
 return{x:c[0],y:c[1],r:Math.max(6,(Math.hypot(a,b)+Math.hypot(cc,d))/2)};}
 function drawTokens(B){TOK=[];if(!S||!S.operatives)return 0;
 for(const o of Object.values(S.operatives)){if(o.removed||o.placed===false||!o.pos||o.pos.x<0)continue;const list=tokensOf(o),r=o.baseMm/2/25.4,col=(OWN[o.owner]||{}).c||'#fff';
