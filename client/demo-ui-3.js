@@ -142,7 +142,7 @@ el('v2d').onclick=()=>{Object.assign(CAM,{yaw:Math.PI,pitch:1.5,dist:38});dirty=
 el('vrot').onclick=()=>{CAM.yaw+=Math.PI/2;dirty=true;};
 const startKind=(k,m)=>{inGame=true;bgSpin=false;selFoe=null;selOp=null;mdrag=null;undoStack=[];gameKind=k;JM=m||JM;mode='game';CAM.T=[15,11,0];Object.assign(CAM,CAM0);rebuild();pend=null;path=[];beginPregame();};
 el('mmod').onclick=()=>{if(!Object.keys(MODELS).length){msg=loc('err.modelsMissing');render();return;}inGame=true;enterModels();};el('medit').onclick=()=>{inGame=true;setMode('editor');};
-el('kpvp').onclick=()=>startKind('pvp');el('kj1').onclick=()=>startKind('joint',1);el('kj2').onclick=()=>startKind('joint',2);el('kj3').onclick=()=>startKind('joint',3);
+el('kpvp').onclick=()=>startKind('pvp');el('kjoint').onclick=()=>startKind('joint',+el('jsel').value);const jdesc=()=>{el('jdesc').textContent=loc('menu.j'+el('jsel').value+'.s');};el('jsel').onchange=jdesc;el('lsel').addEventListener('change',()=>setTimeout(jdesc,0));jdesc();
 el('reset').onclick=()=>startKind(gameKind);
 let inGame=false;const menu=el('menu'),MSELS=[...document.querySelectorAll('.msel')],secs=[...document.querySelectorAll('.sec')],navBtns=[...document.querySelectorAll('#mnav button[data-sec]')];
 function showSec(id){for(const s of secs)s.classList.toggle('on',s.getAttribute('data-sec')===id);for(const b of navBtns)b.classList.toggle('on',b.getAttribute('data-sec')===id);}
