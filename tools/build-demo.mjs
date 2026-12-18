@@ -18,7 +18,7 @@ ${strip(R('client/loca.js'))}
 ${langs}
 ${strip(R('client/model-fit.js'))}
 ${strip(R('client/pathfind.js'))}
-${['demo-ui-1','demo-ui-2','demo-ui-3','demo-ui-4','demo-ui-5','demo-ui-6','demo-ui-7','demo-ui-8','demo-ui-9','demo-ui-10','demo-ui-11','demo-ui-12','demo-ui-13','demo-ui-14','demo-ui-15','demo-ui-16','demo-ui-17','demo-ui-18','demo-ui-19','demo-ui-20','demo-ui-21','demo-ui-22','demo-ui-23','demo-ui-24','demo-ui-25','demo-ui-26','demo-ui-27','demo-ui-28','demo-ui-29','demo-ui-30','demo-ui-31','demo-ui-32','demo-ui-33'].map(f=>R('client/'+f+'.js')).join('\n')}
+${['demo-ui-1','demo-ui-2','demo-ui-3','demo-ui-4','demo-ui-5','demo-ui-6','demo-ui-7','demo-ui-8','demo-ui-9','demo-ui-10','demo-ui-11','demo-ui-12','demo-ui-13','demo-ui-14','demo-ui-15','demo-ui-16','demo-ui-17','demo-ui-18','demo-ui-19','demo-ui-20','demo-ui-21','demo-ui-22','demo-ui-23','demo-ui-24','demo-ui-25','demo-ui-26','demo-ui-27','demo-ui-28','demo-ui-29','demo-ui-30','demo-ui-31','demo-ui-32','demo-ui-33','demo-ui-34'].map(f=>R('client/'+f+'.js')).join('\n')}
 </script></html>`;
 fs.mkdirSync(new URL('../dist/',import.meta.url),{recursive:true});
 fs.writeFileSync(new URL('../dist/kt-arena-demo-3d.html',import.meta.url),html);
