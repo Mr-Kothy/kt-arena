@@ -19,3 +19,15 @@ const o=S.operatives[S.blazePend],p=o.owner,L=legalActions(S,geo),ban=E('div','b
 ban.appendChild(E('b','',loc('blaze.title')));ban.appendChild(E('span','',loc('ban.player',{p,team:teamName(p)})));add(ban);add(E('p','hint',loc('blaze.hint',{n:nm(o.id)})));
 for(const a of L)add(btn(loc('blaze.'+a.choice),()=>doApply(a),a.choice==='roll'?'pri':''));
 const lg=el('log');lg.textContent=log.slice(-60).map(fmt).join('\n');lg.scrollTop=lg.scrollHeight;};
+let rallySel=null,rallyDown=null;
+const _rm2=renderMain;renderMain=function(){if(!(S&&S.rally&&!S.react&&!S.blazePend&&!PG&&mode==='game')){rallySel=null;_rm2();return;}
+draw();const P=el('panel');P.innerHTML='';const add=x=>P.appendChild(x);chips();if(msg&&msg!==lastMsg)toast(msg);lastMsg=msg;
+const p=S.rally.player,ban=E('div','banner');ban.style.setProperty('--c',(OWN[p]||{}).c||'#888');ban.appendChild(E('b','',loc('rally.title')));ban.appendChild(E('span','',loc('ban.player',{p,team:teamName(p)})));add(ban);add(E('p','hint',loc('rally.hint')));
+if(rallySel&&!S.rally.left.includes(rallySel))rallySel=null;
+for(const id of S.rally.left){add(btn(rallySel===id?loc('rally.dest',{n:nm(id)}):loc('rally.move',{n:nm(id)}),()=>{rallySel=id;selOp=id;render();},rallySel===id?'pri':''));add(btn(loc('rally.skip',{n:nm(id)}),()=>{rallySel=null;doApply({type:'rallySkip',operativeId:id});},'ghost'));}
+add(btn(loc('rally.end'),()=>{rallySel=null;doApply({type:'rallyEnd',player:p});},'pri'));
+const lg=el('log');lg.textContent=log.slice(-60).map(fmt).join('\n');lg.scrollTop=lg.scrollHeight;};
+cv.addEventListener('pointerdown',e=>{rallyDown=[e.clientX,e.clientY];});
+cv.addEventListener('pointerup',e=>{if(!rallySel||!S.rally||!rallyDown||Math.abs(e.clientX-rallyDown[0])+Math.abs(e.clientY-rallyDown[1])>6)return;const id=rallySel,q=ground(e),kind=geo.inEnemyControlRange(S,id)?'fallBack':'dash',W=pfWorld(S,geo,id),sn=pfSnap(W,[q[0],q[1]]);
+if(!sn){msg=loc('err.prefix',{m:loc('err.cantGo')});render();return;}const r=pfNav(W,4).query(sn);if(!r){msg=loc('err.prefix',{m:loc('err.unreachable')});render();return;}
+rallySel=null;doApply({type:'rallyMove',kind,operativeId:id,path:r.path});if(msg)rallySel=id;render();});

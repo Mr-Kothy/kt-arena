@@ -1,0 +1,16 @@
+import test from'node:test';import assert from'node:assert/strict';
+import{createGame,legalActions,applyAction,createGeo,gambitCatalog}from'../packages/engine/index.js';
+const gun={name:'gun',type:'ranged',atk:4,hit:3,dmg:[3,4],wr:[]};
+const O=(id,owner,typeId,x,y,extra={})=>({id,owner,typeId,apl:2,move:6,wounds:20,save:4,weapons:[gun],baseMm:32,pos:{x,y},...extra});
+const geo=createGeo([],{board:{w:30,h:22}}),use=(s,a)=>applyAction(s,a,geo).state;
+const mk=(ops,tp=2)=>{const s=createGame({seed:3,players:[{id:'A'},{id:'B'}],operatives:ops,firstInitiative:'A',teams:{A:'sanctifiers',B:'canoptek-circle'},startCp:3});s.tp=tp;return s;};
+const ready=()=>{let s=mk([O('A0','A','confessor',10,10),O('A1','A','preacher',14,10),O('A2','A','preacher',20,10),O('A3','A','preacher',9,12),O('B0','B','warrior',25,10)]);s=use(s,{type:'useGambit',player:'A',gambit:'ministorum-sermon',orator:'A0'});s=use(s,{type:'passGambit',player:'B'});return s;};
+test('Rally the Flock cannot be used in the first turning point',()=>{let s=mk([O('A0','A','confessor',10,10),O('A1','A','preacher',14,10),O('B0','B','warrior',25,10)],1);s=use(s,{type:'useGambit',player:'A',gambit:'ministorum-sermon',orator:'A0'});s=use(s,{type:'passGambit',player:'B'});
+assert.equal(gambitCatalog(s,'A').find(g=>g.id==='rally-the-flock').reason,'first');});
+test('Rally the Flock: free Dash, closer and visible, at most 3 inches, skip and finish',()=>{let s=ready();assert.equal(gambitCatalog(s,'A').find(g=>g.id==='rally-the-flock').ok,true);const cp=s.cp.A;s=use(s,{type:'useGambit',player:'A',gambit:'rally-the-flock'});
+assert.equal(s.cp.A,cp-1);assert.deepEqual(s.rally.left.sort(),['A1','A3']);assert.equal(s.turn,'A');const L=legalActions(s,geo);assert.ok(L.some(a=>a.type==='rallyEnd')&&L.some(a=>a.type==='rallyMove'&&a.operativeId==='A1'&&a.kind==='dash'));assert.ok(!L.some(a=>a.operativeId==='A2'));
+assert.throws(()=>use(s,{type:'rallyMove',kind:'dash',operativeId:'A1',path:[[17,10]]}),/illegal move/);assert.throws(()=>use(s,{type:'rallyMove',kind:'dash',operativeId:'A1',path:[[10.9,10]]}),/too far|illegal/);
+s=use(s,{type:'rallyMove',kind:'dash',operativeId:'A1',path:[[12,10]]});assert.equal(s.operatives.A1.pos.x,12);assert.equal(s.operatives.A1.spent,0);assert.deepEqual(s.rally.left,['A3']);
+s=use(s,{type:'rallySkip',operativeId:'A3'});assert.equal(s.rally,null);assert.equal(s.turn,'B');});
+test('Rally the Flock can be ended early and the gambit is once per turning point',()=>{let s=ready();s=use(s,{type:'useGambit',player:'A',gambit:'rally-the-flock'});s=use(s,{type:'rallyEnd',player:'A'});assert.equal(s.rally,null);assert.equal(s.turn,'B');
+s=use(s,{type:'passGambit',player:'B'});assert.ok(!legalActions(s,geo).some(a=>a.gambit==='rally-the-flock'));});

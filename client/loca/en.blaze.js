@@ -16,4 +16,12 @@ texts:{
   "tag.blaze":"Blaze",
   "tag.doused":"Doused",
   "ploy.redeemed-through-fire.d":"A Sanctifier with a Blaze weapon is incapacitated: each visible enemy operative within 2″ gains your Blaze token.",
+  "rally.title":"Rally the Flock",
+  "rally.hint":"Each Sanctifier benefitting from the Sermon can make a free Dash or Fall Back (at most 3″) and must end closer to the ORATOR and visible. Pick an operative, then click the destination on the map.",
+  "rally.move":"Move {n}",
+  "rally.dest":"{n}: click the destination on the map",
+  "rally.skip":"Skip {n}",
+  "rally.end":"Done",
+  "err.rally":"it must end closer to the ORATOR and visible",
+  "ploy.r.first":"cannot be used in the first turning point",
 }};

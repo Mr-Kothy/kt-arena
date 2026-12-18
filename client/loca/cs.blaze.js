@@ -16,4 +16,12 @@ texts:{
   "tag.blaze":"Blaze",
   "tag.doused":"Doused",
   "ploy.redeemed-through-fire.d":"Sanctifier se zbraní Blaze je vyřazen: každý viditelný nepřátelský operativec do 2″ dostane tvůj token Blaze.",
+  "rally.title":"Rally the Flock",
+  "rally.hint":"Každý Sanctifier pod Sermonem může zdarma udělat Dash nebo Fall Back (nejvýš 3″) a musí skončit blíž k ORATORovi a viditelně. Vyber operativce a klikni na cíl na mapě.",
+  "rally.move":"Pohyb: {n}",
+  "rally.dest":"{n}: klikni na cíl na mapě",
+  "rally.skip":"Přeskočit {n}",
+  "rally.end":"Hotovo",
+  "err.rally":"musí skončit blíž k ORATORovi a viditelně",
+  "ploy.r.first":"nelze použít v prvním turning pointu",
 }};
