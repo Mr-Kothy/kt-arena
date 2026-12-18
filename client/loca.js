@@ -2,7 +2,7 @@
 // Localisation logic. The texts live in client/loca/<code>.js (one file per language), not here.
 // Anglický balíček (en.js) je povinný, slouží jako záloha pro chybějící klíče. / en.js is required, it is the fallback.
 export const LOCA={},LANGS={};
-export function registerLang(code,p){LOCA[code]=p.texts;LANGS[code]=p.name;}
+export function registerLang(code,p){LOCA[code]=Object.assign(LOCA[code]||{},p.texts);if(p.name)LANGS[code]=p.name;}
 let LANG='cs';
 export const getLang=()=>LANG;
 export function setLang(l){if(LOCA[l])LANG=l;try{localStorage.setItem('kt-arena-lang',LANG);}catch(e){}}
