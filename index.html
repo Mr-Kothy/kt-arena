@@ -137,7 +137,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=5;
+const KT_BUILD=6;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -3503,10 +3503,10 @@ if(k==='orator'){cx.lineWidth=0.13;cx.beginPath();cx.arc(-0.5,0,0.16,0,7);cx.fil
 if(k==='injured'){cx.fillStyle='#8f1d18';P([[-0.18,-0.8],[0.18,-0.8],[0.18,-0.18],[0.8,-0.18],[0.8,0.18],[0.18,0.18],[0.18,0.8],[-0.18,0.8],[-0.18,0.18],[-0.8,0.18],[-0.8,-0.18],[-0.18,-0.18]]);cx.fill();}}
 function drawTok(B,x,y,rad,t,col){const c=proj([x,y,0.05],B),ux=proj([x+rad,y,0.05],B),vy=proj([x,y+rad,0.05],B);
 const a=ux[0]-c[0],b=ux[1]-c[1],cc=vy[0]-c[0],d=vy[1]-c[1];cx.save();cx.transform(a,b,cc,d,c[0],c[1]);
-const ord=t.k==='engage'||t.k==='conceal',p=ord?PAL[t.k]:BONE,ready=ord?t.ready:true,fill=ready?p.fill:p.dfill,ring=ready?p.ring:p.dring,ink=ready?p.ink:p.dink;
+const ord=t.k==='engage'||t.k==='conceal',p=ord?PAL[t.k]:BONE,ready=ord?t.ready:true,fill=ready?p.fill:p.dfill,ring=ready?p.ring:p.dring,ink=ready?p.ink:p.dink,art=window.KT_TOKART;
 cx.globalAlpha=0.97;cx.fillStyle=col;cx.beginPath();cx.arc(0,0,1.06,0,7);cx.fill();
-cx.fillStyle=fill;cx.beginPath();cx.arc(0,0,0.98,0,7);cx.fill();cx.strokeStyle=ring;cx.lineWidth=0.14;cx.beginPath();cx.arc(0,0,0.9,0,7);cx.stroke();
-glyph(t.k,ink);cx.restore();
+if(art&&art.has(t.k))art.draw(cx,t.k,ready);else{cx.fillStyle=fill;cx.beginPath();cx.arc(0,0,0.98,0,7);cx.fill();cx.strokeStyle=ring;cx.lineWidth=0.14;cx.beginPath();cx.arc(0,0,0.9,0,7);cx.stroke();
+glyph(t.k,ink);}cx.restore();
 return{x:c[0],y:c[1],r:Math.max(6,(Math.hypot(a,b)+Math.hypot(cc,d))/2)};}
 function drawTokens(B){TOK=[];if(!S||!S.operatives)return 0;
 for(const o of Object.values(S.operatives)){if(o.removed||o.placed===false||!o.pos||o.pos.x<0)continue;const list=tokensOf(o),r=o.baseMm/2/25.4,col=(OWN[o.owner]||{}).c||'#fff';
@@ -3524,6 +3524,26 @@ q.innerHTML='';q.appendChild(E('div','g-t',title));q.appendChild(E('div','g-cs',
 const w=q.offsetWidth,h=q.offsetHeight;q.style.left=Math.min(innerWidth-w-8,e.clientX+16)+'px';q.style.top=Math.min(innerHeight-h-8,e.clientY+16)+'px';});
 cv.addEventListener('pointerleave',()=>{if(tokHover){tokHover=false;const q=g();if(q)q.style.display='none';}});
 window.__ui18={tokensOf,drawTokens,TOK:()=>TOK};
+}
+
+
+{
+const KEYS=['engage','conceal','blaze','commanding-declamation','burning-hands','orator','holy-light','miracle','doused','wreathe-in-fire','imperial-cult-devotion','purity-seals','imperial-cult-symbols','sanctification-orbs','obelisk-node','matrix-manipulator','phase-shifter','molecular-breach','awakened-obelisk-node','reanimate'];
+const AK='kt-arena-tokenart-v1',COLS=6,CELL=100;
+let img=null;
+const art={has:k=>!!img&&KEYS.includes(k),draw(c,k,ready){const i=KEYS.indexOf(k);c.drawImage(img,(i%COLS)*CELL,Math.floor(i/COLS)*CELL,CELL,CELL,-1,-1,2,2);if(ready===false){c.save();c.globalAlpha=0.5;c.fillStyle='#14161a';c.beginPath();c.arc(0,0,0.97,0,7);c.fill();c.restore();}}};
+window.KT_TOKART=art;
+function load(url,done){const im=new Image();im.onload=()=>{if(im.width!==COLS*CELL||im.height<CELL){done(false);return;}img=im;dirty=true;done(true);};im.onerror=()=>done(false);im.src=url;}
+try{const u=localStorage.getItem(AK);if(u)load(u,()=>{});}catch(e){}
+const sec=document.querySelector('.sec[data-sec=settings]');
+if(sec){const lab=E('div','msec',''),note=E('p','sd',''),row=E('div','mg'),fi=document.createElement('input');fi.type='file';fi.accept='image/png';fi.style.display='none';
+const refresh=()=>{lab.textContent=T2('Oficiální grafika tokenů','Official token art');note.textContent=img?T2('Nahráno. Tokeny na mapě používají obrázky z pravidel.','Loaded. Tokens on the map use the artwork from the rules.'):T2('Nenahráno. Tokeny se kreslí vlastními ikonami. Nahraj soubor kt-token-art.png, který jsem ti vytvořil z tvých PDF.','Not loaded. Tokens use built-in icons. Load the kt-token-art.png file made from your PDFs.');};
+fi.onchange=()=>{const f=fi.files&&fi.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{load(r.result,ok=>{if(ok){try{localStorage.setItem(AK,r.result);msg=T2('Grafika tokenů nahrána.','Token art loaded.');}catch(e){msg=T2('Grafika se nahrála, ale nešla uložit natrvalo.','The art loaded but could not be stored permanently.');}}else msg=T2('Soubor nemá správný formát (600 px na šířku).','The file has the wrong format (600 px wide).');refresh();toast(msg||'');msg='';});};r.readAsDataURL(f);fi.value='';};
+row.appendChild(fi);row.appendChild(btn(T2('Nahrát grafiku tokenů (PNG)','Load token art (PNG)'),()=>fi.click()));
+row.appendChild(btn(T2('Odebrat grafiku tokenů','Remove token art'),()=>{img=null;try{localStorage.removeItem(AK);}catch(e){}dirty=true;refresh();},'ghost'));
+const ref=[...sec.querySelectorAll('.msec')].find(e=>e.getAttribute('data-i18n')==='menu.tools');
+if(ref){sec.insertBefore(lab,ref);sec.insertBefore(note,ref);sec.insertBefore(row,ref);}else{sec.appendChild(lab);sec.appendChild(note);sec.appendChild(row);}
+refresh();const _s19=showSec;showSec=function(id){_s19(id);if(id==='settings')refresh();};}
 }
 
 </script></html>
