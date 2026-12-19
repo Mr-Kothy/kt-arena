@@ -15,10 +15,13 @@ for(const t of Object.keys(cnt)){const g=groupsOf(team,t);if(!g)continue;const u
 const has=(e,w)=>{const o=optionsOf(team,e.type);return!!(o&&o[e.option]&&o[e.option].some(x=>x.startsWith(w)));};
 if(roster.filter(e=>has(e,'brazier of holy fire')).length>1)out.push({kind:'limit',id:'brazier'});
 if(roster.filter(e=>has(e,'transdimensional isolator')).length>1)out.push({kind:'limit',id:'isolator'});
+for(const l of s.weaponLimits||[])if(roster.filter(e=>has(e,l.w)).length>l.max)out.push({kind:'limit',id:l.id});
 return out;}
 export function autoRoster(team){const s=team.selection,r=s.fixed.map(type=>({type}));
 if(s.counts)for(const[t,n]of Object.entries(s.counts))for(let i=0;i<n;i++)r.push({type:t,option:optionsOf(team,t)?0:undefined});
 if(s.pick){const out=[];for(const t of s.pick.from){const g=groupsOf(team,t);if(g)g.forEach(arr=>out.push({type:t,option:arr[0]}));else out.push({type:t,option:optionsOf(team,t)?0:undefined});}
+// teams that may field one type several times (pick.exceptions) and have too few distinct types: add copies, cycling through the options
+for(const[t,mx]of Object.entries(s.pick.exceptions||{})){const o=optionsOf(team,t);for(let k=1;k<mx&&out.length<s.pick.count;k++)out.push({type:t,option:o?k%o.length:undefined});}
 for(const e of out.slice(0,s.pick.count))r.push(e);}
 return r.map(e=>e.option===undefined?{type:e.type}:e);}
 export function validateEquipment(team,picks){const out=[],allowed=[...EQUIP_UNIVERSAL.map(e=>e.id),...(team.equipment||[])],seen=new Set();
@@ -26,7 +29,7 @@ if(picks.length>MAX_EQUIP)out.push({kind:'tooMany'});
 for(const p of picks){if(!allowed.includes(p.id))out.push({kind:'notAllowed',id:p.id});if(seen.has(p.id))out.push({kind:'dup',id:p.id});seen.add(p.id);
 const def=EQUIP_UNIVERSAL.find(e=>e.id===p.id);if(def&&def.sub){const sub=p.sub||[];if(sub.length!==def.sub.n||sub.some(x=>!def.sub.opts.includes(x)))out.push({kind:'sub',id:p.id});}}
 return out;}
-const PG_PREFIX=/^(Sanctifier|Canoptek Macrocyte|Canoptek) /;
+const PG_PREFIX=/^(Sanctifier|Canoptek Macrocyte|Canoptek|Battleclade) /;
 export function buildOperatives(team,roster,owner){const out=[];roster.forEach((e,i)=>{const d=team.operatives.find(o=>o.id===e.type);const opts=optionsOf(team,e.type),keep=opts&&opts[e.option]?opts[e.option]:null;
 const weapons=(keep?d.weapons.filter(w=>keep.some(k=>w.name.toLowerCase().startsWith(k))):d.weapons).map(w=>({...w,wr:[...(w.wr||[])]}));
 out.push({id:owner+i,owner,typeId:d.id,name:d.name.replace(PG_PREFIX,''),apl:d.apl,move:d.move,save:d.save,wounds:d.wounds,baseMm:d.baseMm,keywords:d.keywords,weapons,pos:{x:-10,y:-10}});});return out;}
