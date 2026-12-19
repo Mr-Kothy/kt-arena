@@ -934,8 +934,9 @@ function fromPieceCm(pl, X, Z) {
 }
 // A piece is odd when its grid is turned against the footprint (grid width matches the footprint height). Squares are never odd.
 const isOdd = (walk, p) => { const gw = p.nx * walk.cellCm; return Math.abs(gw - p.footprintCm[1]) < Math.abs(gw - p.footprintCm[0]) - 1e-6; };
-// layout: array of {id,x,y,rot}; keeps only pieces that have walk data. Size comes from the walk data unless the placement overrides it.
-const walkPlacements = (walk, layout) => layout.filter((p) => walk.pieces[p.id]).map((p) => ({ id: p.id, x: p.x, y: p.y, rot: p.rot || 0, wCm: p.wCm ?? walk.pieces[p.id].footprintCm[0], hCm: p.hCm ?? walk.pieces[p.id].footprintCm[1], odd: isOdd(walk, walk.pieces[p.id]) }));
+// layout: array of {id,x,y,rot}; keeps only pieces that can be entered (walk data with at least two levels: ground + a floor). Pieces with only the
+// ground level (small ruins E and F) stay solid blocks. Size comes from the walk data unless the placement overrides it.
+const walkPlacements = (walk, layout) => layout.filter((p) => walk.pieces[p.id] && walk.pieces[p.id].levels.length > 1).map((p) => ({ id: p.id, x: p.x, y: p.y, rot: p.rot || 0, wCm: p.wCm ?? walk.pieces[p.id].footprintCm[0], hCm: p.hCm ?? walk.pieces[p.id].footprintCm[1], odd: isOdd(walk, walk.pieces[p.id]) }));
 // Where can the centre of a base stand at board point (x,y) inches? Ground counts only when every piece near the point has ground there.
 // Returns { onPiece, options:[{piece,level,yCm}] }, piece === null means the table.
 function standOptions(walk, places, x, y, baseMM, heightMM = 0, o = {}) {
