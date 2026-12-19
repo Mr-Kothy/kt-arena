@@ -903,6 +903,8 @@ function canStand(data, pieceId, k, xCm, zCm, baseMM, heightMM = 0, o = {}) {
   }
   return tot > 0 && n / tot >= need;
 }
+// Raw cell value of level k (255 = no floor), 255 outside the grid.
+function cellAt(data, pieceId, k, ix, iz) { const p = data.pieces[pieceId]; if (!p || !p.levels[k] || ix < 0 || iz < 0 || ix >= p.nx || iz >= p.nz) return 255; return cellsOf(p, k)[iz * p.nx + ix]; }
 const dcache = new WeakMap();
 // Is (xCm,zCm) a door cell of level k? Doors are painted per level (local/terrain-doors.html) and stored as an optional 'door' mask.
 function doorAt(data, pieceId, k, xCm, zCm) {
@@ -947,6 +949,22 @@ function standOptions(walk, places, x, y, baseMM, heightMM = 0, o = {}) {
   const options = ground ? [{ piece: null, level: 0, yCm: 0 }, ...upper] : upper;
   return { onPiece: near, options };
 }
+// Cheap test: does the centre of the base lie on a floor cell of option o at (x,y)? (no base-size test). Table = level 0 of every piece.
+function floorAt(walk, places, x, y, o) {
+  for (const pl of places) {
+    if (o.piece !== null && o.piece !== pl.id) continue;
+    const p = walk.pieces[pl.id], [X, Z] = toPieceCm(pl, x, y), ix = Math.floor(X / walk.cellCm), iz = Math.floor(Z / walk.cellCm);
+    if (ix < 0 || iz < 0 || ix >= p.nx || iz >= p.nz) { if (o.piece !== null) return false; continue; }
+    if (cellAt(walk, pl.id, o.piece === null ? 0 : o.level, ix, iz) === 255) return false;
+  }
+  return true;
+}
+// Between two sample points the centre must stay on a floor cell (of either option) every FINE inches, so thin walls cannot be hopped over.
+function fineOk(walk, places, a, b, p, q, fine = 0.04) {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / fine);
+  for (let i = 1; i < n; i++) { const m = [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]; if (!floorAt(walk, places, m[0], m[1], p) && !floorAt(walk, places, m[0], m[1], q)) return false; }
+  return true;
+}
 // Is the point a door cell of the floor the base stands on (option o)? The table counts as the ground level of every piece.
 function inDoor(walk, places, x, y, o) {
   for (const pl of places) { if (o.piece !== null && o.piece !== pl.id) continue; const [X, Z] = toPieceCm(pl, x, y); if (doorAt(walk, pl.id, o.piece === null ? 0 : o.level, X, Z)) return true; }
@@ -968,14 +986,16 @@ const samples = (from, path) => { const out = []; let p = from; for (const q of 
 const stepCost = (a, b) => { const dy = (b.yCm - a.yCm) / INCH_CM; return dy > 1e-6 ? Math.ceil(Math.max(2, dy) - 1e-9) : dy < -1e-6 ? Math.ceil(Math.max(0, -dy - 2) - 1e-9) || 0 : 0; };
 // start: the floor the operative stands on ({piece,level,yCm}; null = table). Returns {ok, extra, end} or {ok:false, reason, at}.
 // Each new door entered (from a non-door cell) costs 1 more (Accessible terrain); a door is only a door on its own floor.
+// Between two samples the centre has to stay on floor cells (fineOk), so even a wall one cell thick cannot be crossed.
 function routeWalk(walk, places, from, path, start, baseMM, heightMM = 0, o = {}) {
   const s0 = start || { piece: null, level: 0, yCm: 0 }, d0 = inDoor(walk, places, from[0], from[1], s0);
   let cur = new Map([[key(s0) + (d0 ? 'D' : ''), { o: s0, c: 0, d: d0 }]]);
+  let prev = from;
   for (const pt of samples(from, path)) {
     const opts = standOptions(walk, places, pt[0], pt[1], baseMM, heightMM, o).options, nxt = new Map();
-    for (const q of opts) { const d = inDoor(walk, places, pt[0], pt[1], q); for (const { o: p, c, d: pd } of cur.values()) { if (!canStep(walk, p, q)) continue; const cc = c + stepCost(p, q) + (d && !pd ? 1 : 0), k = key(q) + (d ? 'D' : ''), e = nxt.get(k); if (!e || cc < e.c) nxt.set(k, { o: q, c: cc, d }); } }
+    for (const q of opts) { const d = inDoor(walk, places, pt[0], pt[1], q); for (const { o: p, c, d: pd } of cur.values()) { if (!canStep(walk, p, q) || !fineOk(walk, places, prev, pt, p, q)) continue; const cc = c + stepCost(p, q) + (d && !pd ? 1 : 0), k = key(q) + (d ? 'D' : ''), e = nxt.get(k); if (!e || cc < e.c) nxt.set(k, { o: q, c: cc, d }); } }
     if (!nxt.size) return { ok: false, reason: opts.length ? 'no climb link' : 'no floor', at: pt };
-    cur = nxt;
+    cur = nxt; prev = pt;
   }
   let best = null; for (const e of cur.values()) if (!best || e.c < best.c) best = e;
   return { ok: true, extra: best.c, end: best.o };
@@ -1039,9 +1059,9 @@ function createWalkNav(walk, places, W, baseMM, heightMM, start, cap) {
     for (const [di, dj, len] of dirs) {
       const ni = s.i + di, nj = s.j + dj, no = optsAt(ni, nj); if (!no || !no.options.length) continue;
       const pb = pos(ni, nj); if (!clearSeg(W, pa, pb)) continue;
-      const near = no.onPiece || (here && here.onPiece), mid = near ? standOptions(walk, places, (pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, baseMM, heightMM).options.map(okey) : null;
+      const near = no.onPiece || (here && here.onPiece);
       for (const q of no.options) {
-        if (!canStep(walk, s.o, q)) continue; if (mid && !mid.includes(okey(q)) && !mid.includes(okey(s.o))) continue;
+        if (!canStep(walk, s.o, q)) continue; if (near && !fineOk(walk, places, pa, pb, s.o, q)) continue;
         const d = inDoor(walk, places, pb[0], pb[1], q), extra = stepCost(s.o, q) + (d && !s.d ? 1 : 0), c = s.c + len + extra; if (c > cap) continue;
         add(ni, nj, q, d, c, s.ex + extra, s);
       }
@@ -1066,7 +1086,7 @@ function createWalkNav(walk, places, W, baseMM, heightMM, start, cap) {
       let best = null;
       for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const s of byCell.get((qi + di) + ',' + (qj + dj)) || []) {
         const p = pos(s.i, s.j), dist = Math.hypot(q[0] - p[0], q[1] - p[1]); if (dist > 2 * G || !clearSeg(W, p, q)) continue;
-        for (const o of oq) { if (!canStep(walk, s.o, o)) continue; const d = inDoor(walk, places, q[0], q[1], o), extra = stepCost(s.o, o) + (d && !s.d ? 1 : 0), c = s.c + dist + extra; if (!best || c < best.c) best = { c, s, tail: { p: q, o, ex: s.ex + extra } }; }
+        for (const o of oq) { if (!canStep(walk, s.o, o) || !fineOk(walk, places, p, q, s.o, o)) continue; const d = inDoor(walk, places, q[0], q[1], o), extra = stepCost(s.o, o) + (d && !s.d ? 1 : 0), c = s.c + dist + extra; if (!best || c < best.c) best = { c, s, tail: { p: q, o, ex: s.ex + extra } }; }
       }
       if (best) return { path: simplify(chainOf(best.s, best.tail)), cost: best.c };
       let bs = null, bv = Infinity;
