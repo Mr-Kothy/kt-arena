@@ -37,20 +37,28 @@ const t=loc('btn.endActivation');b.textContent=t;b._a=a;b.onclick=()=>doApply(b.
 const P=el('panel');if(P)for(const x of P.querySelectorAll('button'))if(x!==b&&x.textContent===t)x.remove();};
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{sync();}catch(e){}return r;};
 }
-// Climbing over low walls: the move preview marks every crossing with an up arrow (wall height and cost) and adds a line with the number of climbs.
+// Move preview: climbs over low walls (up arrow, wall height and cost) and doors (+1" each) are marked on the path, with a summary line each.
 {
-const vaults=(o,plan)=>{const W=geo.walk,Pl=geo.places;if(!W||typeof WALKENG==='undefined'||!WALKENG.obstacleHeight)return[];const out=[];let from=[o.pos.x,o.pos.y],cur=null;
-const flush=()=>{if(cur){out.push({x:cur.sx/cur.n,y:cur.sy/cur.n,h:cur.h});cur=null;}};
+const scan=(o,plan)=>{const W=geo.walk,Pl=geo.places,K=typeof WALKENG==='undefined'?null:WALKENG;if(!W||!K||!K.obstacleHeight||!K.inDoor)return[];
+const ev=[];let from=[o.pos.x,o.pos.y],cur=null,opt=geo.startFloor(o),door=K.inDoor(W,Pl,from[0],from[1],opt),k=0;
+const flush=()=>{if(cur){ev.push({t:'climb',x:cur.sx/cur.n,y:cur.sy/cur.n,h:cur.h});cur=null;}};
 for(const st of plan.steps)for(const q of st.path){const L=Math.hypot(q[0]-from[0],q[1]-from[1]),n=Math.max(1,Math.ceil(L/0.04));
-for(let i=1;i<=n;i++){const x=from[0]+(q[0]-from[0])*i/n,y=from[1]+(q[1]-from[1])*i/n,h=WALKENG.obstacleHeight(W,Pl,x,y);
-if(h>0){if(!cur)cur={sx:0,sy:0,n:0,h:0};cur.sx+=x;cur.sy+=y;cur.n++;cur.h=Math.max(cur.h,h);}else flush();}from=q;}
-flush();return out;};
+for(let i=1;i<=n;i++,k++){const x=from[0]+(q[0]-from[0])*i/n,y=from[1]+(q[1]-from[1])*i/n,h=K.obstacleHeight(W,Pl,x,y);
+if(h>0){if(!cur)cur={sx:0,sy:0,n:0,h:0};cur.sx+=x;cur.sy+=y;cur.n++;cur.h=Math.max(cur.h,h);}else{flush();
+if(k%3===0){const os=K.standOptions(W,Pl,x,y,o.baseMm,o.heightMm||0).options;
+if(os.length){opt=os.find(z=>z.piece===opt.piece&&z.level===opt.level)||os.find(z=>K.canStep(W,opt,z))||os[0];const d=K.inDoor(W,Pl,x,y,opt);if(d&&!door)ev.push({t:'door',x,y});door=d;}}}}from=q;}
+flush();return ev;};
+const arrow=(q,col)=>{cx.beginPath();cx.moveTo(q[0],q[1]-30);cx.lineTo(q[0]+11,q[1]-14);cx.lineTo(q[0]+4,q[1]-14);cx.lineTo(q[0]+4,q[1]-2);cx.lineTo(q[0]-4,q[1]-2);cx.lineTo(q[0]-4,q[1]-14);cx.lineTo(q[0]-11,q[1]-14);cx.closePath();cx.fillStyle=col;cx.fill();cx.lineWidth=2;cx.strokeStyle='#000';cx.stroke();};
+const door=(q,col)=>{cx.fillStyle=col;cx.fillRect(q[0]-8,q[1]-26,16,24);cx.lineWidth=2;cx.strokeStyle='#000';cx.strokeRect(q[0]-8,q[1]-26,16,24);cx.fillStyle='#000';cx.beginPath();cx.arc(q[0]+4,q[1]-14,2,0,7);cx.fill();};
+const txt=(t,x,y,col)=>{cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(t,x,y);cx.fillStyle=col;cx.fillText(t,x,y);};
 const _dm=drawMove;
-drawMove=function(B){_dm(B);try{const m=mdrag;if(!m||!m.ghost||!m.ghost.ok||!m.ghost.plan)return;const o=S.operatives[m.id];if(!o)return;const vs=vaults(o,m.ghost.plan);if(!vs.length)return;
-let tot=0;cx.save();cx.textAlign='center';cx.font='bold 13px sans-serif';
-for(const v of vs){const c=WALKENG.vaultCost(v.h);tot+=c;const q=proj([v.x,v.y,0.35],B),t='↑ '+(v.h/25.4).toFixed(1)+'″ · +'+c+'″';
-cx.beginPath();cx.moveTo(q[0],q[1]-30);cx.lineTo(q[0]+11,q[1]-14);cx.lineTo(q[0]+4,q[1]-14);cx.lineTo(q[0]+4,q[1]-2);cx.lineTo(q[0]-4,q[1]-2);cx.lineTo(q[0]-4,q[1]-14);cx.lineTo(q[0]-11,q[1]-14);cx.closePath();cx.fillStyle='#ffd24a';cx.fill();cx.lineWidth=2;cx.strokeStyle='#000';cx.stroke();
-cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(t,q[0],q[1]-36);cx.fillStyle='#ffd24a';cx.fillText(t,q[0],q[1]-36);}
-const e=proj([m.ghost.end[0],m.ghost.end[1],0.9],B),s='↑ '+T2('přelezení překážky','climbing over')+' ×'+vs.length+' · +'+tot+'″';
-cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(s,e[0],e[1]+16);cx.fillStyle='#ffd24a';cx.fillText(s,e[0],e[1]+16);cx.restore();}catch(err){}};
+drawMove=function(B){_dm(B);try{const m=mdrag;if(!m||!m.ghost||!m.ghost.ok||!m.ghost.plan)return;const o=S.operatives[m.id];if(!o)return;const ev=scan(o,m.ghost.plan);if(!ev.length)return;
+let ct=0,cn=0,dn=0;cx.save();cx.textAlign='center';cx.font='bold 13px sans-serif';
+for(const v of ev){const q=proj([v.x,v.y,0.35],B);
+if(v.t==='climb'){const c=WALKENG.vaultCost(v.h);ct+=c;cn++;arrow(q,'#ffd24a');txt('↑ '+(v.h/25.4).toFixed(1)+'″ · +'+c+'″',q[0],q[1]-36,'#ffd24a');}
+else{dn++;door(q,'#7fd1ff');txt('+1″',q[0],q[1]-32,'#7fd1ff');}}
+const e=proj([m.ghost.end[0],m.ghost.end[1],0.9],B);let ly=e[1]+16;
+if(cn){txt('↑ '+T2('přelezení překážky','climbing over')+' ×'+cn+' · +'+ct+'″',e[0],ly,'#ffd24a');ly+=16;}
+if(dn)txt(T2('průchod dveřmi','through doors')+' ×'+dn+' · +'+dn+'″',e[0],ly,'#7fd1ff');
+cx.restore();}catch(err){}};
 }

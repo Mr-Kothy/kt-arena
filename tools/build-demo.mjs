@@ -6,7 +6,7 @@ const BUILD=JSON.parse(R('client/build.json')).build;
 const strip=s=>s.split('\n').filter(l=>!l.startsWith('import')).map(l=>l.replace('export const ','const ').replace('export function ','function ')).join('\n');
 const iife=(n,s)=>`const ${n}=(()=>{\n${strip(s).replace('export default','const __D=')}\nreturn __D;})();`;
 const eng=['rng','dice','geo2d','terrain','mission','ploys','equip','blaze','pregame','joint','game','npo'].map(f=>strip(R('packages/engine/'+f+'.js'))).join('\n');
-const walk='const WALKENG=(()=>{\n'+['walkmask','walkgeo','walkmove','walkworld','walknav'].map(f=>strip(R('packages/engine/'+f+'.js'))).join('\n')+'\nreturn{createWalkGeo,createWalkNav,obstacleHeight,vaultCost};})();\n'+iife('VOLKUS_WALK',R('content/kt3/killzones/volkus-walk.js'));
+const walk='const WALKENG=(()=>{\n'+['walkmask','walkgeo','walkmove','walkworld','walknav'].map(f=>strip(R('packages/engine/'+f+'.js'))).join('\n')+'\nreturn{createWalkGeo,createWalkNav,obstacleHeight,vaultCost,standOptions,inDoor,canStep};})();\n'+iife('VOLKUS_WALK',R('content/kt3/killzones/volkus-walk.js'));
 const cont=strip(R('content/kt3/lib.js'))+'\n'+iife('SANCT',R('content/kt3/teams/sanctifiers.js'))+'\n'+iife('CANOP',R('content/kt3/teams/canoptek-circle.js'))+'\n'+iife('VOLKUS',R('content/kt3/killzones/volkus.js'));
 const css=R('client/shell.css'),body=R('client/shell.html');
 const langs=fs.readdirSync(new URL('../client/loca/',import.meta.url)).filter(f=>f.endsWith('.js')).sort((x,y)=>(x.split('.').length-y.split('.').length)||(x<y?-1:1)).map(f=>`registerLang('${f.split('.')[0]}',(()=>{\n${strip(R('client/loca/'+f)).replace('export default','const __D=')}\nreturn __D;})());`).join('\n');
