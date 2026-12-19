@@ -1,0 +1,32 @@
+// Geometry with walkable floors: pieces that have walk data (walkgeo.js) stop being solid blocks. Everything else (visibility, cover,
+// enemies, control range) is still the 2D geometry of geo2d.js. Operatives remember their floor in o.lv = {piece,level} (null = table);
+// validateMove / validateDeploy return the end floor as v.lv (game.js stores it).
+import { createGeo } from './geo2d.js';
+import { walkPlacements, standOptions } from './walkgeo.js';
+import { routeWalk } from './walkmove.js';
+export function createWalkGeo(terrain, opts, walk, layout) {
+  const places = walkPlacements(walk, layout), ids = new Set(places.map((p) => p.id));
+  const geo = createGeo(terrain.map((t) => (ids.has(t.id) ? { ...t, standable: true } : t)), opts);
+  const floor = (lv) => (lv ? { piece: lv.piece, level: lv.level, yCm: walk.pieces[lv.piece].levels[lv.level].yCm } : { piece: null, level: 0, yCm: 0 });
+  const startOf = (a) => {
+    if (a.lv !== undefined) return floor(a.lv);
+    const o = standOptions(walk, places, a.pos.x, a.pos.y, a.baseMm, a.heightMm || 0).options; return o.find((q) => q.piece === null) || o[0] || floor(null);
+  };
+  const lvOf = (f) => (f.piece ? { piece: f.piece, level: f.level } : null);
+  const validateMove = (s, id, kind, path, mo = {}) => {
+    const base = geo.validateMove(s, id, kind, path, mo); if (!base.ok) return base;
+    const a = s.operatives[id], st = startOf(a), r = routeWalk(walk, places, [a.pos.x, a.pos.y], path, st, a.baseMm, a.heightMm || 0);
+    if (!r.ok) return { ok: false, reason: 'no floor: ' + r.reason };
+    if (kind === 'dash' && (r.end.piece !== st.piece || r.end.level !== st.level)) return { ok: false, reason: 'dash cannot climb' };
+    const inj = a.wounds < a.maxWounds / 2, mv = inj ? Math.max(4, a.move - 2) : a.move;
+    let lim = kind === 'dash' ? 3 : kind === 'charge' ? mv + 2 : mv; if (mo.counteract) lim = Math.min(lim, 2); if (mo.cap) lim = Math.min(lim, mo.cap);
+    const cost = base.cost + r.extra; if (cost > lim) return { ok: false, reason: 'too far: ' + cost + ' > ' + lim, cost };
+    return { ...base, cost, lv: lvOf(r.end) };
+  };
+  const validateDeploy = (s, id, x, y) => {
+    const base = geo.validateDeploy(s, id, x, y); if (!base.ok) return base;
+    const a = s.operatives[id], o = standOptions(walk, places, x, y, a.baseMm, a.heightMm || 0).options;
+    return o.some((q) => q.piece === null) ? { ...base, lv: null } : { ok: false, reason: 'blocked by terrain' };
+  };
+  return { ...geo, validateMove, validateDeploy, walk, places };
+}

@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import{createGeo}from'../packages/engine/geo2d.js';
+import{createWalkGeo}from'../packages/engine/walkworld.js';
+const cs=0.2032,n=50,core=(x,z)=>x>=15&&x<35&&z>=15&&z<35,mk=(f)=>Buffer.from(Uint8Array.from({length:n*n},(_,i)=>f(i%n,(i/n)|0))).toString('base64');
+const WALK={cellCm:cs,pieces:{blk:{footprintCm:[n*cs,n*cs],heightCm:10,nx:n,nz:n,levels:[{yCm:0,cells:mk((x,z)=>core(x,z)?255:254)},{yCm:5,cells:mk((x,z)=>core(x,z)?100:255)}],links:[{from:0,to:1,dyCm:5},{from:1,to:0,dyCm:-5}]}}};
+const w=n*cs/2.54/2,poly=[[10-w,8-w],[10+w,8-w],[10+w,8+w],[10-w,8+w]],terrain=[{id:'blk',types:['heavy'],opaque:true,poly,h:4}];
+const op=(x,y,extra={})=>({id:'a1',owner:'A',pos:{x,y},baseMm:25,move:6,wounds:10,maxWounds:10,...extra});
+const S=(o)=>({operatives:{a1:o}});
+const LAYOUT=[{id:'blk',x:10,y:8,rot:0}];
+test('without walk data the building is a solid block',()=>{const g=createGeo(terrain,{});assert.ok(!g.validateMove(S(op(6,8)),'a1','reposition',[[10,8]]).ok);});
+test('with floors an operative can enter the building: horizontal 3 + climb 2 = 5, ends on the first floor',()=>{const g=createWalkGeo(terrain,{},WALK,LAYOUT),v=g.validateMove(S(op(7,8)),'a1','reposition',[[10,8]]);assert.ok(v.ok,JSON.stringify(v));assert.equal(v.cost,5);assert.deepEqual(v.lv,{piece:'blk',level:1});});
+test('the climb makes a short move too far',()=>{const g=createWalkGeo(terrain,{},WALK,LAYOUT),v=g.validateMove(S(op(7,8,{move:4})),'a1','reposition',[[10,8]]);assert.ok(!v.ok);assert.match(v.reason,/too far/);});
+test('dash cannot climb',()=>{const g=createWalkGeo(terrain,{},WALK,LAYOUT),v=g.validateMove(S(op(8,8)),'a1','dash',[[10,8]]);assert.ok(!v.ok);});
+test('from the first floor back to the table: only the horizontal distance counts and lv becomes null',()=>{const g=createWalkGeo(terrain,{},WALK,LAYOUT),v=g.validateMove(S(op(10,8,{lv:{piece:'blk',level:1}})),'a1','reposition',[[7,8]]);assert.ok(v.ok,JSON.stringify(v));assert.equal(v.cost,3);assert.equal(v.lv,null);});
+test('a wide base cannot stand on the small first floor',()=>{const g=createWalkGeo(terrain,{},WALK,LAYOUT),v=g.validateMove(S(op(7,8,{baseMm:100})),'a1','reposition',[[10,8]]);assert.ok(!v.ok);});
+test('open table moves work as before',()=>{const g=createWalkGeo(terrain,{},WALK,LAYOUT),v=g.validateMove(S(op(2,2)),'a1','reposition',[[5,2]]);assert.ok(v.ok);assert.equal(v.cost,3);assert.equal(v.lv,null);});
