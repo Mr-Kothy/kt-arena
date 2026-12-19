@@ -25,6 +25,8 @@ export function canStand(data, pieceId, k, xCm, zCm, baseMM, heightMM = 0, o = {
   }
   return tot > 0 && n / tot >= need;
 }
+// Raw cell value of level k (255 = no floor), 255 outside the grid.
+export function cellAt(data, pieceId, k, ix, iz) { const p = data.pieces[pieceId]; if (!p || !p.levels[k] || ix < 0 || iz < 0 || ix >= p.nx || iz >= p.nz) return 255; return cellsOf(p, k)[iz * p.nx + ix]; }
 const dcache = new WeakMap();
 // Is (xCm,zCm) a door cell of level k? Doors are painted per level (local/terrain-doors.html) and stored as an optional 'door' mask.
 export function doorAt(data, pieceId, k, xCm, zCm) {
