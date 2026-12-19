@@ -1,5 +1,6 @@
 import fs from'node:fs';
 import {fileURLToPath} from'node:url';
+import {spawnSync} from'node:child_process';
 import {buildPwa} from'./pwa.mjs';
 const R=p=>fs.readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const BUILD=JSON.parse(R('client/build.json')).build;
@@ -7,8 +8,11 @@ const strip=s=>s.split('\n').filter(l=>!l.startsWith('import')).map(l=>l.replace
 const iife=(n,s)=>`const ${n}=(()=>{\n${strip(s).replace('export default','const __D=')}\nreturn __D;})();`;
 const eng=['rng','dice','geo2d','terrain','mission','ploys','equip','blaze','pregame','joint','game','npo'].map(f=>strip(R('packages/engine/'+f+'.js'))).join('\n');
 const walk='const WALKENG=(()=>{\n'+['walkmask','walkgeo','walkmove','walkvis','walkworld','walknav'].map(f=>strip(R('packages/engine/'+f+'.js'))).join('\n')+'\nreturn{createWalkGeo,createWalkNav,obstacleHeight,vaultCost,standOptions,inDoor,canStep};})();\n'+iife('VOLKUS_WALK',R('content/kt3/killzones/volkus-walk.js'));
-// 3D line of sight data (tools/build-vis.mjs); used with ?vis=3d
-const vis=fs.existsSync(new URL('../content/kt3/killzones/volkus-vis.js',import.meta.url))?iife('VOLKUS_VIS',R('content/kt3/killzones/volkus-vis.js')):'const VOLKUS_VIS=null;';
+// 3D line of sight data (tools/build-vis.mjs, used with ?vis=3d): built here when it is missing or older than the model, the Barred list or the tools
+const ROOT=fileURLToPath(new URL('../',import.meta.url)),VIS_F='content/kt3/killzones/volkus-vis.js';
+const visStale=()=>{const f=new URL('../'+VIS_F,import.meta.url);if(!fs.existsSync(f))return true;const t=fs.statSync(f).mtimeMs;return['client/models-team-volkus.js','content/kt3/killzones/volkus-barred.json','tools/vis-lib.mjs','tools/build-vis.mjs','client/terrain-walk.js','content/kt3/killzones/volkus.js'].some(p=>{const u=new URL('../'+p,import.meta.url);return fs.existsSync(u)&&fs.statSync(u).mtimeMs>t;});};
+if(fs.existsSync(new URL('../client/models-team-volkus.js',import.meta.url))&&visStale()){const r=spawnSync(process.execPath,['tools/build-vis.mjs'],{cwd:ROOT,encoding:'utf8'});console.log(r.status===0?r.stdout.trim():'build-vis FAILED (3D visibility stays off)\n'+r.stderr);}
+const vis=fs.existsSync(new URL('../'+VIS_F,import.meta.url))?iife('VOLKUS_VIS',R(VIS_F)):'const VOLKUS_VIS=null;';
 const cont=strip(R('content/kt3/lib.js'))+'\n'+iife('SANCT',R('content/kt3/teams/sanctifiers.js'))+'\n'+iife('CANOP',R('content/kt3/teams/canoptek-circle.js'))+'\n'+iife('VOLKUS',R('content/kt3/killzones/volkus.js'));
 const css=R('client/shell.css'),body=R('client/shell.html');
 const langs=fs.readdirSync(new URL('../client/loca/',import.meta.url)).filter(f=>f.endsWith('.js')).sort((x,y)=>(x.split('.').length-y.split('.').length)||(x<y?-1:1)).map(f=>`registerLang('${f.split('.')[0]}',(()=>{\n${strip(R('client/loca/'+f)).replace('export default','const __D=')}\nreturn __D;})());`).join('\n');

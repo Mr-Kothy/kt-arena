@@ -3,3 +3,4 @@ node_modules/
 dist/
 local/
 *.obj
+content/kt3/killzones/volkus-vis.js
