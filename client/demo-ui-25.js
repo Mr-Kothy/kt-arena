@@ -51,14 +51,15 @@ const ds2=id=>{try{const v=loc('ploy.'+id+'.d');return v&&v!=='ploy.'+id+'.d'?v:
 function ployRefresh(){if(!dr.classList.contains('open'))return;dph.innerHTML='';dpb.innerHTML='';
 if(mode!=='game'||PG||!S||!S.cp||!S.gam){dpb.appendChild(E('div','hint',T2('Ploys budou dostupné po začátku hry.','Ploys become available once the game starts.')));return;}
 const ps=Object.keys(S.cp).filter(p=>(S.teams||{})[p]&&TEAMDEFS[S.teams[p]]),cur=(typeof ownerNow==='function'?ownerNow():null)||ps[0];const p=pv&&ps.includes(pv)?pv:(ps.includes(cur)?cur:ps[0]);if(!p)return;
-for(const q of ps){const b=btn(q,()=>{pv=q;ployRefresh();},'');b.classList.toggle('on',q===p);b.style.borderLeftColor=ownC(q);dph.appendChild(b);}
-dph.appendChild(E('span','',teamName(p)));dph.appendChild(E('span','cpn','CP '+S.cp[p]));
+const sw=E('div','sw');for(const q of ps){const b=btn(q,()=>{pv=q;ployRefresh();},'');b.dataset.n=teamName(q);b.classList.toggle('on',q===p);b.style.borderLeftColor=ownC(q);sw.appendChild(b);}
+dph.appendChild(E('span',''));dph.appendChild(sw);dph.appendChild(E('span','cpn','CP '+S.cp[p]));
 const team=S.teams[p],T=TEAMDEFS[team],L=legalActions(S,geo),used=(S.gam.used[p]||[]);
 const sect=(title,ids,strat,cls)=>{const sec=E('div','psec '+(cls||''));dpb.appendChild(sec);sec.appendChild(E('h4','',title));const row=E('div','pcs');sec.appendChild(row);for(const id of ids){const cost=strat?((PLOY_DEFS[id]||{}).cost??1):(()=>{try{return ffCost(S,p,id);}catch(e){return 1;}})();
 const acts=L.filter(a=>a.player===p&&((strat&&a.type==='useGambit'&&a.gambit===id)||(!strat&&a.type==='ploy'&&a.ploy===id)));
 const isUsed=used.includes(id),todo=!strat&&typeof FF_PLOYS!=='undefined'&&FF_PLOYS[id]&&FF_PLOYS[id].todo;
 const card=E('div','pl'+((!acts.length&&(isUsed||todo))?' dim':''));const n=E('div','n');n.appendChild(E('span','',nm2(id)));n.appendChild(E('i','',(strat&&cost===0)?'AUTO':cost+' CP'));card.appendChild(n);if(strat&&PLOY_DEFS[id]&&PLOY_DEFS[id].faction)card.classList.add('fac');if(acts.length)card.classList.add('use');
-try{const cs0=(LOCA.cs||{})['ploy.'+id+'.d']||ds2(id)||TIPS_G(id),en0=(LOCA.en||{})['ploy.'+id+'.d']||cs0;window.__ui12.TIPS['pl:'+id]={cs:cs0,en:en0};card.dataset.tip='pl:'+id;card.dataset.t=nm2(id);}catch(e){}
+let cs0='';try{cs0=(LOCA.cs||{})['ploy.'+id+'.d']||ds2(id)||TIPS_G(id);const en0=(LOCA.en||{})['ploy.'+id+'.d']||cs0;window.__ui12.TIPS['pl:'+id]={cs:cs0,en:en0};card.dataset.tip='pl:'+id;card.dataset.t=nm2(id);}catch(e){}
+card.appendChild(E('div','d',cs0));
 let status='';
 if(acts.length){for(const a of acts){const b=btn(acts.length>1?(a.orator&&S.operatives[a.orator]?S.operatives[a.orator].name:(a.use||a.replace||T2('Použít','Use'))):T2('Použít','Use'),()=>doApply(a),'pri');card.appendChild(b);}}
 else if(isUsed)status=loc('ploy.r.used');else if(todo)status=loc('ploy.r.todo');else if(S.cp[p]<cost)status=loc('ploy.r.cp');
