@@ -689,10 +689,10 @@ GEO=geo;const s=structuredClone(state),ev=[];
 const afterActivation=()=>{removeDead(s,ev);advance(s,ev);};
 switch(action.type){
 case'selectZone':{const d=s.deploy,zs=Object.keys(d.zones),other=zs.find(z=>z!==action.zone);d.assign={};d.assign[s.initiative]=action.zone;for(const p of s.order)if(p!==s.initiative)d.assign[p]=other;ev.push({t:'selectZone',player:s.initiative,zone:action.zone});startPlace(s);break;}
-case'deploy':{const o=s.operatives[action.operativeId],v=geo.validateDeploy(s,o.id,action.x,action.y);if(!v.ok)throw new Error('illegal deploy: '+v.reason);o.pos={x:action.x,y:action.y};o.placed=true;o.order='conceal';ev.push({t:'deploy',operativeId:o.id,at:[action.x,action.y]});stepDeploy(s,ev,o.owner);break;}
+case'deploy':{const o=s.operatives[action.operativeId],v=geo.validateDeploy(s,o.id,action.x,action.y);if(!v.ok)throw new Error('illegal deploy: '+v.reason);o.pos={x:action.x,y:action.y};if(v.lv!==undefined)o.lv=v.lv;o.placed=true;o.order='conceal';ev.push({t:'deploy',operativeId:o.id,at:[action.x,action.y]});stepDeploy(s,ev,o.owner);break;}
 case'useGambit':applyGambit(s,ev,action,geo);s.passes=0;if(!s.rally)s.turn=nextP(s,s.turn);break;
 case'rallyMove':{const o=s.operatives[action.operativeId],or=plOrator(s,o.owner),before=geo.distance(s,o.id,or.id),v=geo.validateMove(s,o.id,action.kind,action.path,{cap:3});if(!v.ok)throw new Error('illegal move: '+v.reason);if(v.escaped)throw new Error('illegal move: rally');
-o.pos={x:v.end[0],y:v.end[1]};if(!(geo.distance(s,o.id,or.id)<before-1e-9&&(geo.visible(o,or)||geo.visible(or,o))))throw new Error('illegal move: rally');
+o.pos={x:v.end[0],y:v.end[1]};if(v.lv!==undefined)o.lv=v.lv;if(!(geo.distance(s,o.id,or.id)<before-1e-9&&(geo.visible(o,or)||geo.visible(or,o))))throw new Error('illegal move: rally');
 ev.push({t:'move',operativeId:o.id,kind:action.kind,cost:v.cost,end:v.end,path:action.path});rallyDone(s,o.id);break;}
 case'rallySkip':rallyDone(s,action.operativeId);break;
 case'rallyEnd':s.rally.left=[];rallyDone(s,null);break;
@@ -716,7 +716,7 @@ if(s.joint)jointCheck(s,ev);
 plRefresh(s);
 return{state:s,events:ev};}
 function doAction(s,a,ev,geo){const o=s.operatives[a.operativeId];
-if(MOVES.has(a.kind)){const v=geo.validateMove(s,o.id,a.kind,a.path,{counteract:s.mode==='counteract'});if(!v.ok)throw new Error('illegal move: '+v.reason);if(v.end){o.pos={x:v.end[0],y:v.end[1]};ev.push({t:'move',operativeId:o.id,kind:a.kind,cost:v.cost,end:v.end,path:a.path});if(v.escaped){o.removed=true;o.escaped=true;o.ready=false;s.joint.escaped++;ev.push({t:'escaped',operativeId:o.id});}}}
+if(MOVES.has(a.kind)){const v=geo.validateMove(s,o.id,a.kind,a.path,{counteract:s.mode==='counteract'});if(!v.ok)throw new Error('illegal move: '+v.reason);if(v.end){o.pos={x:v.end[0],y:v.end[1]};if(v.lv!==undefined)o.lv=v.lv;ev.push({t:'move',operativeId:o.id,kind:a.kind,cost:v.cost,end:v.end,path:a.path});if(v.escaped){o.removed=true;o.escaped=true;o.ready=false;s.joint.escaped++;ev.push({t:'escaped',operativeId:o.id});}}}
 if(s.mode!=='counteract'){o.spent+=ACTIONS[a.kind].ap;o.done.push(a.kind);}
 ev.push({t:'action',operativeId:o.id,kind:a.kind});
 if(a.kind==='fight'){const t=s.operatives[a.target];s.fight={attackerId:o.id,defenderId:t.id,aw:a.weapon,dw:null,step:'weapon',counteract:s.mode==='counteract'};const red=ffRedirect(s,t,geo);if(red.length){s.react={kind:'fightTarget',window:'target',player:t.owner,red};}else fightProceed(s,ev,geo);}
