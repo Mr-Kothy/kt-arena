@@ -477,10 +477,13 @@ for(const t of Object.keys(cnt)){const g=groupsOf(team,t);if(!g)continue;const u
 const has=(e,w)=>{const o=optionsOf(team,e.type);return!!(o&&o[e.option]&&o[e.option].some(x=>x.startsWith(w)));};
 if(roster.filter(e=>has(e,'brazier of holy fire')).length>1)out.push({kind:'limit',id:'brazier'});
 if(roster.filter(e=>has(e,'transdimensional isolator')).length>1)out.push({kind:'limit',id:'isolator'});
+for(const l of s.weaponLimits||[])if(roster.filter(e=>has(e,l.w)).length>l.max)out.push({kind:'limit',id:l.id});
 return out;}
 function autoRoster(team){const s=team.selection,r=s.fixed.map(type=>({type}));
 if(s.counts)for(const[t,n]of Object.entries(s.counts))for(let i=0;i<n;i++)r.push({type:t,option:optionsOf(team,t)?0:undefined});
 if(s.pick){const out=[];for(const t of s.pick.from){const g=groupsOf(team,t);if(g)g.forEach(arr=>out.push({type:t,option:arr[0]}));else out.push({type:t,option:optionsOf(team,t)?0:undefined});}
+// teams that may field one type several times (pick.exceptions) and have too few distinct types: add copies, cycling through the options
+for(const[t,mx]of Object.entries(s.pick.exceptions||{})){const o=optionsOf(team,t);for(let k=1;k<mx&&out.length<s.pick.count;k++)out.push({type:t,option:o?k%o.length:undefined});}
 for(const e of out.slice(0,s.pick.count))r.push(e);}
 return r.map(e=>e.option===undefined?{type:e.type}:e);}
 function validateEquipment(team,picks){const out=[],allowed=[...EQUIP_UNIVERSAL.map(e=>e.id),...(team.equipment||[])],seen=new Set();
@@ -488,7 +491,7 @@ if(picks.length>MAX_EQUIP)out.push({kind:'tooMany'});
 for(const p of picks){if(!allowed.includes(p.id))out.push({kind:'notAllowed',id:p.id});if(seen.has(p.id))out.push({kind:'dup',id:p.id});seen.add(p.id);
 const def=EQUIP_UNIVERSAL.find(e=>e.id===p.id);if(def&&def.sub){const sub=p.sub||[];if(sub.length!==def.sub.n||sub.some(x=>!def.sub.opts.includes(x)))out.push({kind:'sub',id:p.id});}}
 return out;}
-const PG_PREFIX=/^(Sanctifier|Canoptek Macrocyte|Canoptek) /;
+const PG_PREFIX=/^(Sanctifier|Canoptek Macrocyte|Canoptek|Battleclade) /;
 function buildOperatives(team,roster,owner){const out=[];roster.forEach((e,i)=>{const d=team.operatives.find(o=>o.id===e.type);const opts=optionsOf(team,e.type),keep=opts&&opts[e.option]?opts[e.option]:null;
 const weapons=(keep?d.weapons.filter(w=>keep.some(k=>w.name.toLowerCase().startsWith(k))):d.weapons).map(w=>({...w,wr:[...(w.wr||[])]}));
 out.push({id:owner+i,owner,typeId:d.id,name:d.name.replace(PG_PREFIX,''),apl:d.apl,move:d.move,save:d.save,wounds:d.wounds,baseMm:d.baseMm,keywords:d.keywords,weapons,pos:{x:-10,y:-10}});});return out;}
@@ -1264,6 +1267,29 @@ op('accelerator','Canoptek Macrocyte Accelerator',2,7,4,7,28,[...K,'MACROCYTE','
 op('reanimator','Canoptek Macrocyte Reanimator',2,7,4,7,28,[...K,'MACROCYTE','REANIMATOR'],[wp('Atomiser beam','r',4,4,3,4,'range:6 lethal:5'),wp('Claws & tail','m',4,4,3,4)],['reanimate'],['nanoscarab-beam']),
 op('warrior','Canoptek Macrocyte Warrior',2,7,4,7,28,[...K,'MACROCYTE','WARRIOR'],[wp('Gauss scalpel','r',4,4,2,3,'piercing:1'),wp('Tesla caster (focused)','r',4,4,2,3),wp('Tesla caster (living lightning)','r',4,4,2,3,'blast:2'),wp('Claws & tail','m',3,4,3,4)],['aggressive-defence','expendable-construct','a-ceaseless-scuttling']),
 op('tomb-crawler','Canoptek Tomb Crawler',2,5,3,18,50,[...K,'TOMB CRAWLER'],[wp('Transdimensional isolator','r',5,4,5,6,'dimensional-banishment'),wp('Twin gauss reapers (focused)','r',5,4,4,5,'piercing:1 severe'),wp('Twin gauss reapers (sweeping)','r',4,4,4,5,'piercing:1 severe torrent:1'),wp('Claws','m',4,4,4,4)],['weapon-sentinel','steadfast'])]};
+
+return __D;})();
+const BCLADE=(()=>{
+const K=['BATTLECLADE','IMPERIUM','ADEPTUS MECHANICUS'];
+const __D={id:'battleclade',name:'Battleclade',ruleset:'kt3',faction:'IMPERIUM',archetypes:['INFILTRATION','RECON'],source:'KT3 team rules, Battleclade (Warhammer Community, 2025-2026)',
+selection:{fixed:['technoarcheologist','servitor-underseer'],pick:{count:8,from:['auto-proxy','breacher','combat','gun','technomedic'],exceptions:{combat:8}},
+combatOptions:[['servo-claw','incendine igniter'],['servo-claw','meltagun'],['servo-claw','phosphor blaster']],
+gunOptions:[['heavy arc rifle','augmetic claw'],['heavy bolter','augmetic claw']],
+weaponLimits:[{id:'meltagun',w:'meltagun',max:1},{id:'igniter',w:'incendine igniter',max:3}]},
+factionRules:['noospheric-network'],
+strategyPloys:[],firefightPloys:[],
+ployList:{strategy:['noospheric-possession','duty-of-reclamation','incantation-of-the-iron-soul','prioritised-acquisition'],firefight:['system-exorcism','remote-access','auto-ferric-supplication','servile-surrogacy']},
+equipment:['covert-guises','electromantic-capacitors','concealed-apparatus','neurocyclic-reserve-cells'],
+tokens:['omniscanner','prioritised-acquisition','gaze-of-the-omnissiah','mechanosuture-array','network-counteract','breach'],
+notes:['Weapon rules, stats and options follow the official team rules; special rules, actions, ploys and equipment are listed but not yet implemented in the engine','Heavy (Dash only) is approximated by Heavy'],
+operatives:[
+op('technoarcheologist','Battleclade Technoarcheologist',3,6,3,9,32,[...K,'TECH-PRIEST','LEADER','TECHNOARCHEOLOGIST'],[wp('Eradication pistol','r',4,3,4,2,'range:8 devastating:3 lethal:5'),wp('Servo-arc claw','m',4,3,3,4,'severe shock')],['noospheric-network','seeker-of-divine-arcana'],['omniscanner']),
+op('servitor-underseer','Battleclade Servitor Underseer',3,6,3,9,32,[...K,'TECH-PRIEST','SERVITOR','SERVITOR UNDERSEER'],[wp('Master-crafted radium pistol','r',4,3,2,4,'range:8 balanced rending'),wp('Dataspikes','m',3,5,2,3)],['noospheric-network'],['datacoronal-accumulator','network-override']),
+op('auto-proxy','Battleclade Auto-Proxy Servitor',2,5,4,8,25,[...K,'SERVITOR','AUTO-PROXY'],[wp('Taser goad','m',4,4,3,4,'lethal:5 shock')],['noospheric-network','achillan-eye'],['gaze-of-the-omnissiah']),
+op('breacher','Battleclade Breacher Servitor',2,5,4,8,25,[...K,'SERVITOR','BREACHER'],[wp('Lascutter (close range)','r',4,3,4,5,'range:2 lethal:5 piercing:2'),wp('Lascutter (short range)','r',4,3,4,5,'range:6 lethal:5'),wp('Hydraulic pincer & lascutter','m',4,4,4,6,'lethal:5')],['noospheric-network'],['breach']),
+op('combat','Battleclade Combat Servitor',2,5,4,8,25,[...K,'SERVITOR','COMBAT'],[wp('Incendine igniter','r',4,2,4,4,'range:6 saturate torrent:1'),wp('Meltagun','r',4,4,6,3,'range:6 devastating:4 piercing:2'),wp('Phosphor blaster','r',4,4,3,4,'blast:1 severe'),wp('Servo-claw','m',3,4,3,4)],['noospheric-network']),
+op('gun','Battleclade Gun Servitor',2,5,4,11,32,[...K,'SERVITOR','GUN'],[wp('Heavy arc rifle','r',5,4,4,6,'heavy piercing:1 stun'),wp('Heavy bolter (focused)','r',5,4,4,5,'heavy piercing-crits:1'),wp('Heavy bolter (sweeping)','r',4,4,4,5,'heavy piercing-crits:1 torrent:1'),wp('Augmetic claw','m',3,4,4,5,'brutal')],['noospheric-network']),
+op('technomedic','Battleclade Technomedic Servitor',2,5,4,8,25,[...K,'SERVITOR','MEDIC','TECHNOMEDIC'],[wp('Servo-chirurgic claw','m',4,4,3,4,'rending')],['noospheric-network','mechanosuture-array'],['expedient-repair'])]};
 
 return __D;})();
 const VOLKUS=(()=>{
@@ -2587,6 +2613,33 @@ texts:{
 
 return __D;})());
 registerLang('cs',(()=>{
+// Battleclade (třetí tým): texty. Načte se po cs.js. / Battleclade texts, loaded after cs.js.
+const __D={
+texts:{
+  "team.battleclade":"Battleclade",
+  "ploy.noospheric-network":"Noospheric Network",
+  "ploy.noospheric-possession":"Noospheric Possession",
+  "ploy.duty-of-reclamation":"Duty of Reclamation",
+  "ploy.incantation-of-the-iron-soul":"Incantation of the Iron Soul",
+  "ploy.prioritised-acquisition":"Prioritised Acquisition",
+  "ploy.system-exorcism":"System Exorcism",
+  "ploy.remote-access":"Remote Access",
+  "ploy.auto-ferric-supplication":"Auto-ferric Supplication",
+  "ploy.servile-surrogacy":"Servile Surrogacy",
+  "eq.covert-guises":"Covert Guises",
+  "eq.covert-guises.d":"Hoď D3: tolik tvých operativců celých v drop zone smí v 1. turning pointu jako strategický gambit zdarma udělat Reposition (skončit musí do 3″ od drop zone).",
+  "eq.electromantic-capacitors":"Electromantic Capacitors",
+  "eq.electromantic-capacitors.d":"Zbraně na blízko tvých operativců Battleclade mají Shock; při odvetě v boji mají navíc Severe.",
+  "eq.concealed-apparatus":"Concealed Apparatus",
+  "eq.concealed-apparatus.d":"Jednou za bitvu smí jeden Combat nebo Gun Servitor použít jinou zbraň ze své datakarty, než kterou si vybral.",
+  "eq.neurocyclic-reserve-cells":"Neurocyclic Reserve Cells",
+  "eq.neurocyclic-reserve-cells.d":"Jednou za turning point můžeš Transfer Power za 0 AP.",
+  "pg.err.limit.meltagun":"Combat Servitor s meltagunem smí být nejvýš jeden",
+  "pg.err.limit.igniter":"Combat Servitor s incendine igniterem smí být nejvýš tři"
+}};
+
+return __D;})());
+registerLang('cs',(()=>{
 // Rozšíření balíčku cs (Blaze, Sanctification orbs). Načte se po cs.js a přepíše klíče. / Extension of the cs pack, loaded after cs.js.
 const __D={
 texts:{
@@ -2654,6 +2707,33 @@ texts:{
   "dice.init":"Hod na iniciativu",
   "dice.init.t":"Vítěz: {w}.",
   "dice.init.help":"Vyšší hod získá iniciativu.",
+}};
+
+return __D;})());
+registerLang('en',(()=>{
+// Battleclade (third team): texts. Loaded after en.js. / Battleclade texts, loaded after en.js.
+const __D={
+texts:{
+  "team.battleclade":"Battleclade",
+  "ploy.noospheric-network":"Noospheric Network",
+  "ploy.noospheric-possession":"Noospheric Possession",
+  "ploy.duty-of-reclamation":"Duty of Reclamation",
+  "ploy.incantation-of-the-iron-soul":"Incantation of the Iron Soul",
+  "ploy.prioritised-acquisition":"Prioritised Acquisition",
+  "ploy.system-exorcism":"System Exorcism",
+  "ploy.remote-access":"Remote Access",
+  "ploy.auto-ferric-supplication":"Auto-ferric Supplication",
+  "ploy.servile-surrogacy":"Servile Surrogacy",
+  "eq.covert-guises":"Covert Guises",
+  "eq.covert-guises.d":"Roll a D3: that many of your operatives wholly within your drop zone may take a free Reposition as a strategic gambit in the first turning point (ending within 3\" of the drop zone).",
+  "eq.electromantic-capacitors":"Electromantic Capacitors",
+  "eq.electromantic-capacitors.d":"Melee weapons of your Battleclade operatives have Shock; when retaliating they also have Severe.",
+  "eq.concealed-apparatus":"Concealed Apparatus",
+  "eq.concealed-apparatus.d":"Once per battle one Combat or Gun Servitor may use a weapon from its datacard that it did not select.",
+  "eq.neurocyclic-reserve-cells":"Neurocyclic Reserve Cells",
+  "eq.neurocyclic-reserve-cells.d":"Once per turning point you may Transfer Power for 0 AP.",
+  "pg.err.limit.meltagun":"At most one Combat Servitor with a meltagun",
+  "pg.err.limit.igniter":"At most three Combat Servitors with an incendine igniter"
 }};
 
 return __D;})());
@@ -2837,7 +2917,7 @@ function rebuild(){geoSig='';TERRAIN=buildTerrain(VOLKUS,LAYOUT);STARTS=computeS
 rebuild();
 const pick=(team,id,names)=>{const t=team.operatives.find(o=>o.id===id);return{...t,weapons:names?t.weapons.filter(w=>names.includes(w.name)):t.weapons};};
 const JNAMES={1:'Breach',2:'Sabotage',3:'Escape'};
-const TEAMDEFS={sanctifiers:SANCT,'canoptek-circle':CANOP};let TEAMS_OF={A:'sanctifiers',B:'canoptek-circle',N:'N'},PG=null,pgDraft={},pgDraftEq={},pgUnlocked=null;
+const TEAMDEFS={sanctifiers:SANCT,'canoptek-circle':CANOP,battleclade:BCLADE};let TEAMS_OF={A:'sanctifiers',B:'canoptek-circle',N:'N'},PG=null,pgDraft={},pgDraftEq={},pgUnlocked=null;
 const teamName=p=>loc('team.'+(TEAMS_OF[p]||p));
 const zonesNow=()=>gameKind==='joint'?VOLKUS.jointZones:VOLKUS.dropZones;
 function shellGame(){const J=gameKind==='joint';return createGame({seed:1,players:J?[{id:'A'},{id:'N'}]:[{id:'A'},{id:'B'}],operatives:[],deploy:{zones:zonesNow(),owners:J?['A']:['A','B']}});}
@@ -5698,7 +5778,7 @@ else{if(typeof opDefaults==='function')opDefaults(slug);}}
 const teamSlug=o=>(typeof S!=='undefined'&&S&&S.teams&&S.teams[o.owner])||null;
 // ---- operative -> library model assignment ----
 const slugify=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
-function opDefaults(slug){const L=LIB[slug];if(!L||L.state!=='ready')return;const T=[SANCT,CANOP].find(t=>t.id===slug);if(!T)return;
+function opDefaults(slug){const L=LIB[slug];if(!L||L.state!=='ready')return;const T=[SANCT,CANOP,BCLADE].find(t=>t.id===slug);if(!T)return;
 for(const o of T.operatives){if(OPLIB[o.id])continue;const ids=L.list.filter(m=>m.tris>400&&m.names.some(n=>{const s=slugify(n);return s===o.id||s.startsWith(o.id+'-');})).map(m=>m.id);if(ids.length){OPLIB[o.id]=ids.map(id=>slug+':'+id);opAutoSize(o.id,slug,ids[0]);}}saveOpLib();dirty=true;}
 function opAutoSize(typeId,slug,id,v){const m=LIB[slug]&&LIB[slug].models[id],o=opInfo(typeId);if(!m||!o||!m.baseDia)return;const c=opCal(typeId,v||0);if(c.hSet)return;c.hMm=Math.round(m.ext[1]*(o.baseMm/m.baseDia)*2)/2;c.hSet=true;saveOpCal();}
 function libModel(key){if(!key)return null;const[sl,id]=key.split(':'),L=LIB[sl];return L&&L.state==='ready'?L.models[id]||null:null;}
@@ -5913,5 +5993,8 @@ if(cn){txt('↑ '+T2('přelezení překážky','climbing over')+' ×'+cn+' · +'
 if(dn)txt(T2('průchod dveřmi','through doors')+' ×'+dn+' · +'+dn+'″',e[0],ly,'#7fd1ff');
 cx.restore();}catch(err){}finally{proj=_p;}};
 }
+
+// Battleclade: tooltip of the faction rule (shown in the team box at the top of the game screen).
+try{const T=window.__ui12&&window.__ui12.TIPS;if(T)T['noospheric-network']={cs:'Jednou za aktivaci Servitora můžeš za 1 AP předat energii (Transfer Power). Po té aktivaci pak jiný Servitor provede Network Counteract: zvolí příkaz a zdarma udělá akci za 1 AP (pohyb nejvýš 2″), než aktivuje soupeř.',en:'Once during each Servitor activation you may spend 1 AP to Transfer Power. After that activation another Servitor can Network Counteract: it picks an order and takes a free 1 AP action (moving at most 2"), before your opponent activates.'};}catch(e){}
 
 </script></html>
