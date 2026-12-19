@@ -20,6 +20,8 @@ const head='<meta name="viewport" content="width=device-width,initial-scale=1,ma
 // Text patches applied to older UI files while bundling (warns when a pattern is not found)
 // demo-ui-1: operatives standing on an upper floor are drawn at the height of that floor (opLift() is set by demo-ui-51); the third team is registered in TEAMDEFS.
 // demo-ui-49: the operative model defaults look the team up in a list.
+// demo-ui-42/43/53: distances of SUPPORT actions get the +3 inch of a controlled Comms Device marker (eqCommsBonus in equip.js).
+const CB='+eqCommsBonus(s,o,g)';
 const PATCH={
 'demo-ui-1':[
 ["h=opH(o);P[o.id]=[x,y,h];","h=opH(o),zl=opLift(o);P[o.id]=[x,y,h+zl];"],
@@ -29,7 +31,17 @@ const PATCH={
 ["const ring=(x,y,r,col,w)=>{cx.beginPath();circ(x,y,r,28).forEach((p,i)=>{const q=proj([p[0],p[1],0.05],B);","const ring=(x,y,r,col,w,zz=0)=>{cx.beginPath();circ(x,y,r,28).forEach((p,i)=>{const q=proj([p[0],p[1],0.05+zz],B);"],
 ["ring(x,y,r+0.15,'#e33',2);if(o.id===S.current)ring(x,y,r+0.4,'#fff',3);","ring(x,y,r+0.15,'#e33',2,opLift(o));if(o.id===S.current)ring(x,y,r+0.4,'#fff',3,opLift(o));"],
 ["const TEAMDEFS={sanctifiers:SANCT,'canoptek-circle':CANOP};","const TEAMDEFS={sanctifiers:SANCT,'canoptek-circle':CANOP,battleclade:BCLADE};"]],
-'demo-ui-49':[["[SANCT,CANOP].find(t=>t.id===slug)","[SANCT,CANOP,BCLADE].find(t=>t.id===slug)"]]};
+'demo-ui-49':[["[SANCT,CANOP].find(t=>t.id===slug)","[SANCT,CANOP,BCLADE].find(t=>t.id===slug)"]],
+'demo-ui-42':[
+["gap(o,t)<=2&&vis(g,o,t))add('incentivise'","gap(o,t)<=2"+CB+"&&vis(g,o,t))add('incentivise'"],
+["gap(o,t)<=2)add('medikit'","gap(o,t)<=2"+CB+")add('medikit'"],
+["gap(o,t)<=3&&vis(g,o,t))add('overcharge'","gap(o,t)<=3"+CB+"&&vis(g,o,t))add('overcharge'"],
+["(gap(o,t)<=6&&vis(g,o,t))))add('beam'","(gap(o,t)<=6"+CB+"&&vis(g,o,t))))add('beam'"]],
+'demo-ui-43':[["const ok6=(s,g,a,b)=>(gap(a,b)<=6&&vis(g,a,b))||inMx(s,b);","const ok6=(s,g,a,b)=>(gap(a,b)<=6+eqCommsBonus(s,a,g)&&vis(g,a,b))||inMx(s,b);"]],
+'demo-ui-53':[
+["const inCr=g.inEnemyControlRange(s,o.id),foes=","const cb=eqCommsBonus(s,o,g),inCr=g.inEnemyControlRange(s,o.id),foes="],
+["(gap(o,t)<=6||aps.some(a=>gap(a,t)<=6))){","(gap(o,t)<=6+cb||aps.some(a=>gap(a,t)<=6+cb))){"],
+["x.id===o.id||gap(o,x)<=6||aps.some(a=>a.id===x.id||gap(a,x)<=6)","x.id===o.id||gap(o,x)<=6"+CB+"||aps.some(a=>a.id===x.id||gap(a,x)<=6"+CB+")"]]};
 const patchUi=(f,s)=>{for(const[a,b]of PATCH[f]||[]){if(!s.includes(a))console.warn(f+' patch missed: '+a.slice(0,50));s=s.split(a).join(b);}return f==='demo-ui-1'?'let LIFTFN=null;const opLift=o=>{try{return LIFTFN?LIFTFN(o):0;}catch(e){return 0;}};\n'+s:s;};
 // every client/demo-ui-N.js, in numeric order
 const UI=fs.readdirSync(new URL('../client/',import.meta.url)).filter(f=>/^demo-ui-\d+\.js$/.test(f)).map(f=>f.replace(/\.js$/,'')).sort((a,b)=>+a.slice(8)-+b.slice(8));

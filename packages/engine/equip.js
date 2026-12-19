@@ -1,12 +1,14 @@
 import{polysOverlap}from'./terrain.js';import{ptPoly,polyX,inPoly}from'./geo2d.js';import{createRng}from'./rng.js';import{markerControl}from'./mission.js';
-export const EQ_IMPL=['ammo-cache','mines','light-barricades','heavy-barricade','utility-grenades','explosive-grenades','purity-seals','imperial-cult-symbols','ecclesiarchy-texts','nanoscarab-caskets','phase-shifter','sanctification-orbs','matrix-manipulator','awakened-obelisk-nodes'];
+export const EQ_IMPL=['ammo-cache','comms-device','mines','light-barricades','heavy-barricade','utility-grenades','explosive-grenades','purity-seals','imperial-cult-symbols','ecclesiarchy-texts','nanoscarab-caskets','phase-shifter','sanctification-orbs','matrix-manipulator','awakened-obelisk-nodes'];
 export const EQ_PIECES={'light-barricade':{w:2,h:0.5,types:['light'],ht:1,opaque:false},'heavy-barricade':{w:3,h:0.7,types:['heavy'],ht:2,opaque:true}};
-const EQ_ITEMS={'ammo-cache':['ammo'],'mines':['mine'],'light-barricades':['light-barricade','light-barricade'],'heavy-barricade':['heavy-barricade']};
+const EQ_ITEMS={'ammo-cache':['ammo'],'comms-device':['comms'],'mines':['mine'],'light-barricades':['light-barricade','light-barricade'],'heavy-barricade':['heavy-barricade']};
 const EQ_MR=20/25.4/2,eqR=o=>o.baseMm/2/25.4;
 export const EQ_BUILDINGS=['stronghold','large-ruin','small-ruin'];
 const eqInBld=(t,x,y)=>EQ_BUILDINGS.includes(t.featureType)&&!t.eq&&inPoly([x,y],t.poly);
 export const eqHas=(s,p,id)=>((s.equipment||{})[p]||[]).some(e=>e.id===id);
 export const eqFree=(s,p,k)=>(s.eq.use[p]||{})[k]!==s.tp;
+// Comms Device: +3" to the distance of SUPPORT rules that refer to friendly operatives, while the operative controls its own team's marker
+export function eqCommsBonus(s,o,geo){if(!s.eq||!o||o.removed)return 0;for(const m of s.eq.markers)if(m.type==='comms'&&m.owner===o.owner&&geo.contests(s,o.id,m)&&markerControl(s,geo,m)===o.owner)return 3;return 0;}
 export function eqInit(s){s.eq={queue:{},markers:[],terrain:[],smokes:[],use:{},gren:{}};
 for(const p of s.order){s.eq.use[p]={};const items=[];for(const e of(s.equipment||{})[p]||[])for(const t of EQ_ITEMS[e.id]||[])items.push(t);s.eq.queue[p]=items.map((t,i)=>({id:t+'-'+i,type:t}));
 const g={smoke:0,stun:0},ug=((s.equipment||{})[p]||[]).find(e=>e.id==='utility-grenades');if(ug)for(const x of ug.sub||[])g[x]++;s.eq.gren[p]=g;}
@@ -17,7 +19,7 @@ if(c.krak)W.push({name:'Krak grenade',type:'ranged',atk:4,hit:4,dmg:[4,5],wr:[{i
 for(const o of Object.values(s.operatives))if(o.owner===p&&o.typeId!=='cherub')o.weapons=[...o.weapons,...W.map(w=>({...w,wr:w.wr.map(r=>({...r}))}))];}}
 export const eqPoly=(pc,x,y,rot)=>{const w=pc.w/2,h=pc.h/2,a=(rot||0)*Math.PI/180,c=Math.cos(a),sn=Math.sin(a);return[[-w,-h],[w,-h],[w,h],[-w,h]].map(([u,v])=>[x+u*c-v*sn,y+u*sn+v*c]);};
 const eqPolyDist=(A,B)=>polysOverlap(A,B)?0:Math.min(...A.map(p=>ptPoly(p,B)),...B.map(p=>ptPoly(p,A)));
-export function eqCheck(s,p,type,x,y,rot,geo){const side=s.deploy.assign[p],base=(geo&&geo.terrain)||[],terr=[...base,...s.eq.terrain.filter(t=>!base.includes(t))],mk=type==='ammo'||type==='mine';
+export function eqCheck(s,p,type,x,y,rot,geo){const side=s.deploy.assign[p],base=(geo&&geo.terrain)||[],terr=[...base,...s.eq.terrain.filter(t=>!base.includes(t))],mk=type==='ammo'||type==='mine'||type==='comms';
 const pts=mk?[[x-EQ_MR,y-EQ_MR],[x+EQ_MR,y+EQ_MR]]:eqPoly(EQ_PIECES[type],x,y,rot),xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);
 if(![x,y].every(Number.isFinite)||Math.min(...xs)<0||Math.max(...xs)>30||Math.min(...ys)<0||Math.max(...ys)>22)return{ok:false,reason:'board'};
 if(type==='heavy-barricade'){const z=s.deploy.zones[side];if(Math.min(...xs)<z.x0-4||Math.max(...xs)>z.x1+4||Math.min(...ys)<z.y0-4||Math.max(...ys)>z.y1+4)return{ok:false,reason:'range'};}
