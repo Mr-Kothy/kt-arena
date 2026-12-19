@@ -386,14 +386,16 @@ function plCheckAnimate(s,p,nodes,geo){const old=s.nodes&&s.nodes[p];if(!old||!A
 for(let i=0;i<3;i++){const n=nodes[i];if(n.x<PL_MR||n.x>30-PL_MR||n.y<PL_MR||n.y>22-PL_MR)return{ok:false,reason:'board'};tot+=Math.ceil(Math.hypot(n.x-old[i].x,n.y-old[i].y)-1e-9);for(const t of(geo&&geo.terrain)||[])if(ptPoly([n.x,n.y],t.poly)<PL_MR)return{ok:false,reason:'terrain'};}
 return tot>6?{ok:false,reason:'distance'}:{ok:true};}
 
-const EQ_IMPL=['ammo-cache','mines','light-barricades','heavy-barricade','utility-grenades','explosive-grenades','purity-seals','imperial-cult-symbols','ecclesiarchy-texts','nanoscarab-caskets','phase-shifter','sanctification-orbs','matrix-manipulator','awakened-obelisk-nodes'];
+const EQ_IMPL=['ammo-cache','comms-device','mines','light-barricades','heavy-barricade','utility-grenades','explosive-grenades','purity-seals','imperial-cult-symbols','ecclesiarchy-texts','nanoscarab-caskets','phase-shifter','sanctification-orbs','matrix-manipulator','awakened-obelisk-nodes'];
 const EQ_PIECES={'light-barricade':{w:2,h:0.5,types:['light'],ht:1,opaque:false},'heavy-barricade':{w:3,h:0.7,types:['heavy'],ht:2,opaque:true}};
-const EQ_ITEMS={'ammo-cache':['ammo'],'mines':['mine'],'light-barricades':['light-barricade','light-barricade'],'heavy-barricade':['heavy-barricade']};
+const EQ_ITEMS={'ammo-cache':['ammo'],'comms-device':['comms'],'mines':['mine'],'light-barricades':['light-barricade','light-barricade'],'heavy-barricade':['heavy-barricade']};
 const EQ_MR=20/25.4/2,eqR=o=>o.baseMm/2/25.4;
 const EQ_BUILDINGS=['stronghold','large-ruin','small-ruin'];
 const eqInBld=(t,x,y)=>EQ_BUILDINGS.includes(t.featureType)&&!t.eq&&inPoly([x,y],t.poly);
 const eqHas=(s,p,id)=>((s.equipment||{})[p]||[]).some(e=>e.id===id);
 const eqFree=(s,p,k)=>(s.eq.use[p]||{})[k]!==s.tp;
+// Comms Device: +3" to the distance of SUPPORT rules that refer to friendly operatives, while the operative controls its own team's marker
+function eqCommsBonus(s,o,geo){if(!s.eq||!o||o.removed)return 0;for(const m of s.eq.markers)if(m.type==='comms'&&m.owner===o.owner&&geo.contests(s,o.id,m)&&markerControl(s,geo,m)===o.owner)return 3;return 0;}
 function eqInit(s){s.eq={queue:{},markers:[],terrain:[],smokes:[],use:{},gren:{}};
 for(const p of s.order){s.eq.use[p]={};const items=[];for(const e of(s.equipment||{})[p]||[])for(const t of EQ_ITEMS[e.id]||[])items.push(t);s.eq.queue[p]=items.map((t,i)=>({id:t+'-'+i,type:t}));
 const g={smoke:0,stun:0},ug=((s.equipment||{})[p]||[]).find(e=>e.id==='utility-grenades');if(ug)for(const x of ug.sub||[])g[x]++;s.eq.gren[p]=g;}
@@ -404,7 +406,7 @@ if(c.krak)W.push({name:'Krak grenade',type:'ranged',atk:4,hit:4,dmg:[4,5],wr:[{i
 for(const o of Object.values(s.operatives))if(o.owner===p&&o.typeId!=='cherub')o.weapons=[...o.weapons,...W.map(w=>({...w,wr:w.wr.map(r=>({...r}))}))];}}
 const eqPoly=(pc,x,y,rot)=>{const w=pc.w/2,h=pc.h/2,a=(rot||0)*Math.PI/180,c=Math.cos(a),sn=Math.sin(a);return[[-w,-h],[w,-h],[w,h],[-w,h]].map(([u,v])=>[x+u*c-v*sn,y+u*sn+v*c]);};
 const eqPolyDist=(A,B)=>polysOverlap(A,B)?0:Math.min(...A.map(p=>ptPoly(p,B)),...B.map(p=>ptPoly(p,A)));
-function eqCheck(s,p,type,x,y,rot,geo){const side=s.deploy.assign[p],base=(geo&&geo.terrain)||[],terr=[...base,...s.eq.terrain.filter(t=>!base.includes(t))],mk=type==='ammo'||type==='mine';
+function eqCheck(s,p,type,x,y,rot,geo){const side=s.deploy.assign[p],base=(geo&&geo.terrain)||[],terr=[...base,...s.eq.terrain.filter(t=>!base.includes(t))],mk=type==='ammo'||type==='mine'||type==='comms';
 const pts=mk?[[x-EQ_MR,y-EQ_MR],[x+EQ_MR,y+EQ_MR]]:eqPoly(EQ_PIECES[type],x,y,rot),xs=pts.map(q=>q[0]),ys=pts.map(q=>q[1]);
 if(![x,y].every(Number.isFinite)||Math.min(...xs)<0||Math.max(...xs)>30||Math.min(...ys)<0||Math.max(...ys)>22)return{ok:false,reason:'board'};
 if(type==='heavy-barricade'){const z=s.deploy.zones[side];if(Math.min(...xs)<z.x0-4||Math.max(...xs)>z.x1+4||Math.min(...ys)<z.y0-4||Math.max(...ys)>z.y1+4)return{ok:false,reason:'range'};}
@@ -2710,6 +2712,14 @@ texts:{
 }};
 
 return __D;})());
+registerLang('cs',(()=>{
+// Univerzální vybavení: doplňkové texty. Načte se po cs.js. / Universal equipment texts, loaded after cs.js.
+const __D={
+texts:{
+  "eqi.comms":"Comms Device"
+}};
+
+return __D;})());
 registerLang('en',(()=>{
 // Battleclade (third team): texts. Loaded after en.js. / Battleclade texts, loaded after en.js.
 const __D={
@@ -2805,6 +2815,14 @@ texts:{
   "dice.init":"Initiative roll",
   "dice.init.t":"Winner: {w}.",
   "dice.init.help":"The higher roll gets initiative.",
+}};
+
+return __D;})());
+registerLang('en',(()=>{
+// Universal equipment: extra texts. Loaded after en.js.
+const __D={
+texts:{
+  "eqi.comms":"Comms Device"
 }};
 
 return __D;})());
@@ -5429,12 +5447,12 @@ const o=s.operatives[s.current];if(!o||o.removed||aplEff(o)-o.spent<1)return bas
 const q=oppo(s,o.owner),tm=teamOfOp(s,o),out=[],done=k=>o.done.includes(k),add=(kind,target,extra)=>out.push({type:'opAct',kind,operativeId:o.id,player:o.owner,marker:target,...(extra||{})});
 const friends=aliveOps(s,o.owner).filter(x=>x.id!==o.id);
 if(o.typeId==='cherub'&&!done('incentivise')){let orId=null;try{const or=plOrator(s,o.owner);orId=or&&or.id;}catch(e){}
-for(const t of friends)if(teamOfOp(s,t)==='sanctifiers'&&!['confessor','death-cult-assassin','miraculist'].includes(t.typeId)&&t.id!==orId&&gap(o,t)<=2&&vis(g,o,t))add('incentivise',t.id);}
+for(const t of friends)if(teamOfOp(s,t)==='sanctifiers'&&!['confessor','death-cult-assassin','miraculist'].includes(t.typeId)&&t.id!==orId&&gap(o,t)<=2+eqCommsBonus(s,o,g)&&vis(g,o,t))add('incentivise',t.id);}
 if(o.typeId==='death-cult-assassin'&&!done('changeOrder'))add('changeOrder');
-if(o.typeId==='salvationist'&&!done('medikit'))for(const t of friends)if(teamOfOp(s,t)==='sanctifiers'&&t.wounds<t.maxWounds&&gap(o,t)<=2)add('medikit',t.id);
-if(o.typeId==='accelerator'){if(!done('overcharge'))for(const t of friends)if(teamOfOp(s,t)==='canoptek-circle'&&gap(o,t)<=3&&vis(g,o,t))add('overcharge',t.id);
+if(o.typeId==='salvationist'&&!done('medikit'))for(const t of friends)if(teamOfOp(s,t)==='sanctifiers'&&t.wounds<t.maxWounds&&gap(o,t)<=2+eqCommsBonus(s,o,g))add('medikit',t.id);
+if(o.typeId==='accelerator'){if(!done('overcharge'))for(const t of friends)if(teamOfOp(s,t)==='canoptek-circle'&&gap(o,t)<=3+eqCommsBonus(s,o,g)&&vis(g,o,t))add('overcharge',t.id);
 if(!done('cranial'))for(const t of aliveOps(s,q))if(gap(o,t)<=3&&vis(g,o,t))add('cranial',t.id);}
-if(o.typeId==='reanimator'&&!done('beam')&&o.beamTp!==s.tp)for(const t of[o,...friends])if(teamOfOp(s,t)==='canoptek-circle'&&t.wounds<t.maxWounds&&t.reanimTp!==s.tp&&(t.id===o.id||(gap(o,t)<=6&&vis(g,o,t))))add('beam',t.id);
+if(o.typeId==='reanimator'&&!done('beam')&&o.beamTp!==s.tp)for(const t of[o,...friends])if(teamOfOp(s,t)==='canoptek-circle'&&t.wounds<t.maxWounds&&t.reanimTp!==s.tp&&(t.id===o.id||(gap(o,t)<=6+eqCommsBonus(s,o,g)&&vis(g,o,t))))add('beam',t.id);
 if(o.typeId==='geomancer'&&o.order==='engage'&&!done('disturb'))add('disturb',undefined,{needPos:true});
 return out.length?[...base,...out]:base;};
 const _aa=applyAction;applyAction=function(state,action,geo){
@@ -5496,7 +5514,7 @@ const gap=(a,b)=>Math.hypot(a.pos.x-b.pos.x,a.pos.y-b.pos.y)-rad(a)-rad(b);
 const aliveOps=(s,p)=>Object.values(s.operatives).filter(o=>o.owner===p&&!o.removed&&o.placed!==false);
 const vis=(g,a,b)=>{try{return g.visible(a,b)||g.visible(b,a);}catch(e){return true;}};
 const inMx=(s,o)=>{try{return !!plInMatrix(s,o.owner,o);}catch(e){return false;}};
-const ok6=(s,g,a,b)=>(gap(a,b)<=6&&vis(g,a,b))||inMx(s,b);
+const ok6=(s,g,a,b)=>(gap(a,b)<=6+eqCommsBonus(s,a,g)&&vis(g,a,b))||inMx(s,b);
 const geoOf=geo=>geo||GEO||defaultGeo;
 function freeList(s,geo){const T=s.operatives[s.free.op],out=[];if(!T||T.removed)return null;const saved=s.mode;s.mode='counteract';
 for(const k of Object.keys(ACTIONS)){if(ACTIONS[k].ap!==1||k==='fight')continue;const tmp={...T,spent:0,done:[]};if(canDo(s,tmp,k,geoOf(geo)))out.push(...actionOpts(s,T,k,geoOf(geo)).map(a=>({...a,type:'freeAct'})));}
@@ -6024,14 +6042,14 @@ const withGaze=g=>{if(!g||g.__bc)return g;return{...g,__bc:true,
 // ---- the list of extra actions ----
 function extra(s,geo){const g=geoOf(geo),o=s.operatives[s.current];if(!o||o.removed||!isBC(s,o))return[];
 const left=aplEff(o)-o.spent,out=[],done=k=>o.done.includes(k),add=(kind,marker,more)=>out.push({type:'opAct',kind,operativeId:o.id,player:o.owner,marker,...(more||{})});
-const inCr=g.inEnemyControlRange(s,o.id),foes=alive(s,oppo(s,o.owner)),friends=alive(s,o.owner).filter(x=>x.id!==o.id&&isBC(s,x));
+const cb=eqCommsBonus(s,o,g),inCr=g.inEnemyControlRange(s,o.id),foes=alive(s,oppo(s,o.owner)),friends=alive(s,o.owner).filter(x=>x.id!==o.id&&isBC(s,x));
 if(servitor(o)&&!o.transferred&&aplEff(o)>=2){if(NEURO(s,o.owner))add('transferPower',undefined,{free:true});if(left>=1)add('transferPower');}
 if(left<1||inCr)return out;
 if(o.typeId==='technoarcheologist'&&!done('omniscanner'))for(const t of foes)if(gap(o,t)<=8||vis(g,o,t))add('omniscanner',t.id);
 if(o.typeId==='auto-proxy'&&!done('gaze'))for(const t of foes)if(vis(g,o,t))add('gaze',t.id);
 if(o.typeId==='servitor-underseer'){const aps=alive(s,o.owner).filter(x=>x.typeId==='auto-proxy');
  if(!done('datacoronal'))add('datacoronal');
- const used=o.ovUsed||[];if(used.length<2)for(const t of friends)if(servitor(t)&&!used.includes(t.id)&&(gap(o,t)<=6||aps.some(a=>gap(a,t)<=6))){
+ const used=o.ovUsed||[];if(used.length<2)for(const t of friends)if(servitor(t)&&!used.includes(t.id)&&(gap(o,t)<=6+cb||aps.some(a=>gap(a,t)<=6+cb))){
   if(aplEff(t)>=2&&t.netTp!==s.tp&&!t.counteracted)for(const order of['engage','conceal'])add('override',t.id,{mode:'counter',order});
   add('override',t.id,{mode:'dash'});}}
 if(o.typeId==='technomedic'&&!done('repair'))for(const t of alive(s,o.owner)){if(t.id!==o.id&&isBC(s,t)&&t.wounds<t.maxWounds&&t.mechaTp!==s.tp&&gap(o,t)<=1&&vis(g,o,t))add('repair',t.id);}
@@ -6054,7 +6072,7 @@ function mine(state,action,geo){const L=legalActions(state,geo);if(!L.some(a=>sa
  case'transferPower':if(action.free){s.neuroTp=s.neuroTp||{};s.neuroTp[o.owner]=s.tp;}else o.spent+=1;o.transferred=true;break;
  case'omniscanner':spend();t.omni=[...new Set([...(t.omni||[]),o.owner])];break;
  case'gaze':spend();t.gaze={owner:o.owner,tp:s.tp};break;
- case'datacoronal':{spend();const aps=alive(s,o.owner).filter(x=>x.typeId==='auto-proxy'),grp=alive(s,o.owner).filter(x=>isBC(s,x)&&(x.id===o.id||gap(o,x)<=6||aps.some(a=>a.id===x.id||gap(a,x)<=6))),mk=(s.mission&&s.mission.markers)||(s.joint&&s.joint.markers)||[];
+ case'datacoronal':{spend();const aps=alive(s,o.owner).filter(x=>x.typeId==='auto-proxy'),grp=alive(s,o.owner).filter(x=>isBC(s,x)&&(x.id===o.id||gap(o,x)<=6+eqCommsBonus(s,o,g)||aps.some(a=>a.id===x.id||gap(a,x)<=6+eqCommsBonus(s,o,g)))),mk=(s.mission&&s.mission.markers)||(s.joint&&s.joint.markers)||[];
   const c=mk.filter(m=>grp.some(x=>g.contests(s,x.id,m))).length,r=D3(rng);n={roll:r,markers:c,cp:r<=c};if(n.cp)s.cp[o.owner]+=1;break;}
  case'override':{o.ovUsed=[...(o.ovUsed||[]),t.id];
   if(action.mode==='counter'){t.order=action.order;t.netTp=s.tp;t.counteracted=true;s.free={op:t.id,by:o.id,net:true};}else s.free={op:t.id,by:o.id,dash:true};
