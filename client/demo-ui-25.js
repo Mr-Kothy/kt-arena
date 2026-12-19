@@ -58,7 +58,7 @@ const sect=(title,ids,strat,cls)=>{const sec=E('div','psec '+(cls||''));dpb.appe
 const acts=L.filter(a=>a.player===p&&((strat&&a.type==='useGambit'&&a.gambit===id)||(!strat&&a.type==='ploy'&&a.ploy===id)));
 const isUsed=used.includes(id),todo=!strat&&typeof FF_PLOYS!=='undefined'&&FF_PLOYS[id]&&FF_PLOYS[id].todo;
 const card=E('div','pl'+((!acts.length&&(isUsed||todo))?' dim':''));const n=E('div','n');n.appendChild(E('span','',nm2(id)));n.appendChild(E('i','',(strat&&cost===0)?'AUTO':cost+' CP'));card.appendChild(n);if(strat&&PLOY_DEFS[id]&&PLOY_DEFS[id].faction)card.classList.add('fac');if(acts.length)card.classList.add('use');
-const d=ds2(id)||((TIPS_G(id))||'');card.appendChild(E('div','d',d));
+try{const cs0=(LOCA.cs||{})['ploy.'+id+'.d']||ds2(id)||TIPS_G(id),en0=(LOCA.en||{})['ploy.'+id+'.d']||cs0;window.__ui12.TIPS['pl:'+id]={cs:cs0,en:en0};card.dataset.tip='pl:'+id;card.dataset.t=nm2(id);}catch(e){}
 let status='';
 if(acts.length){for(const a of acts){const b=btn(acts.length>1?(a.orator&&S.operatives[a.orator]?S.operatives[a.orator].name:(a.use||a.replace||T2('Použít','Use'))):T2('Použít','Use'),()=>doApply(a),'pri');card.appendChild(b);}}
 else if(isUsed)status=loc('ploy.r.used');else if(todo)status=loc('ploy.r.todo');else if(S.cp[p]<cost)status=loc('ploy.r.cp');
@@ -68,7 +68,7 @@ if(status)card.appendChild(E('div','s',status));row.appendChild(card);}};
 const gl=TEAM_GAMBITS[team]||[],isF=id=>!!(PLOY_DEFS[id]&&PLOY_DEFS[id].faction);
 sect(T2('Strategy ploys','Strategy ploys'),gl.filter(id=>!isF(id)),true,'s-strat');
 sect(T2('Firefight ploys','Firefight ploys'),T.firefightPloys||[],false,'s-ff');
-if(gl.some(isF))sect(T2('Franční gambit','Faction gambit'),gl.filter(isF),true,'s-fac');}
+}
 const TIPS_G=id=>{const t=window.__ui12&&window.__ui12.TIPS&&window.__ui12.TIPS[id];return t?t.cs:'';};
 window.__ui25={topBar3,ployRefresh,dr};
 }
