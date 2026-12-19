@@ -4,10 +4,22 @@
 import { createGeo } from './geo2d.js';
 import { walkPlacements, standOptions } from './walkgeo.js';
 import { routeWalk } from './walkmove.js';
+import { createVis } from './walkvis.js';
 const MM = 25.4;
-export function createWalkGeo(terrain, opts, walk, layout) {
-  const places = walkPlacements(walk, layout), ids = new Set(places.map((p) => p.id));
-  const geo = createGeo(terrain.map((t) => (ids.has(t.id) ? { ...t, standable: true } : t)), opts);
+// vis (optional): voxel data of the pieces (walkvis.js). With it, visibility between operatives is a 3D line of sight: from the head of the
+// active operative to points of the target (centre and ring of its body at several heights, never the base), through the pieces' surfaces.
+export function createWalkGeo(terrain, opts, walk, layout, vis) {
+  const places = walkPlacements(walk, layout), ids = new Set(places.map((p) => p.id)), vv = vis && vis.pieces ? createVis(vis, places) : null;
+  const floorIn = (a) => { const lv = a.lv, L = lv && walk.pieces[lv.piece] && walk.pieces[lv.piece].levels[lv.level]; return L ? L.yCm / 2.54 : 0; };
+  const heightIn = (a) => (a.heightMm > 0 ? a.heightMm : a.baseMm <= 25 ? 28 : a.baseMm <= 28 ? 30 : a.baseMm <= 32 ? 33 : a.baseMm <= 40 ? 45 : a.baseMm <= 50 ? 55 : 90) / MM;
+  const vis3d = (a, b, blocked2) => {
+    const A = { c: [a.pos.x, a.pos.y], r: a.baseMm / 2 / MM }, B = { c: [b.pos.x, b.pos.y], r: b.baseMm / 2 / MM }, from = [A.c[0], A.c[1], floorIn(a) + heightIn(a)], zb = floorIn(b), hb = heightIn(b), pts = [];
+    for (const f of [1, 0.75, 0.5, 0.25]) pts.push([B.c[0], B.c[1], zb + hb * f]);
+    for (const f of [1, 0.5]) for (let k = 0; k < 8; k++) { const g = k * Math.PI / 4; pts.push([B.c[0] + B.r * 0.75 * Math.cos(g), B.c[1] + B.r * 0.75 * Math.sin(g), zb + hb * f]); }
+    for (const q of pts) if (!blocked2(A.c, [q[0], q[1]]) && !vv.blocked(from, q, A, B)) return true;
+    return false;
+  };
+  const geo = createGeo(terrain.map((t) => (ids.has(t.id) ? { ...t, standable: true, ...(vv && vis.pieces[t.id] ? { v3: true } : {}) } : t)), vv ? { ...opts, vis3d } : opts);
   const floor = (lv) => (lv ? { piece: lv.piece, level: lv.level, yCm: walk.pieces[lv.piece].levels[lv.level].yCm } : { piece: null, level: 0, yCm: 0 });
   const startOf = (a) => {
     if (a.lv !== undefined) return floor(a.lv);

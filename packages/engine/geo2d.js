@@ -27,7 +27,9 @@ const repulsion=(s,a,from,path)=>{if(!s.gam||!s.nodes)return 0;const at=(x,y)=>(
 for(const q of Object.keys(s.nodes)){if(q===a.owner||!(s.gam.ploys[q]||[]).includes('cryptogravitic-repulsion')||plInMatrix(s,q,a))continue;if(samples(from,path).some(([x,y])=>plInMatrix(s,q,at(x,y))))return 1;}return 0;};
 const blocks=(p,q,A,B)=>terrain.some(t=>t.opaque&&polyX(p,q,t.poly)&&!(t.barred&&(near(A,t,1)||near(B,t,1))));
 const alive=(s,o)=>Object.values(s.operatives).filter(x=>!x.removed&&x.id!==o.id);
-const visible=(a,b)=>{const A=base(a),B=base(b);return[B.c,...ring(B)].some(q=>!blocks(A.c,q,A,B));};
+// opts.vis3d(a,b,blocked2d): 3D line of sight (walkworld.js); the terrain pieces it covers carry v3 and are then left out of the 2D test
+const blocksV=(p,q,A,B)=>terrain.some(t=>t.opaque&&!(opts.vis3d&&t.v3)&&polyX(p,q,t.poly)&&!(t.barred&&(near(A,t,1)||near(B,t,1))));
+const visible=(a,b)=>{const A=base(a),B=base(b);if(opts.vis3d)return opts.vis3d(a,b,(p,q)=>blocksV(p,q,A,B));return[B.c,...ring(B)].some(q=>!blocks(A.c,q,A,B));};
 const controlRange=(a,b)=>gap(base(a),base(b))<=1&&(visible(a,b)||visible(b,a));
 const enemiesOf=(s,a)=>alive(s,a).filter(x=>x.owner!==a.owner);
 const cover=(s,aid,tid,mo={})=>{const a=s.operatives[aid],t=s.operatives[tid],A=base(a),B=base(t),tg=facing(B,A.c),origins=[A.c,...ring(A)];

@@ -3,10 +3,12 @@ let KT_WANT=null; // floor the player picked as the end of a move ({piece,level}
 try{if(MAP&&MAP.C&&MAP.C.y===2.5){MAP.C.y=-0.5;saveMap();omCache.clear();dirty=true;}}catch(e){}
 // Walkable buildings (opt-in: add ?walk=1 to the address). Moves and deployments then use the floors of strongholds and large/small ruins
 // (engine: createWalkGeo) and the move ghost finds its path over floors and through doors (createWalkNav).
+// With ?walk=1&vis=3d visibility between operatives is a 3D line of sight through the pieces (needs content/kt3/killzones/volkus-vis.js).
 {
 const on=()=>{try{return new URLSearchParams(location.search).get('walk')==='1';}catch(e){return false;}};
+const vo=()=>{try{return new URLSearchParams(location.search).get('vis')==='3d'&&typeof VOLKUS_VIS!=='undefined'&&!!VOLKUS_VIS;}catch(e){return false;}};
 const wrap=()=>{if(!on()||typeof WALKENG==='undefined'||typeof VOLKUS_WALK==='undefined')return;
-const ex=(S&&S.eq&&S.eq.terrain)||[],t=[...TERRAIN,...ex];geo=WALKENG.createWalkGeo(t,{board:BOARD,escape:gameKind==='joint'&&JM===3?{owner:'A'}:undefined},VOLKUS_WALK,LAYOUT);};
+const ex=(S&&S.eq&&S.eq.terrain)||[],t=[...TERRAIN,...ex];geo=WALKENG.createWalkGeo(t,{board:BOARD,escape:gameKind==='joint'&&JM===3?{owner:'A'}:undefined},VOLKUS_WALK,LAYOUT,vo()?VOLKUS_VIS:null);};
 const _rb=rebuild,_sg=syncGeo,_pw=pfWorld,_pn=pfNav;
 rebuild=function(){_rb();wrap();};
 syncGeo=function(){const b=geo;_sg();if(geo!==b)wrap();};
@@ -14,7 +16,7 @@ pfWorld=function(S0,g,id,o){const W=_pw(S0,g,id,o);if(g&&g.walk)W.walkId=id;retu
 pfNav=function(W,cap){if(!W.walkId||!geo.walk||typeof WALKENG==='undefined')return _pn(W,cap);const a=S.operatives[W.walkId];
 const nav=WALKENG.createWalkNav(geo.walk,geo.places,W,a.baseMm,a.heightMm||0,geo.startFloor(a),cap===undefined?14:cap),q0=nav.query;nav.query=(q)=>q0(q,KT_WANT);return nav;};
 wrap();
-window.__ktWalk=on();
+window.__ktWalk=on();window.__ktVis=vo();
 }
 // Choosing an order for an operative from the panel activates it (already the case) and the camera flies to it.
 {
