@@ -1,1 +1,1 @@
-{"name":"kt-arena","private":true,"type":"module","scripts":{"test":"node --test tests/"}}
+{"name":"kt-arena","private":true,"type":"module","scripts":{"test":"node --test tests/","build":"node tools/build-demo.mjs","dev":"node tools/dev.mjs","models":"node tools/decimate-obj.mjs local/obj 2200 4400"}}
