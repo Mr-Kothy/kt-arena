@@ -2,7 +2,7 @@
 // Piece frame: x,z in cm from the minimum corner of the fitted model footprint, as in client/model-fit.js. Pieces whose model is turned a
 // quarter (odd, e.g. stronghold A and large ruin D: grid 14 x 19 for a 19 x 14 footprint) map model x -> board +y side and model z -> board -x side.
 // Pieces without walk data (rubble, fire steps) are ignored here and stay 2D footprints in the engine.
-import { canStand, canClimb } from './walkmask.js';
+import { canStand, canClimb, doorAt } from './walkmask.js';
 const CM = 2.54, GROUND_CM = 1.5;
 const rot = (pl) => { const a = (pl.rot || 0) * Math.PI / 180; return [Math.cos(a), Math.sin(a)]; };
 // pl: {x,y,rot,wCm,hCm,odd}; wCm,hCm = footprint on the board (rot 0). Returns [X,Z] in the piece frame (cm).
@@ -30,6 +30,11 @@ export function standOptions(walk, places, x, y, baseMM, heightMM = 0, o = {}) {
   }
   const options = ground ? [{ piece: null, level: 0, yCm: 0 }, ...upper] : upper;
   return { onPiece: near, options };
+}
+// Is the point a door cell of the floor the base stands on (option o)? The table counts as the ground level of every piece.
+export function inDoor(walk, places, x, y, o) {
+  for (const pl of places) { if (o.piece !== null && o.piece !== pl.id) continue; const [X, Z] = toPieceCm(pl, x, y); if (doorAt(walk, pl.id, o.piece === null ? 0 : o.level, X, Z)) return true; }
+  return false;
 }
 // Can a base step from one standing option to the next? Same surface, or a climb/drop link of the piece (directional; the table counts as level 0).
 export function canStep(walk, a, b) {

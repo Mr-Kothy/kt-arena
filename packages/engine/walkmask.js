@@ -25,6 +25,14 @@ export function canStand(data, pieceId, k, xCm, zCm, baseMM, heightMM = 0, o = {
   }
   return tot > 0 && n / tot >= need;
 }
+const dcache = new WeakMap();
+// Is (xCm,zCm) a door cell of level k? Doors are painted per level (local/terrain-doors.html) and stored as an optional 'door' mask.
+export function doorAt(data, pieceId, k, xCm, zCm) {
+  const p = data.pieces[pieceId], L = p && p.levels[k]; if (!L || !L.door) return false;
+  let c = dcache.get(L); if (!c) dcache.set(L, c = b64(L.door));
+  const ix = Math.floor(xCm / data.cellCm), iz = Math.floor(zCm / data.cellCm);
+  return ix >= 0 && iz >= 0 && ix < p.nx && iz < p.nz && c[iz * p.nx + ix] === 1;
+}
 // Can an operative climb from level a to level b of the same piece (within 1" horizontally and 3" vertically, with the model tolerance)?
 export const canClimb = (data, pieceId, a, b) => !!data.pieces[pieceId]?.links.some((l) => l.from === a && l.to === b);
 export const levelsOf = (data, pieceId) => (data.pieces[pieceId]?.levels || []).map((l, i) => ({ index: i, yCm: l.yCm }));

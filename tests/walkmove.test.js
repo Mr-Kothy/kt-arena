@@ -10,3 +10,10 @@ test('and back down: a 5 cm drop is free of charge',()=>{const r=routeWalk(W,P,[
 test('without a climb link the first floor cannot be entered',()=>{const W0=mkWalk([]),P0=walkPlacements(W0,[{id:'blk',x:10,y:8,rot:0}]);const r=routeWalk(W0,P0,[7,8],[[10,8]],T,25);assert.ok(!r.ok);assert.equal(r.reason,'no climb link');});
 test('a base too wide for the floor is refused, a point inside no floor too',()=>{const r=routeWalk(W,P,[7,8],[[10,8]],T,25),r2=routeWalk(W,P,[3,3],[[10,8]],T,100);assert.ok(r.ok);assert.ok(!r2.ok);});
 test('step cost rules: up at least 2 rounded up, down only beyond 2',()=>{const a={yCm:0},up=(h)=>stepCost(a,{yCm:h*2.54}),dn=(h)=>stepCost({yCm:h*2.54},a);assert.equal(up(1),2);assert.equal(up(2.9),3);assert.equal(dn(1.5),0);assert.equal(dn(3.4),2);});
+test('door cells: walking through a door costs 1 more, once; the same corridor without the flag is free',()=>{
+ const mkD=(flag)=>{const w=mkWalk([{from:0,to:1,dyCm:5},{from:1,to:0,dyCm:-5}]),L0=w.pieces.blk.levels[0],c=Uint8Array.from(Buffer.from(L0.cells,'base64')),d=new Uint8Array(n*n);
+  for(let z=22;z<29;z++)for(let x=15;x<35;x++){c[z*n+x]=254;d[z*n+x]=1;}
+  L0.cells=Buffer.from(c).toString('base64');if(flag)L0.door=Buffer.from(d).toString('base64');return w;};
+ for(const[flag,extra]of[[true,1],[false,0]]){const w=mkD(flag),p=walkPlacements(w,[{id:'blk',x:10,y:8,rot:0}]);
+  const r=routeWalk(w,p,[8.2,8.04],[[11.8,8.04]],T,25);assert.ok(r.ok,JSON.stringify(r));assert.equal(r.extra,extra);assert.equal(r.end.piece,null);}
+ const w=mkD(true),p=walkPlacements(w,[{id:'blk',x:10,y:8,rot:0}]);const o=routeWalk(w,p,[8.2,7.5],[[11.8,7.5]],T,25);assert.ok(o.ok&&o.extra===2,'beside the door there is no passage on the ground, only the climb over the top');});
