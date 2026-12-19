@@ -1,8 +1,8 @@
 // Grid navigation over floors (used when buildings are enterable): Dijkstra on a 0.25" grid per standing option (table / floor of a piece),
 // then straight-line simplification so the path has few segments. W = world of pfWorld (bounds, start, r, rt, polys, circles) without the walkable pieces.
 import { inPoly, ptPoly } from './geo2d.js';
-import { standOptions, canStep, inDoor, fineOk } from './walkgeo.js';
-import { routeWalk, stepCost } from './walkmove.js';
+import { standOptions, canStep, inDoor, fineScan } from './walkgeo.js';
+import { routeWalk, stepCost, vaultCost } from './walkmove.js';
 const G = 0.25, EPS = 1e-6, okey = (o) => (o.piece || '') + '#' + o.level;
 const segPt = (p, q, c) => { const dx = q[0] - p[0], dy = q[1] - p[1], L = dx * dx + dy * dy; let t = L ? ((c[0] - p[0]) * dx + (c[1] - p[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] + dx * t - c[0], p[1] + dy * t - c[1]); };
 const xs = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -26,12 +26,13 @@ export function createWalkNav(walk, places, W, baseMM, heightMM, start, cap) {
     const s = heap.pop(); if (states.get(s.k) !== s) continue; if (s.c > cap) break;
     const pa = pos(s.i, s.j), here = optsAt(s.i, s.j);
     for (const [di, dj, len] of dirs) {
-      const ni = s.i + di, nj = s.j + dj, no = optsAt(ni, nj); if (!no || !no.options.length) continue;
+      let ni = s.i + di, nj = s.j + dj, no = optsAt(ni, nj), hop = false;
+      if (!no || !no.options.length) { ni = s.i + 2 * di; nj = s.j + 2 * dj; no = optsAt(ni, nj); hop = true; if (!no || !no.options.length) continue; } // two nodes ahead: over a thin low wall
       const pb = pos(ni, nj); if (!clearSeg(W, pa, pb)) continue;
       const near = no.onPiece || (here && here.onPiece);
       for (const q of no.options) {
-        if (!canStep(walk, s.o, q)) continue; if (near && !fineOk(walk, places, pa, pb, s.o, q)) continue;
-        const d = inDoor(walk, places, pb[0], pb[1], q), extra = stepCost(s.o, q) + (d && !s.d ? 1 : 0), c = s.c + len + extra; if (c > cap) continue;
+        if (!canStep(walk, s.o, q)) continue; const fs = near || hop ? fineScan(walk, places, pa, pb, s.o, q) : { ok: true, vault: 0 }; if (!fs.ok || (hop && !fs.vault)) continue;
+        const d = inDoor(walk, places, pb[0], pb[1], q), extra = stepCost(s.o, q) + (d && !s.d ? 1 : 0) + vaultCost(fs.vault), c = s.c + len * (hop ? 2 : 1) + extra; if (c > cap) continue;
         add(ni, nj, q, d, c, s.ex + extra, s);
       }
     }
@@ -55,7 +56,7 @@ export function createWalkNav(walk, places, W, baseMM, heightMM, start, cap) {
       let best = null;
       for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const s of byCell.get((qi + di) + ',' + (qj + dj)) || []) {
         const p = pos(s.i, s.j), dist = Math.hypot(q[0] - p[0], q[1] - p[1]); if (dist > 2 * G || !clearSeg(W, p, q)) continue;
-        for (const o of oq) { if (!canStep(walk, s.o, o) || !fineOk(walk, places, p, q, s.o, o)) continue; const d = inDoor(walk, places, q[0], q[1], o), extra = stepCost(s.o, o) + (d && !s.d ? 1 : 0), c = s.c + dist + extra; if (!best || c < best.c) best = { c, s, tail: { p: q, o, ex: s.ex + extra } }; }
+        for (const o of oq) { if (!canStep(walk, s.o, o)) continue; const fs = fineScan(walk, places, p, q, s.o, o); if (!fs.ok) continue; const d = inDoor(walk, places, q[0], q[1], o), extra = stepCost(s.o, o) + (d && !s.d ? 1 : 0) + vaultCost(fs.vault), c = s.c + dist + extra; if (!best || c < best.c) best = { c, s, tail: { p: q, o, ex: s.ex + extra } }; }
       }
       if (best) return { path: simplify(chainOf(best.s, best.tail)), cost: best.c };
       let bs = null, bv = Infinity;

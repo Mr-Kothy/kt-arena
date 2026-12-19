@@ -16,3 +16,11 @@ test('through the door: cheaper than climbing over; the path is accepted by vali
 test('onto the first floor: path ends there and the cost includes the climb',()=>{const nav=createWalkNav(WALK,P,mkW([7,7.4]),25,0,T,10),r=nav.query([10,7.4]);assert.ok(r&&!r.partial,JSON.stringify(r));assert.ok(r.cost>=3+2-1e-6&&r.cost<5.4,String(r.cost));
  const g=createWalkGeo(terrain,{},WALK,LAYOUT),v=g.validateMove({operatives:{a1:op(7,7.4)}},'a1','reposition',r.path);assert.ok(v.ok,JSON.stringify(v));assert.deepEqual(v.lv,{piece:'blk',level:1});});
 test('a point farther than the budget gives the nearest reachable point',()=>{const nav=createWalkNav(WALK,P,mkW([3,3]),25,0,T,4),r=nav.query([20,3]);assert.ok(r&&r.partial);});
+
+test('over a low wall: the grid path climbs over it (cost 2) when going around is longer; a dash is refused by validateMove',()=>{
+ const ob=(mm)=>({cellCm:cs,pieces:{low:{footprintCm:[n*cs,n*cs],heightCm:5,nx:n,nz:n,levels:[{yCm:0,cells:mk((x,z)=>x===25?255:254)}],ob:mk((x,z)=>x===25?mm:0),links:[]}}});
+ const w=ob(40),p=walkPlacements(w,[{id:'low',x:10,y:8,rot:0}]),nav=createWalkNav(w,p,mkW([9,8]),25,0,T,12),r=nav.query([11,8]);
+ assert.ok(r&&!r.partial);assert.ok(Math.abs(r.cost-4)<0.05,'cost '+r.cost);
+ const wl=[{id:'low',x:10,y:8,rot:0}],g=createWalkGeo([{id:'low',types:['heavy'],opaque:true,poly:[[8,6],[12,6],[12,10],[8,10]],h:2}],{},w,wl),s={operatives:{a1:op(9,8)}};
+ assert.ok(g.validateMove(s,'a1','reposition',[[11,8]]).ok);
+ const d=g.validateMove(s,'a1','dash',[[11,8]]);assert.ok(!d.ok,JSON.stringify(d));});

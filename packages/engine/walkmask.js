@@ -38,3 +38,11 @@ export function doorAt(data, pieceId, k, xCm, zCm) {
 // Can an operative climb from level a to level b of the same piece (within 1" horizontally and 3" vertically, with the model tolerance)?
 export const canClimb = (data, pieceId, a, b) => !!data.pieces[pieceId]?.links.some((l) => l.from === a && l.to === b);
 export const levelsOf = (data, pieceId) => (data.pieces[pieceId]?.levels || []).map((l, i) => ({ index: i, yCm: l.yCm }));
+const ocache = new WeakMap();
+// Height in mm (above the table) of the low obstacle (e.g. the top of a wall) in cell (ix,iz) of the ground level; 0 = none or too high to climb.
+// Optional per-piece mask 'ob' (tools/build-walkmasks.mjs): only cells without a ground floor can carry one.
+export function obstacleAt(data, pieceId, ix, iz) {
+  const p = data.pieces[pieceId]; if (!p || !p.ob || ix < 0 || iz < 0 || ix >= p.nx || iz >= p.nz) return 0;
+  let c = ocache.get(p); if (!c) ocache.set(p, c = b64(p.ob));
+  return c[iz * p.nx + ix];
+}

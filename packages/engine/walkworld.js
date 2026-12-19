@@ -18,7 +18,7 @@ export function createWalkGeo(terrain, opts, walk, layout) {
     const base = geo.validateMove(s, id, kind, path, mo); if (!base.ok) return base;
     const a = s.operatives[id], st = startOf(a), r = routeWalk(walk, places, [a.pos.x, a.pos.y], path, st, a.baseMm, a.heightMm || 0);
     if (!r.ok) return { ok: false, reason: 'no floor: ' + r.reason };
-    if (kind === 'dash' && (r.end.piece !== st.piece || r.end.level !== st.level)) return { ok: false, reason: 'dash cannot climb' };
+    if (kind === 'dash' && (r.vault || r.end.piece !== st.piece || r.end.level !== st.level)) return { ok: false, reason: 'dash cannot climb' };
     const inj = a.wounds < a.maxWounds / 2, mv = inj ? Math.max(4, a.move - 2) : a.move;
     let lim = kind === 'dash' ? 3 : kind === 'charge' ? mv + 2 : mv; if (mo.counteract) lim = Math.min(lim, 2); if (mo.cap) lim = Math.min(lim, mo.cap);
     const cost = base.cost + r.extra; if (cost > lim) return { ok: false, reason: 'too far: ' + cost + ' > ' + lim, cost };
