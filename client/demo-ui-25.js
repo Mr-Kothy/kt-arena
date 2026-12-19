@@ -65,8 +65,10 @@ else if(isUsed)status=loc('ploy.r.used');else if(todo)status=loc('ploy.r.todo');
 else if(strat)status=S.phase==='strategy'?(S.turn===p?T2('teď nelze použít','not usable right now'):T2('čeká na soupeře','waiting for the opponent')):T2('jen ve fázi Strategy','Strategy phase only');
 else status=T2('nabídne se ve správný okamžik','offered at the right moment');
 if(status)card.appendChild(E('div','s',status));dpb.appendChild(card);}};
-sect(T2('Strategy ploys','Strategy ploys'),(TEAM_GAMBITS[team]||[]),true);
-sect(T2('Firefight ploys','Firefight ploys'),['command-reroll',...(T.firefightPloys||[])],false);}
+const gl=TEAM_GAMBITS[team]||[],isF=id=>!!(PLOY_DEFS[id]&&PLOY_DEFS[id].faction);
+sect(T2('Strategy ploys','Strategy ploys'),gl.filter(id=>!isF(id)),true);
+sect(T2('Firefight ploys','Firefight ploys'),T.firefightPloys||[],false);
+if(gl.some(isF))sect(T2('Frakční gambit (není ploy)','Faction gambit (not a ploy)'),gl.filter(isF),true);}
 const TIPS_G=id=>{const t=window.__ui12&&window.__ui12.TIPS&&window.__ui12.TIPS[id];return t?t.cs:'';};
 window.__ui25={topBar3,ployRefresh,dr};
 }
