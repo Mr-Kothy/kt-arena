@@ -13,10 +13,11 @@ export function createWalkGeo(terrain, opts, walk, layout) {
     if (a.lv !== undefined) return floor(a.lv);
     const o = standOptions(walk, places, a.pos.x, a.pos.y, a.baseMm, a.heightMm || 0).options; return o.find((q) => q.piece === null) || o[0] || floor(null);
   };
+  let want = null; // floor the player picked for the end of the move ({piece,level}); null = cheapest
   const lvOf = (f) => (f.piece ? { piece: f.piece, level: f.level } : null);
   const validateMove = (s, id, kind, path, mo = {}) => {
     const base = geo.validateMove(s, id, kind, path, mo); if (!base.ok) return base;
-    const a = s.operatives[id], st = startOf(a), r = routeWalk(walk, places, [a.pos.x, a.pos.y], path, st, a.baseMm, a.heightMm || 0);
+    const a = s.operatives[id], st = startOf(a), r = routeWalk(walk, places, [a.pos.x, a.pos.y], path, st, a.baseMm, a.heightMm || 0, { endAt: want });
     if (!r.ok) return { ok: false, reason: 'no floor: ' + r.reason };
     if (kind === 'dash' && (r.vault || r.end.piece !== st.piece || r.end.level !== st.level)) return { ok: false, reason: 'dash cannot climb' };
     const inj = a.wounds < a.maxWounds / 2, mv = inj ? Math.max(4, a.move - 2) : a.move;
@@ -29,5 +30,5 @@ export function createWalkGeo(terrain, opts, walk, layout) {
     const a = s.operatives[id], o = standOptions(walk, places, x, y, a.baseMm, a.heightMm || 0).options;
     return o.some((q) => q.piece === null) ? { ...base, lv: null } : { ok: false, reason: 'blocked by terrain' };
   };
-  return { ...geo, validateMove, validateDeploy, walk, places, startFloor: startOf };
+  return { ...geo, validateMove, validateDeploy, walk, places, startFloor: startOf, setWant: (w) => { want = w || null; } };
 }

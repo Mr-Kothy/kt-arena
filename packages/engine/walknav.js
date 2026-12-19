@@ -51,8 +51,10 @@ export function createWalkNav(walk, places, W, baseMM, heightMM, start, cap) {
   }
   return {
     states,
-    query(q) {
-      const qi = Math.round((q[0] - W.start[0]) / G), qj = Math.round((q[1] - W.start[1]) / G), oq = okPoint(W, q) ? standOptions(walk, places, q[0], q[1], baseMM, heightMM).options : [];
+    // want = {piece,level}: end on that floor when it can be stood on at q (otherwise on any)
+    query(q, want) {
+      const qi = Math.round((q[0] - W.start[0]) / G), qj = Math.round((q[1] - W.start[1]) / G); let oq = okPoint(W, q) ? standOptions(walk, places, q[0], q[1], baseMM, heightMM).options : [];
+      if (want) { const f = oq.filter((o) => o.piece === want.piece && o.level === want.level); if (f.length) oq = f; }
       let best = null;
       for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const s of byCell.get((qi + di) + ',' + (qj + dj)) || []) {
         const p = pos(s.i, s.j), dist = Math.hypot(q[0] - p[0], q[1] - p[1]); if (dist > 2 * G || !clearSeg(W, p, q)) continue;

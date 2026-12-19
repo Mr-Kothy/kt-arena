@@ -37,3 +37,9 @@ test('a sample point exactly on top of the low wall is skipped, not refused',()=
  const c=mk((x,z)=>x===25?255:254),w={cellCm:cs,pieces:{low:{footprintCm:[n*cs,n*cs],heightCm:5,nx:n,nz:n,levels:[{yCm:0,cells:c}],ob:mk((x,z)=>x===25?40:0),links:[]}}},p=walkPlacements(w,[{id:'low',x:10,y:8,rot:0}]);
  const r=routeWalk(w,p,[9,8],[[11,8]],T,25);assert.ok(r.ok,JSON.stringify(r));assert.equal(r.extra,2);
  assert.ok(!routeWalk(w,p,[9,8],[[10.04,8]],T,25).ok,'cannot end on top of the wall');});
+
+test('endAt: the floor the player picked decides where the base ends when both ground and first floor are possible',()=>{
+ const all=(v)=>mk(()=>v),w={cellCm:cs,pieces:{two:{footprintCm:[n*cs,n*cs],heightCm:10,nx:n,nz:n,levels:[{yCm:0,cells:all(254)},{yCm:5,cells:all(100)}],links:[{from:0,to:1,dyCm:5},{from:1,to:0,dyCm:-5}]}}},p=walkPlacements(w,[{id:'two',x:10,y:8,rot:0}]);
+ const a=routeWalk(w,p,[9,8],[[9.5,8]],T,25);assert.equal(a.end.piece,null);assert.equal(a.extra,0);
+ const b=routeWalk(w,p,[9,8],[[9.5,8]],T,25,0,{endAt:{piece:'two',level:1}});assert.ok(b.ok,JSON.stringify(b));assert.equal(b.end.level,1);assert.equal(b.extra,2);assert.ok(b.matched);
+ const c=routeWalk(w,p,[9,8],[[9.5,8]],T,25,0,{endAt:{piece:'two',level:7}});assert.ok(c.ok&&!c.matched&&c.end.piece===null);});

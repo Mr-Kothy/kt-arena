@@ -24,3 +24,10 @@ test('over a low wall: the grid path climbs over it (cost 2) when going around i
  const wl=[{id:'low',x:10,y:8,rot:0}],g=createWalkGeo([{id:'low',types:['heavy'],opaque:true,poly:[[8,6],[12,6],[12,10],[8,10]],h:2}],{},w,wl),s={operatives:{a1:op(9,8)}};
  assert.ok(g.validateMove(s,'a1','reposition',[[11,8]]).ok);
  const d=g.validateMove(s,'a1','dash',[[11,8]]);assert.ok(!d.ok,JSON.stringify(d));});
+
+test('nav query with a wanted floor ends on that floor; geo.setWant makes validateMove end there too',()=>{
+ const all=(v)=>mk(()=>v),w={cellCm:cs,pieces:{two:{footprintCm:[n*cs,n*cs],heightCm:10,nx:n,nz:n,levels:[{yCm:0,cells:all(254)},{yCm:5,cells:all(100)}],links:[{from:0,to:1,dyCm:5},{from:1,to:0,dyCm:-5}]}}},p=walkPlacements(w,[{id:'two',x:10,y:8,rot:0}]),nav=createWalkNav(w,p,mkW([8.5,8]),25,0,T,10);
+ const free=nav.query([10,8]),up=nav.query([10,8],{piece:'two',level:1});assert.ok(free&&up);assert.equal(free.cost,1.5);assert.ok(up.cost>=3.5-1e-6,'climb included: '+up.cost);
+ const g=createWalkGeo([{id:'two',types:['heavy'],opaque:true,poly:[[8,6],[12,6],[12,10],[8,10]],h:4}],{},w,[{id:'two',x:10,y:8,rot:0}]),s={operatives:{a1:op(8.5,8)}};
+ assert.equal(g.validateMove(s,'a1','reposition',[[10,8]]).lv,null);
+ g.setWant({piece:'two',level:1});const v=g.validateMove(s,'a1','reposition',[[10,8]]);assert.ok(v.ok,JSON.stringify(v));assert.deepEqual(v.lv,{piece:'two',level:1});});

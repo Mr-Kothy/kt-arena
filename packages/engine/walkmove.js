@@ -6,7 +6,7 @@ const samples = (from, path) => { const out = []; let p = from; for (const q of 
 export const stepCost = (a, b) => { const dy = (b.yCm - a.yCm) / INCH_CM; return dy > 1e-6 ? Math.ceil(Math.max(2, dy) - 1e-9) : dy < -1e-6 ? Math.ceil(Math.max(0, -dy - 2) - 1e-9) || 0 : 0; };
 // Climbing over a low obstacle (wall up to 3" high) and down again: up costs the height (at least 2", rounded up), the way down the part beyond 2".
 export const vaultCost = (hMM) => (hMM > 0 ? stepCost({ yCm: 0 }, { yCm: hMM / 10 }) + stepCost({ yCm: hMM / 10 }, { yCm: 0 }) : 0);
-// start: the floor the operative stands on ({piece,level,yCm}; null = table). Returns {ok, extra, end, vault} or {ok:false, reason, at}.
+// start: the floor the operative stands on ({piece,level,yCm}; null = table). Returns {ok, extra, end} or {ok:false, reason, at}.
 // Each new door entered (from a non-door cell) costs 1 more (Accessible terrain); a door is only a door on its own floor.
 export function routeWalk(walk, places, from, path, start, baseMM, heightMM = 0, o = {}) {
   const s0 = start || { piece: null, level: 0, yCm: 0 }, d0 = inDoor(walk, places, from[0], from[1], s0);
@@ -22,6 +22,9 @@ export function routeWalk(walk, places, from, path, start, baseMM, heightMM = 0,
     cur = nxt; prev = pt;
   }
   if (skip) return { ok: false, reason: 'no floor', at: prev };
-  let best = null; for (const e of cur.values()) if (!best || e.c < best.c) best = e;
-  return { ok: true, extra: best.c, end: best.o, vault: best.v };
+  // o.endAt = {piece,level}: the floor the base should end on (when it can be reached; otherwise the cheapest ending is used)
+  const want = o.endAt; let best = null;
+  if (want) for (const e of cur.values()) if (e.o.piece === want.piece && e.o.level === want.level && (!best || e.c < best.c)) best = e;
+  const matched = !!best; if (!best) for (const e of cur.values()) if (!best || e.c < best.c) best = e;
+  return { ok: true, extra: best.c, end: best.o, vault: best.v, matched };
 }
