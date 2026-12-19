@@ -31,7 +31,8 @@ const PATCH={
 ["const TEAMDEFS={sanctifiers:SANCT,'canoptek-circle':CANOP};","const TEAMDEFS={sanctifiers:SANCT,'canoptek-circle':CANOP,battleclade:BCLADE};"]],
 'demo-ui-49':[["[SANCT,CANOP].find(t=>t.id===slug)","[SANCT,CANOP,BCLADE].find(t=>t.id===slug)"]]};
 const patchUi=(f,s)=>{for(const[a,b]of PATCH[f]||[]){if(!s.includes(a))console.warn(f+' patch missed: '+a.slice(0,50));s=s.split(a).join(b);}return f==='demo-ui-1'?'let LIFTFN=null;const opLift=o=>{try{return LIFTFN?LIFTFN(o):0;}catch(e){return 0;}};\n'+s:s;};
-const UI=Array.from({length:52},(_,i)=>'demo-ui-'+(i+1));
+// every client/demo-ui-N.js, in numeric order
+const UI=fs.readdirSync(new URL('../client/',import.meta.url)).filter(f=>/^demo-ui-\d+\.js$/.test(f)).map(f=>f.replace(/\.js$/,'')).sort((a,b)=>+a.slice(8)-+b.slice(8));
 const html=`<!doctype html><html lang="cs"><meta charset="utf-8">${head}<title>Kill Team Arena</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet"><style>${css}</style>\n<body>${body}\n<script>\nconst KT_BUILD=${BUILD};\n${eng}\n${walk}\n${vis}\n${cont}\nconst OPDEF=${fs.existsSync(new URL('../client/operative-defaults.json',import.meta.url))?R('client/operative-defaults.json').trim():'{}'};\n${fs.existsSync(new URL('../client/models-data.js',import.meta.url))?R('client/models-data.js'):'const MODELS={};'}\n${strip(R('client/loca.js'))}\n${langs}\n${strip(R('client/model-fit.js'))}\n${strip(R('client/pathfind.js'))}\n${UI.map(f=>patchUi(f,R('client/'+f+'.js'))).join('\n')}\n</script></html>`;
 const dist=fileURLToPath(new URL('../dist',import.meta.url));
 fs.mkdirSync(dist,{recursive:true});
