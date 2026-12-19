@@ -66,7 +66,7 @@ st.textContent='#wPanel.center{top:50%!important;left:50%!important;right:auto!i
 +'#gloss hr{border:0;border-top:1px solid var(--line);margin:7px 0}#gloss .g-en{font-style:italic;color:#f47d44;font-size:12.5px;line-height:1.4}';
 document.head.appendChild(st);
 const mix=c=>{const n=parseInt(c.slice(1),16),m=v=>Math.round(v+(255-v)*0.35);return'#'+[(n>>16)&255,(n>>8)&255,n&255].map(m).map(v=>v.toString(16).padStart(2,'0')).join('');};
-const decisionNow=()=>{if(PG)return PG.step!=='objectives';if(!S||mode!=='game')return false;if(S.react||S.blazePend||S.rally)return true;return S.phase==='deploy'&&!!S.deploy&&S.deploy.step==='zone';};
+const decisionNow=()=>{if(mode==='models'||mode==='editor')return false;if(PG)return PG.step!=='objectives';if(!S||mode!=='game')return false;if(S.react||S.blazePend||S.rally)return true;return S.phase==='deploy'&&!!S.deploy&&S.deploy.step==='zone';};
 function theme(){try{const b=document.querySelector('#panel .banner');let c=b&&b.style.getPropertyValue('--c');
 if((!c||c==='#888')&&S&&!PG&&mode==='game'){try{c=(OWN[ownerNow()]||{}).c;}catch(e){}}
 if(!c||c.length!==7||c[0]!=='#')c='#f47d44';const r=document.documentElement.style;r.setProperty('--acc',c);r.setProperty('--acc2',mix(c));

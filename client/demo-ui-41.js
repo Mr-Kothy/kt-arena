@@ -1,6 +1,6 @@
 
 {
-const KT_DB_URL='';
+const KT_DB_URL='https://kt-arena-default-rtdb.europe-west1.firebasedatabase.app';
 const LSU='kt-arena-user',LSD='kt-arena-dburl',LSL='kt-arena-localdb';
 let me=null;try{me=JSON.parse(localStorage.getItem(LSU)||'null');}catch(e){}
 const dbUrl=()=>(KT_DB_URL||(()=>{try{return localStorage.getItem(LSD)||'';}catch(e){return'';}})()).trim().replace(/\/+$/,'');
@@ -11,6 +11,7 @@ async function dbPut(path,val){const u=dbUrl();if(u){const r=await fetch(u+'/'+p
 const t=ls(),ks=path.split('/');let o=t;for(let i=0;i<ks.length-1;i++){o[ks[i]]=o[ks[i]]||{};o=o[ks[i]];}o[ks[ks.length-1]]=val;localStorage.setItem(LSL,JSON.stringify(t));}
 async function hashOf(name,pw){try{const b=new TextEncoder().encode('kt-arena:'+name+':'+pw),d=await crypto.subtle.digest('SHA-256',b);return[...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,'0')).join('');}catch(e){return'p:'+pw;}}
 const keyOf=n=>String(n).trim().toLowerCase();
+window.__ktDb={url:dbUrl,me:()=>me};
 const okName=n=>/^[A-Za-z0-9_-]{3,20}$/.test(String(n).trim());
 const blank=()=>({g:0,w:0,l:0,d:0,vf:0,va:0,k:0,byTeam:{},byTac:{},byMode:{}});
 async function register(name,pw){if(!okName(name))throw new Error(T2('Jméno: 3 až 20 znaků (písmena, číslice, _ a -).','Name: 3-20 characters (letters, digits, _ and -).'));if(String(pw).length<3)throw new Error(T2('Heslo je moc krátké (min. 3 znaky).','Password too short (min. 3).'));

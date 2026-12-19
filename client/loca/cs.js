@@ -29,6 +29,8 @@ texts:{
   "menu.editor.s":"Přesuň terén a cíle, export a import JSON",
   "menu.models":"Modely terénu",
   "menu.models.s":"Přiřazení a natočení 3D modelů A–N",
+  "menu.models.op":"Modely operativců",
+  "menu.models.op.s":"Přiřazení modelů s texturou, otočení, velikost a oči",
   "menu.game":"Hra",
   "menu.resume":"Pokračovat",
   "menu.restart":"Restart",

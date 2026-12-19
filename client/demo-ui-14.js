@@ -14,10 +14,10 @@ for(const q of up){if(cur&&q.z-cur.zl>0.12)flush();if(!cur)cur={area:0,zs:0,zl:q
 flush();return out.map((l,i)=>({...l,vantage:l.z>=1.5,ceiling:l.z>=1.5}));}
 const slotFeat=()=>{const sd=SLOTS.find(s=>s[0]===selSlot);return sd&&sd[2]?VOLKUS.features.find(f=>f.id===sd[2]):null;};
 const _pmv=paintModelView;paintModelView=function(mid,B,E){if(mdlCut==null)return _pmv(mid,B,E);
-const m=E?OM(E):MODELS[mid];buf32.fill(0xff140f0f);zb.fill(0);const{verts}=viewVerts(m,9,15,11);prism([[10,6],[20,6],[20,16],[10,16]],-0.3,-0.001,[60,50,40],B);
+const m=E?OM(E):MODELS[mid];studioFill();zb.fill(0);const{verts}=viewVerts(m,9,15,11);if(B.eye[2]>0)prism([[10,6],[20,6],[20,16],[10,16]],-0.3,-0.001,[60,50,40],B);
 const lim=mdlCut*m.ext[1]*9/Math.max(m.ext[0],m.ext[1],m.ext[2])+1e-6;
 for(let i=0;i<m.t.length;i+=3){const a=verts[m.t[i]],b=verts[m.t[i+1]],c=verts[m.t[i+2]];if((a[2]+b[2]+c[2])/3>lim)continue;face([a,b,c],[205,190,165],B);}cx.putImageData(img,0,0);};
-const _ptL=paint;paint=function(now){_ptL(now);if(mode!=='models')return;try{const f=slotFeat(),L=f&&LEVELS[f.id];if(!L||!L.levels.length)return;const m=OM(MAP[selSlot]),kv=9/Math.max(m.ext[0],m.ext[1],m.ext[2]),sc=(f.heightCm/2.54)/m.ext[1],B=basis(),g=kv/sc;
+const _ptL=paint;paint=function(now){_ptL(now);if(mode!=='models'||(typeof opMode!=='undefined'&&opMode))return;try{const f=slotFeat(),L=f&&LEVELS[f.id];if(!L||!L.levels.length)return;const m=OM(MAP[selSlot]),kv=9/Math.max(m.ext[0],m.ext[1],m.ext[2]),sc=(f.heightCm/2.54)/m.ext[1],B=basis(),g=kv/sc;
 L.levels.forEach((lv,i)=>{const bb=lv.bbox||[-m.ext[0]*sc/2,m.ext[0]*sc/2,-m.ext[2]*sc/2,m.ext[2]*sc/2],z=lv.z*g,P=[[bb[0],bb[2]],[bb[1],bb[2]],[bb[1],bb[3]],[bb[0],bb[3]]].map(p=>proj([15+p[0]*g,11+p[1]*g,z],B));
 cx.save();cx.strokeStyle=i===lvSel?'#ffd23f':'#6df';cx.lineWidth=i===lvSel?3:1.5;cx.beginPath();P.forEach((q,j)=>j?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.closePath();cx.stroke();
 cx.fillStyle='#000';cx.fillRect(P[0][0]-2,P[0][1]-16,74,15);cx.fillStyle=i===lvSel?'#ffd23f':'#6df';cx.font='bold 12px sans-serif';cx.textAlign='left';cx.fillText((i+1)+': '+lv.z.toFixed(2)+'″'+(lv.vantage?' V':'')+(lv.ceiling?' C':''),P[0][0]+1,P[0][1]-4);cx.restore();});}catch(e){}};

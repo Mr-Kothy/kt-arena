@@ -124,7 +124,7 @@ if(ddrag){const o=S.operatives[ddrag.id];dgh=deployCheck(o,ground(e));dirty=true
 if(mdrag){const q=ground(e);mdrag.ghost=pfGhost(S,geo,mdrag.id,mdrag.nav,mdrag.W,[q[0],q[1]]);mdrag.moved=true;dirty=true;return;}
 if(edDrag){const q=ground(e),en=edDrag.kind==='obj'?OBJ.find(o=>o.id===edDrag.id):layoutEntry(edDrag.id);en.x=Math.round((q[0]+edDrag.dx)*10)/10;en.y=Math.round((q[1]+edDrag.dy)*10)/10;if(edDrag.kind==='obj'&&en.role==='centre')en.x=15;rebuild();render();return;}
 const o=ptr.get(e.pointerId),dx=e.clientX-o[0],dy=e.clientY-o[1];ptr.set(e.pointerId,[e.clientX,e.clientY]);mv0+=Math.abs(dx)+Math.abs(dy);
-if(ptr.size===1&&mv0>6){drag=true;CAM.yaw+=dx*0.008;CAM.pitch=Math.min(1.5,Math.max(0.25,CAM.pitch+dy*0.006));dirty=true;}
+if(ptr.size===1&&mv0>6){drag=true;CAM.yaw+=dx*0.008;CAM.pitch=Math.min(1.5,Math.max(mode==='models'?-1.5:0.25,CAM.pitch+dy*0.006));dirty=true;}
 else if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pd){CAM.dist=Math.min(60,Math.max(7,CAM.dist*pd/d));dirty=true;}pd=d;drag=true;}});
 const up=e=>{if(edDrag){edDrag=null;ptr.delete(e.pointerId);saveLayout();render();return;}
 if(edrag){const g2=egh,sid=eqSel;edrag=false;egh=null;ptr.delete(e.pointerId);if(!ptr.size)drag=false;dirty=true;if(g2){if(g2.ok){doApply({type:'placeItem',player:S.deploy.cur,item:sid,x:g2.x,y:g2.y,rot:g2.rot});}else{msg=loc('err.prefix',{m:g2.reason||''});render();}}return;}

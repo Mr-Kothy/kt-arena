@@ -132,7 +132,7 @@ const opH=o=>1.0+o.baseMm/40*0.6;
 function pos(o,now){const a=anim[o.id];if(!a)return[o.pos.x,o.pos.y];const p=(now-a.t0)/a.dur;if(p>=1){delete anim[o.id];return[o.pos.x,o.pos.y];}
 let tot=0;const seg=[];for(let i=1;i<a.pts.length;i++){const l=Math.hypot(a.pts[i][0]-a.pts[i-1][0],a.pts[i][1]-a.pts[i-1][1]);seg.push(l);tot+=l;}let d=Math.max(0,p)*tot;
 for(let i=0;i<seg.length;i++){if(d<=seg[i]||i===seg.length-1){const t=seg[i]?Math.min(1,d/seg[i]):1;return[a.pts[i][0]+(a.pts[i+1][0]-a.pts[i][0])*t,a.pts[i][1]+(a.pts[i+1][1]-a.pts[i][1])*t];}d-=seg[i];}return[o.pos.x,o.pos.y];}
-function paintModelView(mid,B,E){const m=E?OM(E):MODELS[mid];buf32.fill(0xff140f0f);zb.fill(0);const{verts}=viewVerts(m,9,15,11);prism([[10,6],[20,6],[20,16],[10,16]],-0.3,-0.001,[60,50,40],B);
+function paintModelView(mid,B,E){const m=E?OM(E):MODELS[mid];studioFill();zb.fill(0);const{verts}=viewVerts(m,9,15,11);if(B.eye[2]>0)prism([[10,6],[20,6],[20,16],[10,16]],-0.3,-0.001,[60,50,40],B);
 for(let i=0;i<m.t.length;i+=3)face([verts[m.t[i]],verts[m.t[i+1]],verts[m.t[i+2]]],[205,190,165],B);cx.putImageData(img,0,0);}
 function modelCam(mid,E){const m=E?OM(E):MODELS[mid],k=9/Math.max(m.ext[0],m.ext[1],m.ext[2]);CAM.T=[15,11,m.ext[1]*k/2];}
 function paint(now){const B=basis();
@@ -143,14 +143,14 @@ cx.fillStyle='#fff';cx.font='bold 14px sans-serif';cx.textAlign='left';cx.fillTe
 prism([[-0.9,-0.9],[30.9,-0.9],[30.9,22.9],[-0.9,22.9]],-0.62,-0.05,[104,100,96],B);prism([[0,0],[30,0],[30,22],[0,22]],-0.6,-0.001,[70,50,35],B);
 const ZN=(S.deploy&&S.deploy.zones)||VOLKUS.dropZones,inZ=(z,x,y)=>x>=z.x0&&x<=z.x1&&y>=z.y0&&y<=z.y1;for(let i=0;i<30;i++)for(let j=0;j<22;j++){const ck=(i+j)&1,cxm=i+0.5,cym=j+0.5,c=inZ(ZN.left,cxm,cym)?(ck?[78,92,102]:[70,84,94]):inZ(ZN.right,cxm,cym)?(ck?[120,82,60]:[110,74,54]):(ck?[70,78,80]:[62,70,72]);face([[i,j,0],[i+1,j,0],[i+1,j+1,0],[i,j+1,0]],c,B);}
 const TC={stronghold:[104,120,110],'large-ruin':[112,128,118],'small-ruin':[122,136,126],'heavy-rubble':[128,132,120],'light-rubble':[150,152,136],'fire-step':[190,130,90]};
-for(const t of TERRAIN){const sl=SHOWM&&SLOTS.find(s=>s[2]===t.id),mm=sl&&MODELS[MAP[sl[0]].m]&&OM(MAP[sl[0]]);if(mm){const f=VOLKUS.features.find(x=>x.id===t.id),pl0=placementOf(f,layoutEntry(t.id)),V=fitVerts(mm,(bestRot(mm,pl0)+MAP[sl[0]].r)%4,pl0),col=TC[t.featureType]||[130,120,100];for(let i=0;i<mm.t.length;i+=3)face([V[mm.t[i]],V[mm.t[i+1]],V[mm.t[i+2]]],col,B);}else prism(t.poly,0,t.h,TC[t.featureType]||[130,120,100],B);}
+for(const t of TERRAIN){const sl=SHOWM&&SLOTS.find(s=>s[2]===t.id),mm=sl&&MODELS[MAP[sl[0]].m]&&OM(MAP[sl[0]]);if(mm){const f=VOLKUS.features.find(x=>x.id===t.id),pl0=placementOf(f,layoutEntry(t.id)),V=fitVerts(mm,(bestRot(mm,pl0)+MAP[sl[0]].r)%4,pl0),col=TC[t.featureType]||[130,120,100];if(!(mm.uv&&drawTexMesh(mm,V,B,1)))for(let i=0;i<mm.t.length;i+=3)face([V[mm.t[i]],V[mm.t[i+1]],V[mm.t[i+2]]],col,B);}else prism(t.poly,0,t.h,TC[t.featureType]||[130,120,100],B);}
 const MKS=PG?PG.markers:mode==='editor'?OBJ:S.mission?S.mission.markers:(S.joint?S.joint.markers:[]);for(const mk of(S.joint&&S.joint.reinforceMarkers||[]))prism(circ(mk.x,mk.y,0.5,12),0,0.08,[170,90,200],B);
 for(const mk of MKS){const c=markerControl(S,geo,mk);prism(circ(mk.x,mk.y,MARKER_R,20),0,0.08,c==='A'?[232,195,74]:c==='B'?[74,194,122]:[150,150,160],B);}
 if(!PG)drawEq(B);
 const live=Object.values(S.operatives).filter(o=>!o.removed&&o.placed!==false),P={};
 for(const o of live){const[x,y]=pos(o,now),r=o.baseMm/2/25.4,h=opH(o);P[o.id]=[x,y,h];const dim=o.ready?1:0.62,c=hex(o.owner==='A'?'#e8c34a':o.owner==='N'?'#d9534f':'#4ac27a').map(v=>v*dim);
 if(o.id===selOp)face(circ(x,y,r*1.6).map(p=>[p[0],p[1],0.03]),[255,255,255],B);face(circ(x,y,r*1.25).map(p=>[p[0],p[1],o.id===selOp?0.04:0.02]),[20,20,16],B);
-prism(circ(x,y,r),0,0.18,c.map(v=>v*0.7),B);prism(circ(x,y,r*0.6),0.18,h,c,B);prism(circ(x,y,r*0.42),h,h+0.32,c.map(v=>Math.min(255,v*1.15)),B);}
+if(!drawOpModel(o,x,y,r,c,dim,B)){prism(circ(x,y,r),0,0.18,c.map(v=>v*0.7),B);prism(circ(x,y,r*0.6),0.18,h,c,B);prism(circ(x,y,r*0.42),h,h+0.32,c.map(v=>Math.min(255,v*1.15)),B);}}
 cx.putImageData(img,0,0);drawZones(B);drawGambitFx(B);drawEqLabels(B);if(mdrag)drawMove(B);if(ddrag)drawDeployGhost(B);
 cx.textAlign='center';cx.font='bold 11px sans-serif';for(const mk of MKS){const q=proj([mk.x,mk.y,0.3],B),M2=S.mission,st=(PG||(!M2&&!S.joint))?'':S.joint?(S.joint.sabotaged[mk.id]?loc('mk.sabotaged'):''):[M2.secured[mk.id]?'secured '+M2.secured[mk.id]:'',M2.transmitting[mk.id]?'TX':'',M2.looted[mk.id]?'looted':''].filter(Boolean).join(' ');cx.fillStyle='#fff';cx.fillText('◎ '+mk.id+(st?' ['+st+']':''),q[0],q[1]-4);if(mode==='editor'&&mk.id===selObj){cx.strokeStyle='#fff';cx.lineWidth=3;cx.beginPath();cx.arc(q[0],q[1]+6,14,0,7);cx.stroke();}}
 if(mode==='editor'){const bad=new Set();problems.forEach(p=>{bad.add(p.id);if(p.other)bad.add(p.other);});

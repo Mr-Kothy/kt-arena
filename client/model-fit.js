@@ -9,6 +9,6 @@ const cp=Math.cos(p),sp=Math.sin(p),cq=Math.cos(q),sq=Math.sin(q),cy=Math.cos(y)
 for(let i=0;i<v.length;i+=3){const x=v[i],yy=v[i+1],z=v[i+2],y1=yy*cp-z*sp,z1=yy*sp+z*cp,x2=x*cq-y1*sq,y2=x*sq+y1*cq;out[i]=x2*cy+z1*sy;out[i+1]=y2;out[i+2]=-x2*sy+z1*cy;}
 const mn=[Infinity,Infinity,Infinity],mx=[-Infinity,-Infinity,-Infinity];for(let i=0;i<out.length;i+=3)for(let a=0;a<3;a++){mn[a]=Math.min(mn[a],out[i+a]);mx[a]=Math.max(mx[a],out[i+a]);}
 const cx=(mn[0]+mx[0])/2,cz=(mn[2]+mx[2])/2;for(let i=0;i<out.length;i+=3){out[i]=Math.round((out[i]-cx)*1000)/1000;out[i+1]=Math.round((out[i+1]-mn[1])*1000)/1000;out[i+2]=Math.round((out[i+2]-cz)*1000)/1000;}
-return{ext:[mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2]].map(e=>Math.round(e*1000)/1000),v:out,t:mdl.t,src:mdl.src};}
+return{ext:[mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2]].map(e=>Math.round(e*1000)/1000),v:out,t:mdl.t,src:mdl.src,uv:mdl.uv,txh:mdl.txh};}
 export function autoYaw(mdl){let best=0,ba=Infinity;const v=mdl.v;for(let d=-45;d<=45;d+=0.5){const r=d*Math.PI/180,c=Math.cos(r),s=Math.sin(r);let a0=Infinity,a1=-Infinity,b0=Infinity,b1=-Infinity;
 for(let i=0;i<v.length;i+=3){const x=v[i]*c+v[i+2]*s,z=-v[i]*s+v[i+2]*c;if(x<a0)a0=x;if(x>a1)a1=x;if(z<b0)b0=z;if(z>b1)b1=z;}const A=(a1-a0)*(b1-b0);if(A<ba-1e-9){ba=A;best=d;}}return best;}

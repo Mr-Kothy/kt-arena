@@ -149,7 +149,7 @@ const E=(tag,cls,txt)=>{const d=document.createElement(tag);if(cls)d.className=c
 let lastMsg='',toastT=0;
 function toast(t){const d=el('toast');d.textContent=t;d.className='show';clearTimeout(toastT);toastT=setTimeout(()=>{d.className='';},4500);}
 function chips(){const c=el('chips');c.innerHTML='';const add=(t,cls,col)=>{const s=E('span','chip '+(cls||''),t);if(col)s.style.setProperty('--c',col);c.appendChild(s);};
-if(mode!=='game'){add(loc(mode==='editor'?'chip.editor':'chip.models'));return;}
+if(mode!=='game'){add((()=>{try{return mode==='editor'?loc('chip.editor'):opMode?T2('MODELY OPERATIVCŮ','OPERATIVE MODELS'):loc('chip.models');}catch(e){return loc('chip.models');}})());return;}
 if(PG){add(loc('pg.title'));add(loc('pg.s.'+PG.step));if(PG.initiative)add(loc('chip.turn',{p:PG.initiative}),'who',(OWN[PG.initiative]||{}).c);return;}
 if(S.phase==='deploy')add(loc('chip.deploy'));else{add(loc('chip.tp',{a:S.tp,b:S.maxTp}));add(loc(S.phase==='strategy'?'chip.strategy':S.phase==='firefight'?'chip.firefight':'chip.ended'));}
 if(S.phase!=='ended'){const p=S.phase==='deploy'?(S.deploy.step==='zone'?S.initiative:S.deploy.cur):S.phase==='strategy'?S.turn:S.active;if(p)add(loc('chip.turn',{p}),'who',(OWN[p]||{}).c);}

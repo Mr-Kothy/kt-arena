@@ -29,6 +29,8 @@ texts:{
   "menu.editor.s":"Move terrain and objectives, JSON export and import",
   "menu.models":"Terrain models",
   "menu.models.s":"Assign and rotate the 3D models A–N",
+  "menu.models.op":"Operative models",
+  "menu.models.op.s":"Assign textured models, rotation, size and eyes",
   "menu.game":"Game",
   "menu.resume":"Resume",
   "menu.restart":"Restart",
