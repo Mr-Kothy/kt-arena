@@ -6,7 +6,8 @@ import fs from 'fs'; globalThis.window = {}; (0, eval)(fs.readFileSync('client/t
 const kz = (await import('../content/kt3/killzones/volkus.js')).default, M = window.TEAM_MODELS.volkus, cm = 2.54, MM = 25.4, cs = 0.08;
 const DOORS_FILE = 'content/kt3/killzones/volkus-doors.json', DOORS = fs.existsSync(DOORS_FILE) ? JSON.parse(fs.readFileSync(DOORS_FILE, 'utf8')) : null;
 const MAP = { 'stronghold-a': 'BCDFC344', 'stronghold-b': '4E6F5ACB', 'large-ruin-1': '72A20EFD', 'large-ruin-2': '1FB6DD27', 'small-ruin-1': '6092B9D8', 'small-ruin-2': '96ABDBBD' };
-const YAW = { 'stronghold-a': -2.2, 'stronghold-b': -0.5, 'large-ruin-1': -0.5, 'large-ruin-2': -0.5 }; // from the hand-aligned models; others: automatic
+// yaw per piece: A-D hand-aligned; E and F are 0 (orientation confirmed in volkus-models.json: y = 0), the automatic angle gave -22.75 / 15 and misplaced the walls
+const YAW = { 'stronghold-a': -2.2, 'stronghold-b': -0.5, 'large-ruin-1': -0.5, 'large-ruin-2': -0.5, 'small-ruin-1': 0, 'small-ruin-2': 0 };
 function autoYaw(m) { const mesh = TW.decode(m); let best = 0, ba = 1e9; for (let d = -25; d <= 25; d += .25) { const r = d * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; for (let i = 0; i < mesh.pos.length; i += 3) { const x = mesh.pos[i] * c + mesh.pos[i + 2] * s, z = -mesh.pos[i] * s + mesh.pos[i + 2] * c; a0 = Math.min(a0, x); a1 = Math.max(a1, x); b0 = Math.min(b0, z); b1 = Math.max(b1, z); } const ar = (a1 - a0) * (b1 - b0); if (ar < ba) { ba = ar; best = d; } } return best; }
 const out = { version: 1, cellCm: +(cs * cm).toFixed(4), pieces: {} };
 for (const f of kz.features) {
