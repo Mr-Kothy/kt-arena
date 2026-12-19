@@ -1014,7 +1014,7 @@ const samples = (from, path) => { const out = []; let p = from; for (const q of 
 const stepCost = (a, b) => { const dy = (b.yCm - a.yCm) / INCH_CM; return dy > 1e-6 ? Math.ceil(Math.max(2, dy) - 1e-9) : dy < -1e-6 ? Math.ceil(Math.max(0, -dy - 2) - 1e-9) || 0 : 0; };
 // Climbing over a low obstacle (wall up to 3" high) and down again: up costs the height (at least 2", rounded up), the way down the part beyond 2".
 const vaultCost = (hMM) => (hMM > 0 ? stepCost({ yCm: 0 }, { yCm: hMM / 10 }) + stepCost({ yCm: hMM / 10 }, { yCm: 0 }) : 0);
-// start: the floor the operative stands on ({piece,level,yCm}; null = table). Returns {ok, extra, end, vault} or {ok:false, reason, at}.
+// start: the floor the operative stands on ({piece,level,yCm}; null = table). Returns {ok, extra, end} or {ok:false, reason, at}.
 // Each new door entered (from a non-door cell) costs 1 more (Accessible terrain); a door is only a door on its own floor.
 function routeWalk(walk, places, from, path, start, baseMM, heightMM = 0, o = {}) {
   const s0 = start || { piece: null, level: 0, yCm: 0 }, d0 = inDoor(walk, places, from[0], from[1], s0);
@@ -1030,8 +1030,11 @@ function routeWalk(walk, places, from, path, start, baseMM, heightMM = 0, o = {}
     cur = nxt; prev = pt;
   }
   if (skip) return { ok: false, reason: 'no floor', at: prev };
-  let best = null; for (const e of cur.values()) if (!best || e.c < best.c) best = e;
-  return { ok: true, extra: best.c, end: best.o, vault: best.v };
+  // o.endAt = {piece,level}: the floor the base should end on (when it can be reached; otherwise the cheapest ending is used)
+  const want = o.endAt; let best = null;
+  if (want) for (const e of cur.values()) if (e.o.piece === want.piece && e.o.level === want.level && (!best || e.c < best.c)) best = e;
+  const matched = !!best; if (!best) for (const e of cur.values()) if (!best || e.c < best.c) best = e;
+  return { ok: true, extra: best.c, end: best.o, vault: best.v, matched };
 }
 
 // Geometry with walkable floors: pieces that have walk data (walkgeo.js) stop being solid blocks. Everything else (visibility, cover,
@@ -1046,10 +1049,11 @@ function createWalkGeo(terrain, opts, walk, layout) {
     if (a.lv !== undefined) return floor(a.lv);
     const o = standOptions(walk, places, a.pos.x, a.pos.y, a.baseMm, a.heightMm || 0).options; return o.find((q) => q.piece === null) || o[0] || floor(null);
   };
+  let want = null; // floor the player picked for the end of the move ({piece,level}); null = cheapest
   const lvOf = (f) => (f.piece ? { piece: f.piece, level: f.level } : null);
   const validateMove = (s, id, kind, path, mo = {}) => {
     const base = geo.validateMove(s, id, kind, path, mo); if (!base.ok) return base;
-    const a = s.operatives[id], st = startOf(a), r = routeWalk(walk, places, [a.pos.x, a.pos.y], path, st, a.baseMm, a.heightMm || 0);
+    const a = s.operatives[id], st = startOf(a), r = routeWalk(walk, places, [a.pos.x, a.pos.y], path, st, a.baseMm, a.heightMm || 0, { endAt: want });
     if (!r.ok) return { ok: false, reason: 'no floor: ' + r.reason };
     if (kind === 'dash' && (r.vault || r.end.piece !== st.piece || r.end.level !== st.level)) return { ok: false, reason: 'dash cannot climb' };
     const inj = a.wounds < a.maxWounds / 2, mv = inj ? Math.max(4, a.move - 2) : a.move;
@@ -1062,7 +1066,7 @@ function createWalkGeo(terrain, opts, walk, layout) {
     const a = s.operatives[id], o = standOptions(walk, places, x, y, a.baseMm, a.heightMm || 0).options;
     return o.some((q) => q.piece === null) ? { ...base, lv: null } : { ok: false, reason: 'blocked by terrain' };
   };
-  return { ...geo, validateMove, validateDeploy, walk, places, startFloor: startOf };
+  return { ...geo, validateMove, validateDeploy, walk, places, startFloor: startOf, setWant: (w) => { want = w || null; } };
 }
 
 // Grid navigation over floors (used when buildings are enterable): Dijkstra on a 0.25" grid per standing option (table / floor of a piece),
@@ -1115,8 +1119,10 @@ function createWalkNav(walk, places, W, baseMM, heightMM, start, cap) {
   }
   return {
     states,
-    query(q) {
-      const qi = Math.round((q[0] - W.start[0]) / G), qj = Math.round((q[1] - W.start[1]) / G), oq = okPoint(W, q) ? standOptions(walk, places, q[0], q[1], baseMM, heightMM).options : [];
+    // want = {piece,level}: end on that floor when it can be stood on at q (otherwise on any)
+    query(q, want) {
+      const qi = Math.round((q[0] - W.start[0]) / G), qj = Math.round((q[1] - W.start[1]) / G); let oq = okPoint(W, q) ? standOptions(walk, places, q[0], q[1], baseMM, heightMM).options : [];
+      if (want) { const f = oq.filter((o) => o.piece === want.piece && o.level === want.level); if (f.length) oq = f; }
       let best = null;
       for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const s of byCell.get((qi + di) + ',' + (qj + dj)) || []) {
         const p = pos(s.i, s.j), dist = Math.hypot(q[0] - p[0], q[1] - p[1]); if (dist > 2 * G || !clearSeg(W, p, q)) continue;
@@ -2724,6 +2730,7 @@ const full=pfPlan(S,geo,id,r.path);if(full.ok)return{ok:true,clipped:!!r.partial
 const mb=pfMaxBudget(S,geo,id);for(let b=Math.min(mb,Math.ceil(r.cost)-1);b>=1;b--){const c=pfClip([W.start[0],W.start[1]],r.path,b);if(!c.path.length)continue;const end=c.path[c.path.length-1];if(!pfOk(W,end))continue;const pl=pfPlan(S,geo,id,c.path);if(pl.ok)return{ok:true,clipped:true,plan:pl,path:c.path,full:r.path,end:[pl.end[0],pl.end[1]],pointer:snap,reason:full.reason};}
 return{ok:false,end:snap,path:r.path,reason:full.reason};}
 
+let LIFTFN=null;const opLift=o=>{try{return LIFTFN?LIFTFN(o):0;}catch(e){return 0;}};
 
 initLang();
 const LS='kt-arena-volkus-layout-v1';let STARTS=[],CURMAP='custom';
@@ -2874,17 +2881,17 @@ const MKS=PG?PG.markers:mode==='editor'?OBJ:S.mission?S.mission.markers:(S.joint
 for(const mk of MKS){const c=markerControl(S,geo,mk);prism(circ(mk.x,mk.y,MARKER_R,20),0,0.08,c==='A'?[232,195,74]:c==='B'?[74,194,122]:[150,150,160],B);}
 if(!PG)drawEq(B);
 const live=Object.values(S.operatives).filter(o=>!o.removed&&o.placed!==false),P={};
-for(const o of live){const[x,y]=pos(o,now),r=o.baseMm/2/25.4,h=opH(o);P[o.id]=[x,y,h];const dim=o.ready?1:0.62,c=hex(o.owner==='A'?'#e8c34a':o.owner==='N'?'#d9534f':'#4ac27a').map(v=>v*dim);
-if(o.id===selOp)face(circ(x,y,r*1.6).map(p=>[p[0],p[1],0.03]),[255,255,255],B);face(circ(x,y,r*1.25).map(p=>[p[0],p[1],o.id===selOp?0.04:0.02]),[20,20,16],B);
-if(!drawOpModel(o,x,y,r,c,dim,B)){prism(circ(x,y,r),0,0.18,c.map(v=>v*0.7),B);prism(circ(x,y,r*0.6),0.18,h,c,B);prism(circ(x,y,r*0.42),h,h+0.32,c.map(v=>Math.min(255,v*1.15)),B);}}
+for(const o of live){const[x,y]=pos(o,now),r=o.baseMm/2/25.4,h=opH(o),zl=opLift(o);P[o.id]=[x,y,h+zl];const dim=o.ready?1:0.62,c=hex(o.owner==='A'?'#e8c34a':o.owner==='N'?'#d9534f':'#4ac27a').map(v=>v*dim);
+if(o.id===selOp)face(circ(x,y,r*1.6).map(p=>[p[0],p[1],0.03+zl]),[255,255,255],B);face(circ(x,y,r*1.25).map(p=>[p[0],p[1],(o.id===selOp?0.04:0.02)+zl]),[20,20,16],B);
+if(!drawOpModel(o,x,y,r,c,dim,B)){prism(circ(x,y,r),zl,0.18+zl,c.map(v=>v*0.7),B);prism(circ(x,y,r*0.6),0.18+zl,h+zl,c,B);prism(circ(x,y,r*0.42),h+zl,h+0.32+zl,c.map(v=>Math.min(255,v*1.15)),B);}}
 cx.putImageData(img,0,0);drawZones(B);drawGambitFx(B);drawEqLabels(B);if(mdrag)drawMove(B);if(ddrag)drawDeployGhost(B);
 cx.textAlign='center';cx.font='bold 11px sans-serif';for(const mk of MKS){const q=proj([mk.x,mk.y,0.3],B),M2=S.mission,st=(PG||(!M2&&!S.joint))?'':S.joint?(S.joint.sabotaged[mk.id]?loc('mk.sabotaged'):''):[M2.secured[mk.id]?'secured '+M2.secured[mk.id]:'',M2.transmitting[mk.id]?'TX':'',M2.looted[mk.id]?'looted':''].filter(Boolean).join(' ');cx.fillStyle='#fff';cx.fillText('◎ '+mk.id+(st?' ['+st+']':''),q[0],q[1]-4);if(mode==='editor'&&mk.id===selObj){cx.strokeStyle='#fff';cx.lineWidth=3;cx.beginPath();cx.arc(q[0],q[1]+6,14,0,7);cx.stroke();}}
 if(mode==='editor'){const bad=new Set();problems.forEach(p=>{bad.add(p.id);if(p.other)bad.add(p.other);});
 for(const t of TERRAIN){const sel=t.id===selId,b=bad.has(t.id);if(!sel&&!b)continue;cx.strokeStyle=sel?'#fff':'#f44';cx.lineWidth=sel?3:2;cx.beginPath();t.poly.forEach((p,i)=>{const q=proj([p[0],p[1],t.h+0.02],B);i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);});cx.closePath();cx.stroke();}
 cx.textAlign='center';cx.font='11px sans-serif';cx.fillStyle='#fff';for(const t of TERRAIN){const c=t.poly.reduce((a,p)=>[a[0]+p[0]/4,a[1]+p[1]/4],[0,0]),q=proj([c[0],c[1],t.h+0.1],B);cx.fillText(t.id,q[0],q[1]);}
 for(const s of STARTS){const q=proj([s.x,s.y,0.05],B);cx.strokeStyle='#8cf';cx.beginPath();cx.arc(q[0],q[1],5,0,7);cx.stroke();}}
-const ring=(x,y,r,col,w)=>{cx.beginPath();circ(x,y,r,28).forEach((p,i)=>{const q=proj([p[0],p[1],0.05],B);i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);});cx.closePath();cx.strokeStyle=col;cx.lineWidth=w;cx.stroke();};
-for(const o of live){const[x,y]=P[o.id],r=o.baseMm/2/25.4;if(o.order==='engage')ring(x,y,r+0.15,'#e33',2);if(o.id===S.current)ring(x,y,r+0.4,'#fff',3);}
+const ring=(x,y,r,col,w,zz=0)=>{cx.beginPath();circ(x,y,r,28).forEach((p,i)=>{const q=proj([p[0],p[1],0.05+zz],B);i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);});cx.closePath();cx.strokeStyle=col;cx.lineWidth=w;cx.stroke();};
+for(const o of live){const[x,y]=P[o.id],r=o.baseMm/2/25.4;if(o.order==='engage')ring(x,y,r+0.15,'#e33',2,opLift(o));if(o.id===S.current)ring(x,y,r+0.4,'#fff',3,opLift(o));}
 if(pend&&path.length){const o=S.operatives[pend.operativeId];cx.strokeStyle='#fff';cx.lineWidth=2;cx.setLineDash([6,4]);cx.beginPath();[[o.pos.x,o.pos.y],...path].forEach((p,i)=>{const q=proj([p[0],p[1],0.06],B);i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);});cx.stroke();cx.setLineDash([]);}
 fx=fx.filter(f=>now-f.t0<f.ttl);for(const f of fx){const k=(now-f.t0)/f.ttl,a=proj(f.a,B),b=proj(f.b,B);cx.strokeStyle=f.col;cx.globalAlpha=1-k;cx.lineWidth=3;cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(a[0]+(b[0]-a[0])*Math.min(1,k*3),a[1]+(b[1]-a[1])*Math.min(1,k*3));cx.stroke();cx.globalAlpha=1;}
 cx.textAlign='center';cx.font='bold 12px sans-serif';
@@ -5739,6 +5746,7 @@ const fb=document.createElement('button');fb.id='fbbtn';fb.textContent=T('Feedba
 window.addEventListener('keydown',e=>{if(e.key==='Escape'){const w=document.getElementById('fbwrap');if(w)w.remove();}});
 }
 
+let KT_WANT=null; // floor the player picked as the end of a move ({piece,level}) or null
 // Orientation fix: large ruin C was shown about 3 degrees off (wall angle measured from the OBJ is -0.5, the old default was 2.5).
 try{if(MAP&&MAP.C&&MAP.C.y===2.5){MAP.C.y=-0.5;saveMap();omCache.clear();dirty=true;}}catch(e){}
 // Walkable buildings (opt-in: add ?walk=1 to the address). Moves and deployments then use the floors of strongholds and large/small ruins
@@ -5752,7 +5760,7 @@ rebuild=function(){_rb();wrap();};
 syncGeo=function(){const b=geo;_sg();if(geo!==b)wrap();};
 pfWorld=function(S0,g,id,o){const W=_pw(S0,g,id,o);if(g&&g.walk)W.walkId=id;return W;};
 pfNav=function(W,cap){if(!W.walkId||!geo.walk||typeof WALKENG==='undefined')return _pn(W,cap);const a=S.operatives[W.walkId];
-return WALKENG.createWalkNav(geo.walk,geo.places,W,a.baseMm,a.heightMm||0,geo.startFloor(a),cap===undefined?14:cap);};
+const nav=WALKENG.createWalkNav(geo.walk,geo.places,W,a.baseMm,a.heightMm||0,geo.startFloor(a),cap===undefined?14:cap),q0=nav.query;nav.query=(q)=>q0(q,KT_WANT);return nav;};
 wrap();
 window.__ktWalk=on();
 }
@@ -5778,30 +5786,52 @@ const t=loc('btn.endActivation');b.textContent=t;b._a=a;b.onclick=()=>doApply(b.
 const P=el('panel');if(P)for(const x of P.querySelectorAll('button'))if(x!==b&&x.textContent===t)x.remove();};
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{sync();}catch(e){}return r;};
 }
-// Move preview: climbs over low walls (up arrow, wall height and cost) and doors (+1" each) are marked on the path, with a summary line each.
+// Floors: click the floor of a building to move there; operatives and the move preview are drawn at the height of their floor.
 {
-const scan=(o,plan)=>{const W=geo.walk,Pl=geo.places,K=typeof WALKENG==='undefined'?null:WALKENG;if(!W||!K||!K.obstacleHeight||!K.inDoor)return[];
-const ev=[];let from=[o.pos.x,o.pos.y],cur=null,opt=geo.startFloor(o),door=K.inDoor(W,Pl,from[0],from[1],opt),k=0;
-const flush=()=>{if(cur){ev.push({t:'climb',x:cur.sx/cur.n,y:cur.sy/cur.n,h:cur.h});cur=null;}};
-for(const st of plan.steps)for(const q of st.path){const L=Math.hypot(q[0]-from[0],q[1]-from[1]),n=Math.max(1,Math.ceil(L/0.04));
+const K=()=>(typeof WALKENG==='undefined'?null:WALKENG);
+LIFTFN=o=>{const w=geo&&geo.walk;if(!w||!o.lv)return 0;const p=w.pieces[o.lv.piece],L=p&&p.levels[o.lv.level];return L?L.yCm/2.54:0;};
+const unprojZ=(sx,sy,B,z)=>{const d=[0,1,2].map(i=>B.f[i]+(sx-W/2)/FOC*B.r[i]-(sy-H/2)/FOC*B.u[i]);const t=(z-B.eye[2])/d[2];return[B.eye[0]+t*d[0],B.eye[1]+t*d[1]];};
+const _un=unproj;
+unproj=function(sx,sy,B){const r0=_un(sx,sy,B);KT_WANT=null;
+try{const k=K();if(k&&geo.walk&&geo.setWant&&mode==='game'&&!PG&&S&&S.phase==='firefight'&&S.current&&S.operatives[S.current]){const o=S.operatives[S.current],Ls=[];
+for(const pl of geo.places)geo.walk.pieces[pl.id].levels.forEach((L,i)=>{if(L.yCm>=1.5)Ls.push({piece:pl.id,level:i,z:L.yCm/2.54});});
+Ls.sort((a,b)=>b.z-a.z);
+for(const L of Ls){const q=unprojZ(sx,sy,B,L.z);if(k.standOptions(geo.walk,geo.places,q[0],q[1],o.baseMm,o.heightMm||0).options.some(z=>z.piece===L.piece&&z.level===L.level)){KT_WANT={piece:L.piece,level:L.level};geo.setWant(KT_WANT);return q;}}}
+if(geo.setWant)geo.setWant(null);}catch(e){}
+return r0;};
+const _dom=drawOpModel;
+drawOpModel=function(o,x,y,r,c,dim,B){const z=opLift(o);if(!z)return _dom.apply(this,arguments);const _p=proj;proj=function(P,Bb){return _p([P[0],P[1],P[2]+z],Bb);};try{return _dom.apply(this,arguments);}finally{proj=_p;}};
+}
+// Move preview: the path is drawn at the height of the floors it runs on; climbs over low walls (up arrow, wall height and cost) and doors (+1" each) are marked, with a summary line each.
+{
+const cache=new WeakMap();
+const trace=(o,g)=>{let t=cache.get(g);if(t)return t;t={ev:[],samples:[]};cache.set(g,t);const W=geo.walk,Pl=geo.places,K=typeof WALKENG==='undefined'?null:WALKENG;if(!W||!K||!K.obstacleHeight||!K.inDoor||!g.plan)return t;
+let from=[o.pos.x,o.pos.y],cur=null,opt=geo.startFloor(o),door=K.inDoor(W,Pl,from[0],from[1],opt),k=0;
+const flush=()=>{if(cur){t.ev.push({t:'climb',x:cur.sx/cur.n,y:cur.sy/cur.n,h:cur.h});cur=null;}};
+t.samples.push({x:from[0],y:from[1],z:(opt.yCm||0)/2.54});
+for(const st of g.plan.steps)for(const q of st.path){const L=Math.hypot(q[0]-from[0],q[1]-from[1]),n=Math.max(1,Math.ceil(L/0.04));
 for(let i=1;i<=n;i++,k++){const x=from[0]+(q[0]-from[0])*i/n,y=from[1]+(q[1]-from[1])*i/n,h=K.obstacleHeight(W,Pl,x,y);
 if(h>0){if(!cur)cur={sx:0,sy:0,n:0,h:0};cur.sx+=x;cur.sy+=y;cur.n++;cur.h=Math.max(cur.h,h);}else{flush();
 if(k%3===0){const os=K.standOptions(W,Pl,x,y,o.baseMm,o.heightMm||0).options;
-if(os.length){opt=os.find(z=>z.piece===opt.piece&&z.level===opt.level)||os.find(z=>K.canStep(W,opt,z))||os[0];const d=K.inDoor(W,Pl,x,y,opt);if(d&&!door)ev.push({t:'door',x,y});door=d;}}}}from=q;}
-flush();return ev;};
+if(os.length){opt=os.find(z=>z.piece===opt.piece&&z.level===opt.level)||os.find(z=>K.canStep(W,opt,z))||os[0];const d=K.inDoor(W,Pl,x,y,opt);if(d&&!door)t.ev.push({t:'door',x,y});door=d;t.samples.push({x,y,z:(opt.yCm||0)/2.54});}}}}from=q;}
+flush();return t;};
+const liftAt=(sm,x,y)=>{let bd=2.25,z=0;for(const s of sm){const d=(s.x-x)*(s.x-x)+(s.y-y)*(s.y-y);if(d<bd){bd=d;z=s.z;}}return z;};
 const arrow=(q,col)=>{cx.beginPath();cx.moveTo(q[0],q[1]-30);cx.lineTo(q[0]+11,q[1]-14);cx.lineTo(q[0]+4,q[1]-14);cx.lineTo(q[0]+4,q[1]-2);cx.lineTo(q[0]-4,q[1]-2);cx.lineTo(q[0]-4,q[1]-14);cx.lineTo(q[0]-11,q[1]-14);cx.closePath();cx.fillStyle=col;cx.fill();cx.lineWidth=2;cx.strokeStyle='#000';cx.stroke();};
-const door=(q,col)=>{cx.fillStyle=col;cx.fillRect(q[0]-8,q[1]-26,16,24);cx.lineWidth=2;cx.strokeStyle='#000';cx.strokeRect(q[0]-8,q[1]-26,16,24);cx.fillStyle='#000';cx.beginPath();cx.arc(q[0]+4,q[1]-14,2,0,7);cx.fill();};
+const doorIcon=(q,col)=>{cx.fillStyle=col;cx.fillRect(q[0]-8,q[1]-26,16,24);cx.lineWidth=2;cx.strokeStyle='#000';cx.strokeRect(q[0]-8,q[1]-26,16,24);cx.fillStyle='#000';cx.beginPath();cx.arc(q[0]+4,q[1]-14,2,0,7);cx.fill();};
 const txt=(t,x,y,col)=>{cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(t,x,y);cx.fillStyle=col;cx.fillText(t,x,y);};
 const _dm=drawMove;
-drawMove=function(B){_dm(B);try{const m=mdrag;if(!m||!m.ghost||!m.ghost.ok||!m.ghost.plan)return;const o=S.operatives[m.id];if(!o)return;const ev=scan(o,m.ghost.plan);if(!ev.length)return;
+drawMove=function(B){const m=mdrag,g=m&&m.ghost,o=g&&g.ok&&g.plan&&S.operatives[m.id];if(!o){_dm(B);return;}
+let T;try{T=trace(o,g);}catch(e){T={ev:[],samples:[]};}
+const _p=proj;if(T.samples.some(s=>s.z>0.01))proj=function(P,Bb){const z=liftAt(T.samples,P[0],P[1]);return _p(z?[P[0],P[1],P[2]+z]:P,Bb);};
+try{_dm(B);if(!T.ev.length)return;
 let ct=0,cn=0,dn=0;cx.save();cx.textAlign='center';cx.font='bold 13px sans-serif';
-for(const v of ev){const q=proj([v.x,v.y,0.35],B);
+for(const v of T.ev){const q=proj([v.x,v.y,0.35],B);
 if(v.t==='climb'){const c=WALKENG.vaultCost(v.h);ct+=c;cn++;arrow(q,'#ffd24a');txt('↑ '+(v.h/25.4).toFixed(1)+'″ · +'+c+'″',q[0],q[1]-36,'#ffd24a');}
-else{dn++;door(q,'#7fd1ff');txt('+1″',q[0],q[1]-32,'#7fd1ff');}}
-const e=proj([m.ghost.end[0],m.ghost.end[1],0.9],B);let ly=e[1]+16;
+else{dn++;doorIcon(q,'#7fd1ff');txt('+1″',q[0],q[1]-32,'#7fd1ff');}}
+const e=proj([g.end[0],g.end[1],0.9],B);let ly=e[1]+16;
 if(cn){txt('↑ '+T2('přelezení překážky','climbing over')+' ×'+cn+' · +'+ct+'″',e[0],ly,'#ffd24a');ly+=16;}
 if(dn)txt(T2('průchod dveřmi','through doors')+' ×'+dn+' · +'+dn+'″',e[0],ly,'#7fd1ff');
-cx.restore();}catch(err){}};
+cx.restore();}catch(err){}finally{proj=_p;}};
 }
 
 </script></html>
