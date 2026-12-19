@@ -16,15 +16,17 @@ const html=`<!doctype html><html lang="cs"><meta charset="utf-8">${head}<title>K
 const KT_BUILD=${BUILD};
 ${eng}
 ${cont}
+const OPDEF=${fs.existsSync(new URL('../client/operative-defaults.json',import.meta.url))?R('client/operative-defaults.json').trim():'{}'};
 ${fs.existsSync(new URL('../client/models-data.js',import.meta.url))?R('client/models-data.js'):'const MODELS={};'}
 ${strip(R('client/loca.js'))}
 ${langs}
 ${strip(R('client/model-fit.js'))}
 ${strip(R('client/pathfind.js'))}
-${['demo-ui-1','demo-ui-2','demo-ui-3','demo-ui-4','demo-ui-5','demo-ui-6','demo-ui-7','demo-ui-8','demo-ui-9','demo-ui-10','demo-ui-11','demo-ui-12','demo-ui-13','demo-ui-14','demo-ui-15','demo-ui-16','demo-ui-17','demo-ui-18','demo-ui-19','demo-ui-20','demo-ui-21','demo-ui-22','demo-ui-23','demo-ui-24','demo-ui-25','demo-ui-26','demo-ui-27','demo-ui-28','demo-ui-29','demo-ui-30','demo-ui-31','demo-ui-32','demo-ui-33','demo-ui-34','demo-ui-35','demo-ui-36','demo-ui-37','demo-ui-38','demo-ui-39','demo-ui-40','demo-ui-41','demo-ui-42','demo-ui-43','demo-ui-44','demo-ui-45','demo-ui-46','demo-ui-47','demo-ui-48'].map(f=>R('client/'+f+'.js')).join('\n')}
+${['demo-ui-1','demo-ui-2','demo-ui-3','demo-ui-4','demo-ui-5','demo-ui-6','demo-ui-7','demo-ui-8','demo-ui-9','demo-ui-10','demo-ui-11','demo-ui-12','demo-ui-13','demo-ui-14','demo-ui-15','demo-ui-16','demo-ui-17','demo-ui-18','demo-ui-19','demo-ui-20','demo-ui-21','demo-ui-22','demo-ui-23','demo-ui-24','demo-ui-25','demo-ui-26','demo-ui-27','demo-ui-28','demo-ui-29','demo-ui-30','demo-ui-31','demo-ui-32','demo-ui-33','demo-ui-34','demo-ui-35','demo-ui-36','demo-ui-37','demo-ui-38','demo-ui-39','demo-ui-40','demo-ui-41','demo-ui-42','demo-ui-43','demo-ui-44','demo-ui-45','demo-ui-46','demo-ui-47','demo-ui-48','demo-ui-49','demo-ui-50'].map(f=>R('client/'+f+'.js')).join('\n')}
 </script></html>`;
 const dist=fileURLToPath(new URL('../dist',import.meta.url));
 fs.mkdirSync(dist,{recursive:true});
 fs.writeFileSync(dist+'/kt-arena-demo-3d.html',html);
+fs.mkdirSync(dist+'/models',{recursive:true});for(const f of fs.readdirSync(new URL('../client/',import.meta.url)).filter(f=>/^models-team-.*\.js$/.test(f)))fs.copyFileSync(new URL('../client/'+f,import.meta.url),dist+'/models/'+f);
 buildPwa(dist,BUILD);
 console.log('built',html.length,'build',BUILD);

@@ -1,0 +1,79 @@
+<!doctype html><meta charset="utf-8"><title>Terén: kam může figurka (cm)</title>
+<style>html,body{margin:0;height:100%}body{background:#15171c;color:#e6e6e6;font:14px system-ui}#w{display:flex;gap:14px;padding:10px;height:calc(100% - 20px)}
+#cv{position:relative;flex:1;min-width:0;overflow:auto;background:#0c0d10;border:1px solid #333}
+#st{position:relative;margin:auto}#st canvas{position:absolute;left:0;top:0;image-rendering:pixelated;cursor:crosshair;touch-action:none}
+.sw{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;border:1px solid #555}
+.p{width:330px;overflow:auto;flex:none}label{display:block;margin:8px 0 2px}input[type=range],select{width:100%}small{color:#9aa}
+.lv{display:block;margin:3px 0;padding:4px 8px;background:#2a2f3a;border-radius:4px;cursor:pointer}.lv.on{background:#2f7d46}
+.bt{display:inline-block;margin:2px 3px 2px 0;padding:6px 10px;background:#2a2f3a;border:1px solid #444;border-radius:4px;color:#e6e6e6;cursor:pointer;font:13px system-ui}.bt.on{background:#2f7d46;border-color:#4c4}.bt.no.on{background:#a33;border-color:#e66}</style>
+<div id=w><div id=cv><div id=st><canvas id=c></canvas><canvas id=o></canvas></div></div><div class=p>
+<label>Kus terénu</label><select id=piece></select>
+<label>Natočení modelu: <b id=vY></b> °</label><input id=Y type=range min=-25 max=25 step=0.1 value=0><div><span class=bt id=auto>Auto zarovnat na obdélník</span><span class=bt id=y0>0°</span></div>
+<label>Zoom: <b id=vZ></b> ×</label><input id=Zm type=range min=1 max=8 step=0.1 value=1>
+<label>Rozlišení mřížky</label><select id=RS><option value=0.08>2 mm (rychlé)<option value=0.04 selected>1 mm<option value=0.028>0,7 mm (pomalé)</select>
+<label>Výška figurky: <b id=vH></b> mm</label><input id=H type=range min=20 max=80 value=40>
+<label>Podstava (mm)</label><select id=B><option>25<option>28<option selected>32<option>40<option>50</select>
+<label>Tolerance: <b id=vT></b> mm</label><input id=T type=range min=0 max=10 value=3>
+<label>Kolik podstavy smí viset ve vzduchu: <b id=vO></b> %</label><input id=O type=range min=0 max=60 value=50>
+<label><input type=checkbox id=CE checked> Strop (Ceiling): podstava do 50 mm smí pod strop i když se figurka nevejde</label>
+<label>Max. sklon: <b id=vS></b> °</label><input id=S type=range min=5 max=60 value=30>
+<hr><b>Patro</b> – klikni nebo nastav výšku:
+<div id=lv></div>
+<label>Výška patra: <b id=vL></b> cm</label><input id=L type=range min=0 max=20 step=0.1 value=0>
+<hr><b>Štětec</b> (vyznačuje se na zvoleném patře)<div>
+<span class="bt on" data-m=allow>Povolit</span><span class="bt no" data-m=deny>Zakázat</span><span class="bt" data-m=erase>Guma</span></div>
+<label>Průměr štětce: <b id=vR></b> mm</label><input id=R type=range min=5 max=80 value=20>
+<div><span class=bt id=clr>Smazat vše na patře</span><span class=bt id=exp>Kopírovat JSON</span><span class=bt id=dl>Stáhnout JSON</span></div>
+<div id=info></div>
+<p><span class=sw style="background:#2fbf5a"></span>Zelená: sem automaticky smí střed podstavy (podlaha je, podstava se vejde, nad ní je dost místa)<br><span class=sw style="background:#2f4fa8"></span>Tmavě modrá: podlaha existuje, ale podstava tu nesedí (moc úzké nebo u zdi)<br><span class=sw style="background:#c77d1f"></span>Oranžová: podlaha, ale nad ní je moc nízko pro figurku<br><span class=sw style="background:#5fe3ff"></span>Světle modrá: tvoje ruční povolení<br><span class=sw style="background:#d33"></span>Červená: tvůj ruční zákaz<br><span class=sw style="background:#444"></span>Šedá: výška povrchu (světlejší = vyšší)<br><small>Bílý rámeček = naměřený obdélník kusu. Štětec platí pro zvolené patro a tento kus.</small></p></div></div>
+<script src="../client/terrain-walk.js"></script><script src="../client/models-team-volkus.js"></script>
+<script type="module">
+import kz from '../content/kt3/killzones/volkus.js';
+const MAP={'stronghold-a':'BCDFC344','stronghold-b':'4E6F5ACB','large-ruin-1':'72A20EFD','large-ruin-2':'1FB6DD27','small-ruin-1':'6092B9D8','small-ruin-2':'96ABDBBD'};
+const $=id=>document.getElementById(id),M=window.TEAM_MODELS.volkus,cm=2.54,LS='kt-terrain-paint-v1';
+const feats=kz.features.filter(f=>MAP[f.id]);feats.forEach((f,i)=>{const o=document.createElement('option');o.value=i;o.textContent=f.id+' ('+f.footprintCm.join('×')+' cm, v '+f.heightCm+' cm)';$('piece').appendChild(o)});
+let paint={};try{paint=JSON.parse(localStorage.getItem(LS)||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem(LS,JSON.stringify(paint))}catch(e){}};
+let cache={},A=null,mode='allow',lastKey='',Z=3,cs=.04;
+const lvKey=()=>feats[$('piece').value].id+'|'+(+$('L').value).toFixed(1)+'|'+$('RS').value+'|'+$('Y').value;
+const layer=()=>paint[lvKey()]||(paint[lvKey()]={});
+function analyze(){const f=feats[$('piece').value],m=M.find(x=>x.id===MAP[f.id]);for(const k of 'HTOSY')$('v'+k).textContent=$(k).value;cs=+$('RS').value;
+ const ck=f.id+'|'+$('Y').value+'|'+cs;let g=cache[ck];if(!g){const me=TW.decode(m,null,{wCm:f.footprintCm[0],hCm:f.footprintCm[1],htCm:f.heightCm,yaw:+$('Y').value});g=TW.grid(me,cs);g.info=me.info;cache[ck]=g}
+ const sc=g.info.sc,odd=g.info.odd;
+ const W=TW.walk(g,{heightMM:+$('H').value,tolMM:+$('T').value,stepMM:6,baseMM:+$('B').value,slopeDeg:+$('S').value,supportFrac:1-$('O').value/100,ceilingMM:$('CE').checked?0:undefined}),C=TW.components(g,W,{minArea:.02});
+ A={f,g,W,C,sc,odd};$('L').max=f.heightCm.toFixed(1);
+ const key=f.id+$('B').value;if(key!==lastKey){lastKey=key;const big=C.comps.length?C.comps.reduce((a,b)=>b.area>a.area?b:a):null;$('L').value=big?(big.y*cm).toFixed(1):0}
+ list();size();draw()}
+function list(){const{C}=A;$('lv').innerHTML=[...C.comps].sort((a,b)=>a.y-b.y).map(c=>`<span class="lv${Math.abs(c.y*cm-$('L').value)<.4?' on':''}" data-y="${(c.y*cm).toFixed(1)}">${(c.y*cm).toFixed(1)} cm · ${(c.area*cm*cm).toFixed(1)} cm² · z: ${C.links.filter(l=>l.to===c.id&&l.dy>0).map(l=>{const a=C.comps.find(x=>x.id===l.from);return a?(a.y*cm).toFixed(1)+' cm':''}).filter(Boolean).join(', ')||'–'}</span>`).join('')||'<small>Pro tuto podstavu žádné automatické patro. Můžeš malovat ručně.</small>';
+ document.querySelectorAll('.lv').forEach(e=>e.onclick=()=>{$('L').value=e.dataset.y;list();draw()})}
+function size(){const{g}=A,box=$('cv').getBoundingClientRect(),zm=+$('Zm').value;$('vZ').textContent=zm.toFixed(1);Z=Math.max(1,Math.min((box.width-6)/g.nx,(box.height-6)/g.nz))*zm;const W=Math.round(g.nx*Z),H=Math.round(g.nz*Z);
+ const st=$('st');st.style.width=W+'px';st.style.height=H+'px';for(const id of['c','o']){const c=$(id);c.width=W;c.height=H;c.style.width=W+'px';c.style.height=H+'px'}}
+function draw(){const{g,W,f}=A,L=+$('L').value/cm,tol=W.tol+.01,lay=layer(),nx=g.nx,nz=g.nz,x=$('c').getContext('2d'),top=f.heightCm/cm;$('vL').textContent=$('L').value;$('vR').textContent=$('R').value;
+ let auto=0,fin=0;
+ for(let iz=0;iz<nz;iz++)for(let ix=0;ix<nx;ix++){const i=iz*nx+ix,h=g.cells[i],t=h.length?h[h.length-1].y:0;let col='rgb('+[22+t/top*90,22+t/top*90,28+t/top*90].map(Math.round)+')';
+  const fl=W.floors[i].some(y=>Math.abs(y-L)<=tol),lo=W.low[i].some(y=>Math.abs(y-L)<=tol+.02),va=W.valid[i].some(y=>Math.abs(y-L)<=tol);
+  if(fl)col='#2f4fa8';if(lo)col='#c77d1f';if(va){col='#2fbf5a';auto++}
+  const p=lay[i];let ok=va;if(p===1){col='#5fe3ff';ok=true}else if(p===-1){col='#d33';ok=false}if(ok)fin++;
+  x.fillStyle=col;x.fillRect(Math.floor(ix*Z),Math.floor(iz*Z),Math.ceil(Z)+1,Math.ceil(Z)+1)}
+ x.strokeStyle='#fff';x.lineWidth=1;x.strokeRect(.5,.5,$('c').width-1,$('c').height-1);
+ $('info').innerHTML='<p>Na tomto patře: automaticky '+(auto*cs*cs*cm*cm).toFixed(1)+' cm², po tvých úpravách <b>'+(fin*cs*cs*cm*cm).toFixed(1)+' cm²</b>.<br><small>Náhled '+(g.ext[0]*cm).toFixed(1)+' × '+(g.ext[2]*cm).toFixed(1)+' cm; model '+A.sc.map(v=>(v*cm*10).toFixed(1)).join('/')+' mm na jednotku'+(A.odd?', otočeno o 90°':'')+'.</small></p>'}
+// brush
+const ov=$('o');let down=false;
+function cellAt(e){const r=ov.getBoundingClientRect();return[(e.clientX-r.left)/r.width*A.g.nx,(e.clientY-r.top)/r.height*A.g.nz]}
+function stamp(e){const{g}=A,[cx,cz]=cellAt(e),rad=$('R').value/10/cm/cs/2,lay=layer(); // R = diameter in mm -> radius in cells
+ for(let dz=-Math.ceil(rad);dz<=Math.ceil(rad);dz++)for(let dx=-Math.ceil(rad);dx<=Math.ceil(rad);dx++){const X=Math.floor(cx)+dx,Y=Math.floor(cz)+dz;if(X<0||Y<0||X>=g.nx||Y>=g.nz||Math.hypot(X+.5-cx,Y+.5-cz)>rad)continue;const i=Y*g.nx+X;if(mode==='erase')delete lay[i];else lay[i]=mode==='allow'?1:-1}}
+function ring(e){const{g}=A,x=ov.getContext('2d');x.clearRect(0,0,ov.width,ov.height);const[cx,cz]=cellAt(e);x.strokeStyle='#fff';x.lineWidth=1.5;x.beginPath();x.arc(cx*Z,cz*Z,$('R').value/10/cm/cs/2*Z,0,7);x.stroke()}
+ov.onpointerdown=e=>{down=true;ov.setPointerCapture(e.pointerId);stamp(e);draw();ring(e)};
+ov.onpointermove=e=>{if(down){stamp(e);draw()}ring(e)};ov.onpointerup=ov.onpointercancel=()=>{down=false;save()};ov.onpointerleave=()=>{ov.getContext('2d').clearRect(0,0,ov.width,ov.height)};
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('[data-m]').forEach(x=>x.classList.toggle('on',x===b))});
+$('clr').onclick=()=>{delete paint[lvKey()];save();draw()};
+function exportJson(){const out={unit:'cm',cellCm:+(cs*cm).toFixed(4),note:'row-major cells; allow=1, deny=-1; origin = min corner of the model footprint after fitting',pieces:{}};
+ for(const[k,lay]of Object.entries(paint)){if(!Object.keys(lay).length)continue;const[id,lv,res,yaw]=k.split('|');const g=cache[id+'|'+yaw+'|'+(+res)];if(!g)continue;((out.pieces[id]=out.pieces[id]||{}).yaw=+yaw,out.pieces[id].cellCm=+(res*cm).toFixed(4),out.pieces[id].nx=g.nx,out.pieces[id].nz=g.nz,(out.pieces[id].levels=out.pieces[id].levels||{})[lv]=lay)}return JSON.stringify(out)}
+$('exp').onclick=async()=>{try{await navigator.clipboard.writeText(exportJson());$('exp').textContent='Zkopírováno'}catch(e){prompt('Zkopíruj:',exportJson())}setTimeout(()=>$('exp').textContent='Kopírovat JSON',1500)};
+$('dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([exportJson()],{type:'application/json'}));a.download='terrain-paint.json';a.click()};
+for(const id of['piece','H','B','T','O','S','CE'])$(id).oninput=analyze;$('L').oninput=()=>{list();draw()};$('R').oninput=draw;
+$('Zm').oninput=()=>{size();draw()};$('RS').oninput=analyze;$('Y').oninput=analyze;$('y0').onclick=()=>{$('Y').value=0;analyze()};
+$('cv').addEventListener('wheel',e=>{if(!e.ctrlKey&&!e.metaKey&&!e.altKey)return;e.preventDefault();const z=$('Zm'),v=Math.min(8,Math.max(1,+z.value*(e.deltaY<0?1.15:1/1.15)));z.value=v;size();draw()},{passive:false});
+$('auto').onclick=()=>{const f=A.f,m=M.find(x=>x.id===MAP[f.id]);let best=0,ba=1e9;const mesh=TW.decode(m);for(let d=-25;d<=25;d+=.25){const r=d*Math.PI/180,c=Math.cos(r),s=Math.sin(r);let a0=1e9,a1=-1e9,b0=1e9,b1=-1e9;for(let i=0;i<mesh.pos.length;i+=3){const x=mesh.pos[i]*c+mesh.pos[i+2]*s,z=-mesh.pos[i]*s+mesh.pos[i+2]*c;if(x<a0)a0=x;if(x>a1)a1=x;if(z<b0)b0=z;if(z>b1)b1=z}const ar=(a1-a0)*(b1-b0);if(ar<ba){ba=ar;best=d}}$('Y').value=best;analyze()};
+addEventListener('resize',()=>{if(A){size();draw()}});analyze();
+</script>

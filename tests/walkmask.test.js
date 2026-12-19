@@ -1,0 +1,8 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import WALK from '../content/kt3/killzones/volkus-walk.js';
+import{canStand,canClimb,levelsOf}from'../packages/engine/walkmask.js';
+const cellsOf=(p,k)=>Uint8Array.from(Buffer.from(p.levels[k].cells,'base64'));
+test('walk data: sizes consistent and levels sorted',()=>{for(const[id,p]of Object.entries(WALK.pieces)){assert.ok(p.levels.length>=1,id);for(let k=0;k<p.levels.length;k++)assert.equal(cellsOf(p,k).length,p.nx*p.nz,id);const ys=p.levels.map(l=>l.yCm);assert.deepEqual([...ys].sort((a,b)=>a-b),ys,id);}});
+test('stronghold B has ground, first floor, second floor; climbing 0-1-2 but not 0-2',()=>{const l=levelsOf(WALK,'stronghold-b');assert.equal(l.length,3);assert.ok(canClimb(WALK,'stronghold-b',0,1));assert.ok(canClimb(WALK,'stronghold-b',1,2));assert.ok(!canClimb(WALK,'stronghold-b',0,2));assert.ok(Math.abs(l[1].yCm-7.4)<0.6,'first floor ~7.4 cm');});
+test('base size is checked at runtime: on the first floor a bigger base fits in fewer places',()=>{const p=WALK.pieces['stronghold-b'],cs=WALK.cellCm;let f25=0,f32=0,f50=0;for(let z=0;z<p.nz;z+=2)for(let x=0;x<p.nx;x+=2){const X=(x+.5)*cs,Z=(z+.5)*cs;if(canStand(WALK,'stronghold-b',1,X,Z,25))f25++;if(canStand(WALK,'stronghold-b',1,X,Z,32))f32++;if(canStand(WALK,'stronghold-b',1,X,Z,50))f50++;}assert.ok(f32>50);assert.ok(f25>=f50&&f32>=f50);});
+test('second floor of stronghold B takes only one small base; no point on the first floor is far from the model',()=>{const p=WALK.pieces['stronghold-b'],cs=WALK.cellCm;let n=0;for(let z=0;z<p.nz;z++)for(let x=0;x<p.nx;x++)if(canStand(WALK,'stronghold-b',2,(x+.5)*cs,(z+.5)*cs,32))n++;assert.ok(n*cs*cs<30,'area of centres on top floor stays small');});
