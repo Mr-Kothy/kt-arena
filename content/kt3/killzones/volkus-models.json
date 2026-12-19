@@ -1,5 +1,5 @@
 {
- "note": "Assignment and orientation of kit pieces A-N (official manual) to decimated OBJ models M1-M14, confirmed by the project owner 2026-12-17. Every model is used exactly once. y = yaw in degrees.",
+ "note": "Assignment and orientation of kit pieces A-N (official manual) to decimated OBJ models M1-M14, confirmed by the project owner 2026-12-17. Every model is used exactly once. y = yaw in degrees. C corrected to -0.5 on 2026-12-19 (wall angle measured from the OBJ).",
  "slots": {
   "A": {
    "m": "M1",
@@ -18,7 +18,7 @@
   "C": {
    "m": "M9",
    "r": 0,
-   "y": 2.5,
+   "y": -0.5,
    "p": 0,
    "q": 0
   },
