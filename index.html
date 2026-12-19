@@ -903,6 +903,14 @@ function canStand(data, pieceId, k, xCm, zCm, baseMM, heightMM = 0, o = {}) {
   }
   return tot > 0 && n / tot >= need;
 }
+const dcache = new WeakMap();
+// Is (xCm,zCm) a door cell of level k? Doors are painted per level (local/terrain-doors.html) and stored as an optional 'door' mask.
+function doorAt(data, pieceId, k, xCm, zCm) {
+  const p = data.pieces[pieceId], L = p && p.levels[k]; if (!L || !L.door) return false;
+  let c = dcache.get(L); if (!c) dcache.set(L, c = b64(L.door));
+  const ix = Math.floor(xCm / data.cellCm), iz = Math.floor(zCm / data.cellCm);
+  return ix >= 0 && iz >= 0 && ix < p.nx && iz < p.nz && c[iz * p.nx + ix] === 1;
+}
 // Can an operative climb from level a to level b of the same piece (within 1" horizontally and 3" vertically, with the model tolerance)?
 const canClimb = (data, pieceId, a, b) => !!data.pieces[pieceId]?.links.some((l) => l.from === a && l.to === b);
 const levelsOf = (data, pieceId) => (data.pieces[pieceId]?.levels || []).map((l, i) => ({ index: i, yCm: l.yCm }));
@@ -939,6 +947,11 @@ function standOptions(walk, places, x, y, baseMM, heightMM = 0, o = {}) {
   const options = ground ? [{ piece: null, level: 0, yCm: 0 }, ...upper] : upper;
   return { onPiece: near, options };
 }
+// Is the point a door cell of the floor the base stands on (option o)? The table counts as the ground level of every piece.
+function inDoor(walk, places, x, y, o) {
+  for (const pl of places) { if (o.piece !== null && o.piece !== pl.id) continue; const [X, Z] = toPieceCm(pl, x, y); if (doorAt(walk, pl.id, o.piece === null ? 0 : o.level, X, Z)) return true; }
+  return false;
+}
 // Can a base step from one standing option to the next? Same surface, or a climb/drop link of the piece (directional; the table counts as level 0).
 function canStep(walk, a, b) {
   if (a.piece === b.piece && a.level === b.level) return true;
@@ -954,11 +967,13 @@ const INCH_CM = 2.54, STEP = 0.25, key = (o) => (o.piece || '') + '#' + o.level;
 const samples = (from, path) => { const out = []; let p = from; for (const q of path) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.ceil(L / STEP)); for (let i = 1; i <= n; i++) out.push([p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n]); p = q; } return out; };
 const stepCost = (a, b) => { const dy = (b.yCm - a.yCm) / INCH_CM; return dy > 1e-6 ? Math.ceil(Math.max(2, dy) - 1e-9) : dy < -1e-6 ? Math.ceil(Math.max(0, -dy - 2) - 1e-9) || 0 : 0; };
 // start: the floor the operative stands on ({piece,level,yCm}; null = table). Returns {ok, extra, end} or {ok:false, reason, at}.
+// Each new door entered (from a non-door cell) costs 1 more (Accessible terrain); a door is only a door on its own floor.
 function routeWalk(walk, places, from, path, start, baseMM, heightMM = 0, o = {}) {
-  let cur = new Map([[key(start || { piece: null, level: 0 }), { o: start || { piece: null, level: 0, yCm: 0 }, c: 0 }]]);
+  const s0 = start || { piece: null, level: 0, yCm: 0 }, d0 = inDoor(walk, places, from[0], from[1], s0);
+  let cur = new Map([[key(s0) + (d0 ? 'D' : ''), { o: s0, c: 0, d: d0 }]]);
   for (const pt of samples(from, path)) {
     const opts = standOptions(walk, places, pt[0], pt[1], baseMM, heightMM, o).options, nxt = new Map();
-    for (const q of opts) for (const { o: p, c } of cur.values()) { if (!canStep(walk, p, q)) continue; const cc = c + stepCost(p, q), k = key(q), e = nxt.get(k); if (!e || cc < e.c) nxt.set(k, { o: q, c: cc }); }
+    for (const q of opts) { const d = inDoor(walk, places, pt[0], pt[1], q); for (const { o: p, c, d: pd } of cur.values()) { if (!canStep(walk, p, q)) continue; const cc = c + stepCost(p, q) + (d && !pd ? 1 : 0), k = key(q) + (d ? 'D' : ''), e = nxt.get(k); if (!e || cc < e.c) nxt.set(k, { o: q, c: cc, d }); } }
     if (!nxt.size) return { ok: false, reason: opts.length ? 'no climb link' : 'no floor', at: pt };
     cur = nxt;
   }
