@@ -31,8 +31,11 @@ export function standOptions(walk, places, x, y, baseMM, heightMM = 0, o = {}) {
   const options = ground ? [{ piece: null, level: 0, yCm: 0 }, ...upper] : upper;
   return { onPiece: near, options };
 }
-// Can a base move from one standing option to another (same surface or a climb link on the same piece)?
+// Can a base step from one standing option to the next? Same surface, or a climb/drop link of the piece (directional; the table counts as level 0).
 export function canStep(walk, a, b) {
-  if (a.piece === b.piece) return a.piece === null || a.level === b.level || canClimb(walk, a.piece, a.level, b.level) || canClimb(walk, a.piece, b.level, a.level);
+  if (a.piece === b.piece && a.level === b.level) return true;
+  if (a.piece === b.piece) return a.piece !== null && canClimb(walk, a.piece, a.level, b.level);
+  if (a.piece === null) return canClimb(walk, b.piece, 0, b.level);
+  if (b.piece === null) return canClimb(walk, a.piece, a.level, 0);
   return false;
 }

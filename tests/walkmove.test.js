@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import{walkPlacements}from'../packages/engine/walkgeo.js';
+import{routeWalk,stepCost}from'../packages/engine/walkmove.js';
+const cs=0.2032,n=50,core=(x,z)=>x>=15&&x<35&&z>=15&&z<35,mk=(f)=>Buffer.from(Uint8Array.from({length:n*n},(_,i)=>f(i%n,(i/n)|0))).toString('base64');
+const mkWalk=(links)=>({cellCm:cs,pieces:{blk:{footprintCm:[n*cs,n*cs],heightCm:10,nx:n,nz:n,levels:[{yCm:0,cells:mk((x,z)=>core(x,z)?255:254)},{yCm:5,cells:mk((x,z)=>core(x,z)?100:255)}],links}}});
+const W=mkWalk([{from:0,to:1,dyCm:5},{from:1,to:0,dyCm:-5}]),P=walkPlacements(W,[{id:'blk',x:10,y:8,rot:0}]),T={piece:null,level:0,yCm:0};
+test('walking on the open table costs nothing extra',()=>{const r=routeWalk(W,P,[3,3],[[6,3]],T,25);assert.ok(r.ok&&r.extra===0&&r.end.piece===null);});
+test('stepping from the table onto the first floor costs the climb (at least 2) and ends on it',()=>{const r=routeWalk(W,P,[10-3,8],[[10,8]],T,25);assert.ok(r.ok,JSON.stringify(r));assert.equal(r.extra,2);assert.equal(r.end.level,1);});
+test('and back down: a 5 cm drop is free of charge',()=>{const r=routeWalk(W,P,[10,8],[[7,8]],{piece:'blk',level:1,yCm:5},25);assert.ok(r.ok,JSON.stringify(r));assert.equal(r.extra,0);assert.equal(r.end.piece,null);});
+test('without a climb link the first floor cannot be entered',()=>{const W0=mkWalk([]),P0=walkPlacements(W0,[{id:'blk',x:10,y:8,rot:0}]);const r=routeWalk(W0,P0,[7,8],[[10,8]],T,25);assert.ok(!r.ok);assert.equal(r.reason,'no climb link');});
+test('a base too wide for the floor is refused, a point inside no floor too',()=>{const r=routeWalk(W,P,[7,8],[[10,8]],T,25),r2=routeWalk(W,P,[3,3],[[10,8]],T,100);assert.ok(r.ok);assert.ok(!r2.ok);});
+test('step cost rules: up at least 2 rounded up, down only beyond 2',()=>{const a={yCm:0},up=(h)=>stepCost(a,{yCm:h*2.54}),dn=(h)=>stepCost({yCm:h*2.54},a);assert.equal(up(1),2);assert.equal(up(2.9),3);assert.equal(dn(1.5),0);assert.equal(dn(3.4),2);});
