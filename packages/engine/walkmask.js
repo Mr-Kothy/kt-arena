@@ -1,7 +1,8 @@
 // Walkable-floor lookup for terrain pieces (data from tools/build-walkmasks.mjs). Base-independent: the base size is checked here.
 // Piece frame: x,z in cm from the minimum corner of the fitted model footprint; levels are the floors of the piece (index into piece.levels).
 const cache = new WeakMap();
-function cellsOf(piece, k) { let c = cache.get(piece); if (!c) cache.set(piece, c = []); if (!c[k]) c[k] = Uint8Array.from(Buffer.from(piece.levels[k].cells, 'base64')); return c[k]; }
+const b64 = (s) => (typeof Buffer !== 'undefined' ? Uint8Array.from(Buffer.from(s, 'base64')) : Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
+function cellsOf(piece, k) { let c = cache.get(piece); if (!c) cache.set(piece, c = []); if (!c[k]) c[k] = b64(piece.levels[k].cells); return c[k]; }
 // Can the centre of a base of baseMM stand at (xCm,zCm) on level k? At least (1 - overhang) of the base area must rest on floor
 // (default overhang 0.5, tuned against hand-painted masks). Bases up to 50 mm may go under Ceiling terrain whatever the figure's height;
 // bigger ones need the figure to fit (heightMM minus tolMM).

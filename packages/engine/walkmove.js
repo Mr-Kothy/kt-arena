@@ -1,9 +1,9 @@
 // Moving a base through terrain pieces that have floors (walkgeo.js): the path is sampled and every sample must be standable;
 // changing floor needs a climb link. Returns the cheapest vertical cost (up: at least 2", rounded up; down: the first 2" are free) and the end floor.
 import { standOptions, canStep } from './walkgeo.js';
-const CM = 2.54, STEP = 0.25, key = (o) => (o.piece || '') + '#' + o.level;
+const INCH_CM = 2.54, STEP = 0.25, key = (o) => (o.piece || '') + '#' + o.level;
 const samples = (from, path) => { const out = []; let p = from; for (const q of path) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.ceil(L / STEP)); for (let i = 1; i <= n; i++) out.push([p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n]); p = q; } return out; };
-export const stepCost = (a, b) => { const dy = (b.yCm - a.yCm) / CM; return dy > 1e-6 ? Math.ceil(Math.max(2, dy) - 1e-9) : dy < -1e-6 ? Math.ceil(Math.max(0, -dy - 2) - 1e-9) || 0 : 0; };
+export const stepCost = (a, b) => { const dy = (b.yCm - a.yCm) / INCH_CM; return dy > 1e-6 ? Math.ceil(Math.max(2, dy) - 1e-9) : dy < -1e-6 ? Math.ceil(Math.max(0, -dy - 2) - 1e-9) || 0 : 0; };
 // start: the floor the operative stands on ({piece,level,yCm}; null = table). Returns {ok, extra, end} or {ok:false, reason, at}.
 export function routeWalk(walk, places, from, path, start, baseMM, heightMM = 0, o = {}) {
   let cur = new Map([[key(start || { piece: null, level: 0 }), { o: start || { piece: null, level: 0, yCm: 0 }, c: 0 }]]);
