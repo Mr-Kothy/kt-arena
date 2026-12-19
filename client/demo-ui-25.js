@@ -54,21 +54,21 @@ const ps=Object.keys(S.cp).filter(p=>(S.teams||{})[p]&&TEAMDEFS[S.teams[p]]),cur
 for(const q of ps){const b=btn(q,()=>{pv=q;ployRefresh();},'');b.classList.toggle('on',q===p);b.style.borderLeftColor=ownC(q);dph.appendChild(b);}
 dph.appendChild(E('span','',teamName(p)));dph.appendChild(E('span','cpn','CP '+S.cp[p]));
 const team=S.teams[p],T=TEAMDEFS[team],L=legalActions(S,geo),used=(S.gam.used[p]||[]);
-const sect=(title,ids,strat)=>{dpb.appendChild(E('h4','',title));for(const id of ids){const cost=strat?((PLOY_DEFS[id]||{}).cost??1):(()=>{try{return ffCost(S,p,id);}catch(e){return 1;}})();
+const sect=(title,ids,strat,cls)=>{const sec=E('div','psec '+(cls||''));dpb.appendChild(sec);sec.appendChild(E('h4','',title));const row=E('div','pcs');sec.appendChild(row);for(const id of ids){const cost=strat?((PLOY_DEFS[id]||{}).cost??1):(()=>{try{return ffCost(S,p,id);}catch(e){return 1;}})();
 const acts=L.filter(a=>a.player===p&&((strat&&a.type==='useGambit'&&a.gambit===id)||(!strat&&a.type==='ploy'&&a.ploy===id)));
 const isUsed=used.includes(id),todo=!strat&&typeof FF_PLOYS!=='undefined'&&FF_PLOYS[id]&&FF_PLOYS[id].todo;
-const card=E('div','pl'+((!acts.length&&(isUsed||todo))?' dim':''));const n=E('div','n');n.appendChild(E('span','',nm2(id)));n.appendChild(E('i','',cost+' CP'));card.appendChild(n);
+const card=E('div','pl'+((!acts.length&&(isUsed||todo))?' dim':''));const n=E('div','n');n.appendChild(E('span','',nm2(id)));n.appendChild(E('i','',(strat&&cost===0)?'AUTO':cost+' CP'));card.appendChild(n);if(strat&&PLOY_DEFS[id]&&PLOY_DEFS[id].faction)card.classList.add('fac');if(acts.length)card.classList.add('use');
 const d=ds2(id)||((TIPS_G(id))||'');card.appendChild(E('div','d',d));
 let status='';
 if(acts.length){for(const a of acts){const b=btn(acts.length>1?(a.orator&&S.operatives[a.orator]?S.operatives[a.orator].name:(a.use||a.replace||T2('Použít','Use'))):T2('Použít','Use'),()=>doApply(a),'pri');card.appendChild(b);}}
 else if(isUsed)status=loc('ploy.r.used');else if(todo)status=loc('ploy.r.todo');else if(S.cp[p]<cost)status=loc('ploy.r.cp');
 else if(strat)status=S.phase==='strategy'?(S.turn===p?T2('teď nelze použít','not usable right now'):T2('čeká na soupeře','waiting for the opponent')):T2('jen ve fázi Strategy','Strategy phase only');
 else status=T2('nabídne se ve správný okamžik','offered at the right moment');
-if(status)card.appendChild(E('div','s',status));dpb.appendChild(card);}};
+if(status)card.appendChild(E('div','s',status));row.appendChild(card);}};
 const gl=TEAM_GAMBITS[team]||[],isF=id=>!!(PLOY_DEFS[id]&&PLOY_DEFS[id].faction);
-sect(T2('Strategy ploys','Strategy ploys'),gl.filter(id=>!isF(id)),true);
-sect(T2('Firefight ploys','Firefight ploys'),T.firefightPloys||[],false);
-if(gl.some(isF))sect(T2('Frakční gambit (není ploy)','Faction gambit (not a ploy)'),gl.filter(isF),true);}
+sect(T2('Strategy ploys','Strategy ploys'),gl.filter(id=>!isF(id)),true,'s-strat');
+sect(T2('Firefight ploys','Firefight ploys'),T.firefightPloys||[],false,'s-ff');
+if(gl.some(isF))sect(T2('Franční gambit','Faction gambit'),gl.filter(isF),true,'s-fac');}
 const TIPS_G=id=>{const t=window.__ui12&&window.__ui12.TIPS&&window.__ui12.TIPS[id];return t?t.cs:'';};
 window.__ui25={topBar3,ployRefresh,dr};
 }
