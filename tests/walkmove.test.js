@@ -18,7 +18,7 @@ test('door cells: walking through a door costs 1 more, once; the same corridor w
   const r=routeWalk(w,p,[8.2,8.04],[[11.8,8.04]],T,25);assert.ok(r.ok,JSON.stringify(r));assert.equal(r.extra,extra);assert.equal(r.end.piece,null);}
  const w=mkD(true),p=walkPlacements(w,[{id:'blk',x:10,y:8,rot:0}]);const o=routeWalk(w,p,[8.2,7.5],[[11.8,7.5]],T,25);assert.ok(o.ok&&o.extra===2,'beside the door there is no passage on the ground, only the climb over the top');});
 test('a wall one cell thick cannot be hopped over between samples',()=>{
- const c=mk((x,z)=>x===25?255:254),w={cellCm:cs,pieces:{thin:{footprintCm:[n*cs,n*cs],heightCm:3,nx:n,nz:n,levels:[{yCm:0,cells:c}],links:[]}}},p=walkPlacements(w,[{id:'thin',x:10,y:8,rot:0}]);
+ const c=mk((x,z)=>x===25?255:254),w={cellCm:cs,pieces:{thin:{footprintCm:[n*cs,n*cs],heightCm:3,nx:n,nz:n,levels:[{yCm:0,cells:c},{yCm:5,cells:mk(()=>255)}],links:[]}}},p=walkPlacements(w,[{id:'thin',x:10,y:8,rot:0}]);
  assert.ok(!routeWalk(w,p,[8.95,8],[[11.05,8]],T,25).ok,'the path crosses the wall cell');
  assert.ok(!routeWalk(w,p,[8.95,7],[[11.05,7]],T,25).ok,'also at another height of the wall');
  assert.ok(routeWalk(w,p,[8.95,8],[[9.8,8]],T,25).ok,'same side is fine');});
