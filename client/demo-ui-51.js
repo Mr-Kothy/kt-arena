@@ -1,12 +1,12 @@
 let KT_WANT=null; // floor the player picked as the end of a move ({piece,level}) or null
 // Orientation fix: large ruin C was shown about 3 degrees off (wall angle measured from the OBJ is -0.5, the old default was 2.5).
 try{if(MAP&&MAP.C&&MAP.C.y===2.5){MAP.C.y=-0.5;saveMap();omCache.clear();dirty=true;}}catch(e){}
-// Walkable buildings (opt-in: add ?walk=1 to the address). Moves and deployments then use the floors of strongholds and large/small ruins
+// Walkable buildings (default; add ?walk=0 to the address to switch off). Moves and deployments then use the floors of strongholds and large/small ruins
 // (engine: createWalkGeo) and the move ghost finds its path over floors and through doors (createWalkNav).
-// With ?walk=1&vis=3d visibility between operatives is a 3D line of sight through the pieces (needs content/kt3/killzones/volkus-vis.js).
+// Visibility between operatives is a 3D line of sight through the pieces (needs content/kt3/killzones/volkus-vis.js, built by tools/build-demo.mjs); ?vis=2d switches it off.
 {
-const on=()=>{try{return new URLSearchParams(location.search).get('walk')==='1';}catch(e){return false;}};
-const vo=()=>{try{return new URLSearchParams(location.search).get('vis')==='3d'&&typeof VOLKUS_VIS!=='undefined'&&!!VOLKUS_VIS;}catch(e){return false;}};
+const on=()=>{try{return new URLSearchParams(location.search).get('walk')!=='0';}catch(e){return true;}};
+const vo=()=>{try{return new URLSearchParams(location.search).get('vis')!=='2d'&&typeof VOLKUS_VIS!=='undefined'&&!!VOLKUS_VIS;}catch(e){return false;}};
 const wrap=()=>{if(!on()||typeof WALKENG==='undefined'||typeof VOLKUS_WALK==='undefined')return;
 const ex=(S&&S.eq&&S.eq.terrain)||[],t=[...TERRAIN,...ex];geo=WALKENG.createWalkGeo(t,{board:BOARD,escape:gameKind==='joint'&&JM===3?{owner:'A'}:undefined},VOLKUS_WALK,LAYOUT,vo()?VOLKUS_VIS:null);};
 const _rb=rebuild,_sg=syncGeo,_pw=pfWorld,_pn=pfNav;
