@@ -1,0 +1,66 @@
+// Grid navigation over floors (used when buildings are enterable): Dijkstra on a 0.25" grid per standing option (table / floor of a piece),
+// then straight-line simplification so the path has few segments. W = world of pfWorld (bounds, start, r, rt, polys, circles) without the walkable pieces.
+import { inPoly, ptPoly } from './geo2d.js';
+import { standOptions, canStep, inDoor } from './walkgeo.js';
+import { routeWalk, stepCost } from './walkmove.js';
+const G = 0.25, EPS = 1e-6, okey = (o) => (o.piece || '') + '#' + o.level;
+const segPt = (p, q, c) => { const dx = q[0] - p[0], dy = q[1] - p[1], L = dx * dx + dy * dy; let t = L ? ((c[0] - p[0]) * dx + (c[1] - p[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] + dx * t - c[0], p[1] + dy * t - c[1]); };
+const xs = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+const crosses = (a, b, c, d) => { const d1 = xs(a, b, c), d2 = xs(a, b, d), d3 = xs(c, d, a), d4 = xs(c, d, b); return d1 * d2 < 0 && d3 * d4 < 0; };
+const segSeg = (a, b, c, d) => (crosses(a, b, c, d) ? 0 : Math.min(segPt(a, b, c), segPt(a, b, d), segPt(c, d, a), segPt(c, d, b)));
+const segPoly = (p, q, P) => { if (inPoly(p, P) || inPoly(q, P)) return 0; let m = Infinity; for (let i = 0; i < P.length; i++) m = Math.min(m, segSeg(p, q, P[i], P[(i + 1) % P.length])); return m; };
+const okPoint = (W, p) => p[0] >= W.bounds.x0 - EPS && p[0] <= W.bounds.x1 + EPS && p[1] >= W.bounds.y0 - EPS && p[1] <= W.bounds.y1 + EPS && W.polys.every((P) => !inPoly(p, P) && ptPoly(p, P) >= W.rt - EPS) && W.circles.every((C) => !C.enemy || Math.hypot(p[0] - C.c[0], p[1] - C.c[1]) >= C.r + W.r - EPS);
+const clearSeg = (W, p, q) => W.polys.every((P) => segPoly(p, q, P) >= W.rt - EPS) && W.circles.every((C) => !C.enemy || segPt(p, q, C.c) >= C.r + W.r - EPS);
+class Heap { constructor() { this.a = []; } get size() { return this.a.length; }
+  push(x) { const a = this.a; a.push(x); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (a[p].c <= a[i].c) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
+  pop() { const a = this.a, top = a[0], last = a.pop(); if (a.length) { a[0] = last; let i = 0; for (;;) { let l = 2 * i + 1, r = l + 1, m = i; if (l < a.length && a[l].c < a[m].c) m = l; if (r < a.length && a[r].c < a[m].c) m = r; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return top; } }
+// start: the floor of the operative ({piece,level,yCm}); cap: largest cost to explore (inches).
+export function createWalkNav(walk, places, W, baseMM, heightMM, start, cap) {
+  const pos = (i, j) => [W.start[0] + i * G, W.start[1] + j * G], ncache = new Map();
+  const optsAt = (i, j) => { const k = i + ',' + j; let v = ncache.get(k); if (v === undefined) { const p = pos(i, j); v = okPoint(W, p) ? standOptions(walk, places, p[0], p[1], baseMM, heightMM) : null; ncache.set(k, v); } return v; };
+  const states = new Map(), byCell = new Map(), heap = new Heap();
+  const add = (i, j, o, d, c, ex, prev) => { const k = i + ',' + j + ',' + okey(o) + (d ? 'D' : ''), e = states.get(k); if (e && e.c <= c) return; const s = { i, j, o, d, c, ex, prev, k }; states.set(k, s); const cl = i + ',' + j; if (!byCell.has(cl)) byCell.set(cl, []); const arr = byCell.get(cl), at = arr.findIndex((x) => x.k === k); if (at >= 0) arr[at] = s; else arr.push(s); heap.push(s); };
+  add(0, 0, start, inDoor(walk, places, W.start[0], W.start[1], start), 0, 0, null);
+  const dirs = []; for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) if (di || dj) dirs.push([di, dj, G * Math.hypot(di, dj)]);
+  while (heap.size) {
+    const s = heap.pop(); if (states.get(s.k) !== s) continue; if (s.c > cap) break;
+    const pa = pos(s.i, s.j), here = optsAt(s.i, s.j);
+    for (const [di, dj, len] of dirs) {
+      const ni = s.i + di, nj = s.j + dj, no = optsAt(ni, nj); if (!no || !no.options.length) continue;
+      const pb = pos(ni, nj); if (!clearSeg(W, pa, pb)) continue;
+      const near = no.onPiece || (here && here.onPiece), mid = near ? standOptions(walk, places, (pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, baseMM, heightMM).options.map(okey) : null;
+      for (const q of no.options) {
+        if (!canStep(walk, s.o, q)) continue; if (mid && !mid.includes(okey(q)) && !mid.includes(okey(s.o))) continue;
+        const d = inDoor(walk, places, pb[0], pb[1], q), extra = stepCost(s.o, q) + (d && !s.d ? 1 : 0), c = s.c + len + extra; if (c > cap) continue;
+        add(ni, nj, q, d, c, s.ex + extra, s);
+      }
+    }
+  }
+  const chainOf = (s, tail) => { const N = []; for (let x = s; x; x = x.prev) N.push({ p: pos(x.i, x.j), o: x.o, ex: x.ex }); N.reverse(); if (tail) N.push(tail); return N; };
+  const segOk = (a, b) => { if (!clearSeg(W, a.p, b.p)) return false; const r = routeWalk(walk, places, a.p, [b.p], a.o, baseMM, heightMM); return r.ok && okey(r.end) === okey(a.o) && r.extra === b.ex - a.ex; };
+  function simplify(N) {
+    const out = []; let a = 0;
+    while (a < N.length) {
+      let b = a; while (b + 1 < N.length && okey(N[b + 1].o) === okey(N[a].o)) b++;
+      if (a > 0) out.push(N[a].p);
+      let i = a; while (i < b) { let j = b; for (; j > i + 1; j--) if (segOk(N[i], N[j])) break; out.push(N[j].p); i = j; }
+      a = b + 1;
+    }
+    return out.filter((p, k) => !k || Math.hypot(p[0] - out[k - 1][0], p[1] - out[k - 1][1]) > 1e-9);
+  }
+  return {
+    states,
+    query(q) {
+      const qi = Math.round((q[0] - W.start[0]) / G), qj = Math.round((q[1] - W.start[1]) / G), oq = okPoint(W, q) ? standOptions(walk, places, q[0], q[1], baseMM, heightMM).options : [];
+      let best = null;
+      for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const s of byCell.get((qi + di) + ',' + (qj + dj)) || []) {
+        const p = pos(s.i, s.j), dist = Math.hypot(q[0] - p[0], q[1] - p[1]); if (dist > 2 * G || !clearSeg(W, p, q)) continue;
+        for (const o of oq) { if (!canStep(walk, s.o, o)) continue; const d = inDoor(walk, places, q[0], q[1], o), extra = stepCost(s.o, o) + (d && !s.d ? 1 : 0), c = s.c + dist + extra; if (!best || c < best.c) best = { c, s, tail: { p: q, o, ex: s.ex + extra } }; }
+      }
+      if (best) return { path: simplify(chainOf(best.s, best.tail)), cost: best.c };
+      let bs = null, bv = Infinity;
+      for (const s of states.values()) { const p = pos(s.i, s.j), v = Math.hypot(p[0] - q[0], p[1] - q[1]) + s.c * 0.1; if (v < bv && (s.i || s.j)) { bv = v; bs = s; } }
+      return bs ? { path: simplify(chainOf(bs)), cost: bs.c, partial: true } : null;
+    },
+  };
+}

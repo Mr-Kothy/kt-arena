@@ -4,6 +4,7 @@
 import { createGeo } from './geo2d.js';
 import { walkPlacements, standOptions } from './walkgeo.js';
 import { routeWalk } from './walkmove.js';
+const MM = 25.4;
 export function createWalkGeo(terrain, opts, walk, layout) {
   const places = walkPlacements(walk, layout), ids = new Set(places.map((p) => p.id));
   const geo = createGeo(terrain.map((t) => (ids.has(t.id) ? { ...t, standable: true } : t)), opts);
@@ -28,5 +29,5 @@ export function createWalkGeo(terrain, opts, walk, layout) {
     const a = s.operatives[id], o = standOptions(walk, places, x, y, a.baseMm, a.heightMm || 0).options;
     return o.some((q) => q.piece === null) ? { ...base, lv: null } : { ok: false, reason: 'blocked by terrain' };
   };
-  return { ...geo, validateMove, validateDeploy, walk, places };
+  return { ...geo, validateMove, validateDeploy, walk, places, startFloor: startOf };
 }
