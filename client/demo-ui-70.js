@@ -3,7 +3,9 @@
 // The reach of the rays is drawn as a visibility area (green; the rest of the board red) with thin rays, cut at the camera's near plane (window.__ktClip from demo-ui-72). Every other operative gets a label:
 // seen or not, distance, cover, obscured, valid target (and why not). While the move reach of the active operative is shown (demo-ui-73) only the labels are drawn; once a place is picked (drag or click) everything
 // is shown from the new place, recomputed about 7 times a second.
-{
+// Build 87: the whole file runs in a function scope. Before, it was a plain block, and its function draw(B) was copied into the global name draw (a sloppy-mode rule), which replaced the core draw() that
+// renderMain calls without arguments; render then failed with "undefined is not an object (evaluating 'B.eye')" and the rest of the screen (panels, End activation) was not drawn.
+(()=>{
 let on=true,vid=null,pOp=null,pFoe=null,cur=null,done=null,info=null,lastCalc=0;
 const FULL=720,FAST=180;
 const css=document.createElement('style');css.textContent='#visBtn{position:fixed;left:12px;top:112px;z-index:36;width:auto!important;padding:6px 12px;display:none;font-size:14px}';document.head.appendChild(css);
@@ -51,7 +53,7 @@ function labels(V){const t=performance.now();if(info&&info.id===V.o.id&&(info.k=
   list.push({t:tg,vis,lines});}
  info={id:V.o.id,k:V.key,t,list};return list;}
 function text(s,x,y,col){cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(s,x,y);cx.fillStyle=col;cx.fillText(s,x,y);}
-function draw(B){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)return;const vo=V.vo,lift=q=>(typeof opLift==='function'?opLift(q):0),K=window.__ktClip;
+function drawVis(B){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)return;const vo=V.vo,lift=q=>(typeof opLift==='function'?opLift(q):0),K=window.__ktClip;
  if(done&&done.id===V.o.id&&K&&!window.__ktReachShown){const n=done.n,ox=done.ox,oy=done.oy,z0=0.03,O=[ox,oy,z0],Pp=[],Ep=[];
   for(let i=0;i<n;i++){const th=i*2*Math.PI/n,c=Math.cos(th),s=Math.sin(th);Pp.push([ox+c*done.d[i],oy+s*done.d[i],z0]);Ep.push([ox+c*done.m[i],oy+s*done.m[i],z0]);}
   cx.save();
@@ -65,5 +67,5 @@ function draw(B){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)return;
  for(const it of labels(V)){const tg=it.t,z=lift(tg),pr=tg.baseMm/2/25.4,pts=ringPts(tg.pos.x,tg.pos.y,pr+0.12,B,0.06+z);cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.strokeStyle=it.vis?'#6f6':'#f66';cx.lineWidth=2;cx.stroke();
   const base=proj([tg.pos.x,tg.pos.y,opH(tg)+z+0.5],B);if(base[2]<0.4)continue;let y=base[1]-it.lines.length*14+8;for(const[s,c]of it.lines){text(s,base[0],y,c);y+=14;}}
  cx.restore();}
-const _del=drawEqLabels;drawEqLabels=function(B){_del(B);try{draw(B);}catch(e){}};
-}
+const _del=drawEqLabels;drawEqLabels=function(B){_del(B);try{drawVis(B);}catch(e){}};
+})();
