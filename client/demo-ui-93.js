@@ -1,4 +1,4 @@
-// LADDER SPOTS IN THE GAME (build 121; build 122: new export of 20 Dec 2026, 22:08: stronghold A 8 spots, stronghold B 8 spots, large ruins unchanged; build 123: climbing moved into the engine). The ranges drawn in the tool "Pieces" (demo-ui-77, export volkus-ladder-spots.json) are kept here as SPOTS: per piece [level of the top, top line a, top line b, foot line a, foot line b], cm in the frame of the piece.
+// LADDER SPOTS IN THE GAME (build 121; build 122: new export of 20 Dec 2026, 22:08: stronghold A 8 spots, stronghold B 8 spots, large ruins unchanged; build 123: climbing moved into the engine; build 125: direction of the ladder from the spots). The ranges drawn in the tool "Pieces" (demo-ui-77, export volkus-ladder-spots.json) are kept here as SPOTS: per piece [level of the top, top line a, top line b, foot line a, foot line b], cm in the frame of the piece.
 // Meaning (as drawn): the FOOT line is the range of places where the standing ladder (its marker) may be, the TOP line is where its top rests, point for point (the same fraction along both lines). Pieces without spots (small ruins) keep the model rules of demo-ui-92.
 // 1) PLACING (eqCheck): near a piece that has spots (within 4 cm of its grid) a ladder may only stand ON a foot line (within 0.15 inch, the marker is shown snapped to the line when you place it, see eqGhost below), not anywhere along a wall;
 //    the other rules of the book stay: wholly in the territory, more than 2 inches from other ladders and from equipment terrain, and (new here, it was missing) MORE THAN 1 INCH FROM DOORS: the centre of the marker at least 1.26 inch (1 inch + half the width of the ladder, about 0.26 inch) from a door cell of the ground floor of the piece
@@ -7,6 +7,7 @@
 // 3) CLIMBING is in the engine (packages/engine/walkmove.js ladderHop and walknav.js ladderCells, build 123): a ladder with a top lets a base climb up when it starts within 1 inch of the ladder and lands on the level of the spot within 1 inch of the top, down the other way round;
 //    a ladder without a top (old markers, the test scenario of demo-ui-79) works as before (within 2.4 inches of the marker). It could not be wrapped here: the walk engine is one closure (WALKENG in tools/build-demo.mjs), only createWalkGeo, createWalkNav, obstacleHeight, vaultCost, standOptions, inDoor and canStep leave it.
 // 4) window.__ktLadSnap(q, state) (used by the test of demo-ui-78) gives the nearest allowed place on a foot line; window.__ktLadAttach(marker) puts the top into a marker placed by the test.
+// 5) DIRECTION (build 125): outN(spot, s) is the direction in which the ladder faces: perpendicular to the foot line, pointing from the top line to the foot line (the part of the vector top->foot that is not along the line). window.__ktLadDir(x, y) gives it for a point on a foot line (within 0.6 inch), used by the model of the ladder (demo-ui-94) and by the ghost.
 (()=>{
 const WK=typeof VOLKUS_WALK!=='undefined'?VOLKUS_WALK:null;if(!WK)return;
 const CELL=WK.cellCm||0.2032,IN=2.54,EQ_MR=20/25.4/2,TOL=0.15,DOOR=1.26;
@@ -26,6 +27,8 @@ function all(){let sig='';try{sig=JSON.stringify(LAYOUT.map(e=>[e.id,e.x,e.y,e.r
  sc={k:sig,v:out};return out;}
 function nearestFoot(q){let best=null;for(const sp of all()){const a=sp.F[0],b=sp.F[1],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1e-9;let t=((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L2;t=Math.max(0,Math.min(1,t));const P=[a[0]+dx*t,a[1]+dy*t],d=Math.hypot(q[0]-P[0],q[1]-P[1]);if(!best||d<best.d)best={d,P,s:t,sp};}return best;}
 const topAt=(sp,s)=>[sp.T[0][0]+(sp.T[1][0]-sp.T[0][0])*s,sp.T[0][1]+(sp.T[1][1]-sp.T[0][1])*s];
+function outN(sp,s){const top=topAt(sp,s),a=sp.F[0],b=sp.F[1],tx=b[0]-a[0],ty=b[1]-a[1],L=Math.hypot(tx,ty)||1,ux=tx/L,uy=ty/L,P=[a[0]+tx*s,a[1]+ty*s];let dx=P[0]-top[0],dy=P[1]-top[1];const dot=dx*ux+dy*uy;dx-=dot*ux;dy-=dot*uy;const l=Math.hypot(dx,dy);return l>1e-6?[dx/l,dy/l]:[uy,-ux];}
+window.__ktLadDir=(x,y)=>{try{const n=nearestFoot([x,y]);return n&&n.d<=0.6?outN(n.sp,n.s):null;}catch(e){return null;}};
 const b2u=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
 const dcache={};
 function nearDoor(sp,q){const L=WK.pieces[sp.id].levels[0];if(!L.door)return false;const p=WK.pieces[sp.id];let m=dcache[L.door];if(!m)m=dcache[L.door]=b2u(L.door);const [X,Z]=toCm(sp.pl,q[0],q[1]),cx=X/CELL,cz=Z/CELL,rc=Math.ceil(DOOR*IN/CELL),ix=Math.floor(cx),iz=Math.floor(cz);
@@ -47,10 +50,10 @@ eqCheck=function(s,p,type,x,y,rot,geo){
 function attach(m){const n=nearestFoot([m.x,m.y]);if(n&&n.d<=TOL){const t=topAt(n.sp,n.s);m.top=[+t[0].toFixed(3),+t[1].toFixed(3)];m.topLevel=n.sp.lv;}}
 window.__ktLadAttach=m=>{try{attach(m);}catch(e){}};
 const _ep=eqPlace;eqPlace=function(s,ev,a,geo){const n0=s.eq.markers.length,r=_ep(s,ev,a,geo);try{if(a.type==='placeItem')for(let i=n0;i<s.eq.markers.length;i++){const m=s.eq.markers[i];if(m.type==='ladder'&&!m.top)attach(m);}}catch(e){}return r;};
-window.__ktLadSnap=function(q,s){const n=nearestFoot(q);if(!n||n.d>3)return null;const sp=n.sp,top=topAt(sp,n.s),x=Math.round(n.P[0]*100)/100,y=Math.round(n.P[1]*100)/100,tx=sp.F[1][0]-sp.F[0][0],ty=sp.F[1][1]-sp.F[0][1],Lt=Math.hypot(tx,ty)||1,ox=n.P[0]-top[0],oy=n.P[1]-top[1],Lo=Math.hypot(ox,oy)||1;
+window.__ktLadSnap=function(q,s){const n=nearestFoot(q);if(!n||n.d>3)return null;const sp=n.sp,x=Math.round(n.P[0]*100)/100,y=Math.round(n.P[1]*100)/100,tx=sp.F[1][0]-sp.F[0][0],ty=sp.F[1][1]-sp.F[0][1],Lt=Math.hypot(tx,ty)||1,on=outN(sp,n.s);
  let r;try{r=eqCheck(s,x<15?'A':'B','ladder',x,y,0,geo);}catch(e){r={ok:false,reason:String(e&&e.message||e)};}
- return{ok:!!r.ok,reason:r.reason,x,y,t:[tx/Lt,ty/Lt],n:[ox/Lo,oy/Lo],against:r.against,snapped:true};};
+ return{ok:!!r.ok,reason:r.reason,x,y,t:[tx/Lt,ty/Lt],n:on,against:r.against,snapped:true};};
 // placing in the equipment step of the deployment: the ghost of a ladder snaps to the nearest foot line (within 3 inches)
 try{if(typeof eqGhost==='function'){const _g=eqGhost;eqGhost=function(q){try{if(S&&S.phase==='deploy'&&S.deploy.step==='equip'&&eqSel){const it=(S.eq.queue[S.deploy.cur]||[]).find(i=>i.id===eqSel);if(it&&it.type==='ladder'){const n=nearestFoot(q);if(n&&n.d<=3)q=[Math.round(n.P[0]*100)/100,Math.round(n.P[1]*100)/100];}}}catch(e){}return _g(q);};}}catch(e){}
-try{for(const L of['cs','en']){LOCA[L]=LOCA[L]||{};}Object.assign(LOCA.cs,{'err.door':'Žebřík musí být dál než 1″ od dveří','err.ladderSpot':'Žebřík lze postavit jen na vyznačené čáře'});Object.assign(LOCA.en,{'err.door':'A ladder must be more than 1″ from doors','err.ladderSpot':'A ladder can only stand on a marked line'});}catch(e){}
+try{for(const L of['cs','en']){LOCA[L]=LOCA[L]||{};}Object.assign(LOCA.cs,{'err.door':'\u017deb\u0159\u00edk mus\u00ed b\u00fdt d\u00e1l ne\u017e 1\u2033 od dve\u0159\u00ed','err.ladderSpot':'\u017deb\u0159\u00edk lze postavit jen na vyzna\u010den\u00e9 \u010d\u00e1\u0159e'});Object.assign(LOCA.en,{'err.door':'A ladder must be more than 1\u2033 from doors','err.ladderSpot':'A ladder can only stand on a marked line'});}catch(e){}
 })();
