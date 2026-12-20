@@ -139,7 +139,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=55;
+const KT_BUILD=56;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -3152,7 +3152,7 @@ for(const o of live){const[x,y]=P[o.id],r=o.baseMm/2/25.4;if(o.order==='engage')
 if(pend&&path.length){const o=S.operatives[pend.operativeId];cx.strokeStyle='#fff';cx.lineWidth=2;cx.setLineDash([6,4]);cx.beginPath();[[o.pos.x,o.pos.y],...path].forEach((p,i)=>{const q=proj([p[0],p[1],0.06],B);i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);});cx.stroke();cx.setLineDash([]);}
 fx=fx.filter(f=>now-f.t0<f.ttl);for(const f of fx){const k=(now-f.t0)/f.ttl,a=proj(f.a,B),b=proj(f.b,B);cx.strokeStyle=f.col;cx.globalAlpha=1-k;cx.lineWidth=3;cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(a[0]+(b[0]-a[0])*Math.min(1,k*3),a[1]+(b[1]-a[1])*Math.min(1,k*3));cx.stroke();cx.globalAlpha=1;}
 cx.textAlign='center';cx.font='bold 12px sans-serif';
-for(const o of live){const p=P[o.id],q=proj([p[0],p[1],p[2]+0.9],B),f=o.wounds/o.maxWounds;cx.fillStyle='#000';cx.fillRect(q[0]-16,q[1]-4,32,5);cx.fillStyle=f>0.5?'#5c5':f>0.25?'#ec4':'#e44';cx.fillRect(q[0]-15,q[1]-3,Math.max(0,30*f),3);cx.fillStyle='#fff';cx.fillText(o.name.slice(0,9)+' '+o.id,q[0],q[1]-8);}
+for(const o of live){const p=P[o.id],q=proj([p[0],p[1],p[2]+0.9],B),f=o.wounds/o.maxWounds;if(f<1){cx.fillStyle='#000';cx.fillRect(q[0]-16,q[1]-4,32,5);cx.fillStyle=f>0.5?'#5c5':f>0.25?'#ec4':'#e44';cx.fillRect(q[0]-15,q[1]-3,Math.max(0,30*f),3);}}
 }
 function draw(){dirty=true;}
 let lastT=0,bgSpin=true;
@@ -6618,6 +6618,26 @@ drawMove=function(B){const m=mdrag,g=m&&m.ghost,o=g&&S.operatives[m.id];
  let done=false;if(o&&g.ok&&g.plan&&geo.walk){try{done=draw2(B,m,o,g);}catch(e){console.error('draw2',e);}}
  if(!done)_dm(B);
  try{if(window.__kt63)window.__kt63.label(B,g);}catch(e){}};
+}
+
+// Operative models: (1) the automatic assignment (when a team library has loaded) matches a model to an operative also when the model name only contains the operative id
+// ("Sanctifier Miraculist", "Canoptek Reanimator", ids with several words). (2) The assignments and calibrations are also kept in the shared database (opmodels), so they survive
+// a cleared browser storage and follow you across devices; missing local entries are filled in from there at start.
+{
+const nameMatch=(m,id)=>{const parts=id.split('-');return(m.names||[]).concat([m.name||'']).some(n=>{const s=slugify(n);return s===id||s.startsWith(id+'-')||s.endsWith('-'+id)||s.includes('-'+id+'-')||(parts.length>1&&parts.every(t=>s.includes(t)));});};
+opDefaults=function(slug){const L=LIB[slug];if(!L||L.state!=='ready')return;const T=[SANCT,CANOP,BCLADE].find(t=>t.id===slug);if(!T)return;
+ for(const o of T.operatives){if(OPLIB[o.id])continue;const ids=L.list.filter(m=>m.tris>400&&nameMatch(m,o.id)).map(m=>m.id);if(ids.length){OPLIB[o.id]=ids.map(id=>slug+':'+id);opAutoSize(o.id,slug,ids[0]);}}saveOpLib();dirty=true;};
+for(const s of Object.keys(LIB))if(LIB[s].state==='ready')opDefaults(s);
+const url=()=>{try{return(window.__ktDb&&window.__ktDb.url())||'';}catch(e){return'';}};
+let last='',ready=false,busy=false;
+const snap=()=>JSON.stringify([OPLIB,OPCAL]);
+async function start(){const u=url();if(!u)return;try{const r=await fetch(u+'/opmodels.json');if(!r.ok)return;const db=await r.json();let ch=false;
+  if(db){for(const k in(db.lib||{}))if(OPLIB[k]===undefined){OPLIB[k]=db.lib[k];ch=true;}
+   for(const k in(db.cal||{})){const l=OPCAL[k],d=db.cal[k];if(!l||(l.hSet!==true&&d&&d.hSet===true)){OPCAL[k]=d;ch=true;}}}
+  if(ch){saveOpLib();saveOpCal();dirty=true;if(mode==='models')render();}ready=true;}catch(e){}}
+setTimeout(start,1500);
+setInterval(async()=>{if(!ready||busy)return;const s=snap();if(s===last)return;const u=url();if(!u)return;busy=true;
+ try{const r=await fetch(u+'/opmodels.json',{method:'PUT',body:JSON.stringify({t:Date.now(),lib:OPLIB,cal:OPCAL})});if(r.ok)last=s;}catch(e){}busy=false;},4000);
 }
 
 </script></html>
