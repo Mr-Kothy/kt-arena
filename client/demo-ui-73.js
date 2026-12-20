@@ -5,7 +5,6 @@
 //    (it ends in an enemy's control range: Charge; it starts in one: Fall Back; otherwise Reposition). The preview is an arc with the ring of the landing place; floors are chosen as in the normal move.
 {
 const F=window.__fly,K=()=>window.__ktClip;
-if(!F)return;
 let reachOn=true,rc=null,justExec=0,dn=null;
 const css=document.createElement('style');css.textContent='#reachBtn{position:fixed;left:12px;top:146px;z-index:36;width:auto!important;padding:6px 12px;display:none;font-size:14px}#ladderBtn{top:184px!important}';document.head.appendChild(css);
 const rb=document.createElement('button');rb.id='reachBtn';document.body.appendChild(rb);
