@@ -1,7 +1,6 @@
-// 1) Reach of a move for every operative: the active operative you have selected (and the one you drag) shows where it can get as a DISC WITH SECTORS (like the disc of a flier): Reposition (up to Move, green)
-//    and, around it, a ring for Dash (the next 3 inch beyond the Reposition circle, blue). The disc is cut into 72 sectors of 5 degrees; a sector is shortened only where the operative clearly cannot get as far
-//    (walls, terrain, enemies): a sector that reaches within 0.75 inch of the full radius counts as full, and the radii of neighbouring sectors are averaged, so the circle stays round and is not jagged.
-//    Charge is not shown. The sectors come from the same search as the move preview.
+// 1) Reach of a move for every operative: the active operative you have selected (and the one you drag) shows where it can get as ROUND DASHED CIRCLES, like the disc of a flier: Reposition (up to Move, green)
+//    and, around it, a ring for Dash (the next 3 inch beyond the Reposition circle, blue). The outlines are always full round circles. Where the operative clearly cannot get as far (walls, terrain, enemies; the search
+//    is cut into 72 sectors, smoothed, and a shortfall under 1 inch is ignored) the missing part of the ring is shaded in dark red. Charge is not shown. The sectors come from the same search as the move preview.
 //    A flier shows one disc of its Move instead. When a place has been picked (click preview) the reach disappears and the visibility from that place is shown instead (demo-ui-70). Button "Reach" switches it off.
 // 2) An operative with the fly rule always flies: dragging it (or clicking the target place and confirming with a second click) uses Fly Reposition / Fall Back / Charge, picked from the situation
 //    (it ends in an enemy's control range: Charge; it starts in one: Fall Back; otherwise Reposition). The preview is an arc with the ring of the landing place; floors are chosen as in the normal move.
@@ -17,7 +16,7 @@ const _r=render;render=function(){const r=_r.apply(this,arguments);try{rb.style.
 const lvZ=lv=>{try{const L=lv&&geo.walk&&geo.walk.pieces[lv.piece]&&geo.walk.pieces[lv.piece].levels[lv.level];return L?L.yCm/2.54:0;}catch(e){return 0;}};
 const activeSel=()=>{if(mode!=='game'||PG||!S||!S.operatives||S.phase!=='firefight'||!selOp||S.current!==selOp||S.fight||S.react||S.rally||S.blazePend||pend)return null;const o=S.operatives[selOp];return o&&!o.removed&&o.placed!==false?o:null;};
 const picked=()=>typeof clickPrev!=='undefined'&&clickPrev&&clickPrev.ghost;
-// ---- reach sectors ----
+// ---- reach circles ----
 function reachCells(nav,W,o){if(nav.__rc)return nav.__rc;const out=[];nav.__rc=out;const w=geo.walk;if(!nav.states||!W||!W.start)return out;
  const lim=F.range(o)+3,best=new Map();
  for(const s of nav.states.values()){if(s.c>lim+1e-9)continue;const op=s.o;let z=0,fk='T';
@@ -28,23 +27,27 @@ function source(o){if(mdrag&&mdrag.id===o.id&&mdrag.nav&&!mdrag.fly)return{nav:m
  const key=[o.id,o.pos.x,o.pos.y,JSON.stringify(o.lv||null),o.spent,o.done.join(','),o.wounds<o.maxWounds/2,((S.eq&&S.eq.terrain)||[]).length,((S.eq&&S.eq.markers)||[]).length].join('|');
  if(!rc||rc.k!==key){rc={k:key,nav:null,W:null};try{if(pfMaxBudget(S,geo,o.id)>0){const W=pfWorld(S,geo,o.id,{escape:gameKind==='joint'&&JM===3&&o.owner==='A'});rc.W=W;rc.nav=pfNav(W,Math.min(16,F.range(o)+3));}}catch(e){rc.nav=null;}}
  return rc.nav?{nav:rc.nav,W:rc.W}:null;}
-function sectors(B,o,src){const c=reachCells(src.nav,src.W,o),k=K();if(!c.length||!k)return;const mv=F.range(o),N=72,A=2*Math.PI/N,SS=3,ox=o.pos.x,oy=o.pos.y,rm=new Float32Array(N),rd=new Float32Array(N);
- for(const t of c){const dx=t.x-ox,dy=t.y-oy,d=Math.hypot(dx,dy);let a=Math.atan2(dy,dx);if(a<0)a+=2*Math.PI;const i=Math.min(N-1,Math.floor(a/A)),e=d+0.125;
-  if(t.c<=mv+1e-9&&e>rm[i])rm[i]=e;if(e>rd[i])rd[i]=e;}
- const z=(typeof opLift==='function'?opLift(o):0)+0.04;
- const snap=(r,cap)=>r>=cap-0.75?cap:Math.min(r,cap);
- const smooth=R=>{let a=R;for(let p=0;p<3;p++){const b=new Array(N);for(let i=0;i<N;i++)b[i]=(a[(i+N-1)%N]+2*a[i]+a[(i+1)%N])/4;a=b;}return a;};
- const R1=smooth(Array.from(rm,r=>snap(r,mv)));
- const R2=smooth(Array.from(rd,(r,i)=>Math.max(snap(r,mv+3),R1[i]))).map((r,i)=>Math.max(r,R1[i]));
- const ring=R=>{const P=[];for(let i=0;i<N;i++)for(let s=0;s<SS;s++){const th=(i+s/SS)*A;P.push([ox+Math.cos(th)*R[i],oy+Math.sin(th)*R[i],z]);}return P;};
- const P1=ring(R1),P2=ring(R2);
+function sectors(B,o,src){const c=reachCells(src.nav,src.W,o),k=K();if(!c.length||!k)return;const mv=F.range(o),N=72,A=2*Math.PI/N,SS=3,ox=o.pos.x,oy=o.pos.y,rd=new Float32Array(N);
+ for(const t of c){const dx=t.x-ox,dy=t.y-oy,d=Math.hypot(dx,dy);let a=Math.atan2(dy,dx);if(a<0)a+=2*Math.PI;const i=Math.min(N-1,Math.floor(a/A)),e=d+0.125;if(e>rd[i])rd[i]=e;}
+ const z=(typeof opLift==='function'?opLift(o):0)+0.04,cap=mv+3;
+ let R=Array.from(rd,r=>Math.min(r,cap));
+ for(let p=0;p<3;p++){const b=new Array(N);for(let i=0;i<N;i++)b[i]=(R[(i+N-1)%N]+2*R[i]+R[(i+1)%N])/4;R=b;}
+ const circ=r=>{const P=[];for(let i=0;i<96;i++){const th=i/96*2*Math.PI;P.push([ox+Math.cos(th)*r,oy+Math.sin(th)*r,z]);}return P;};
+ const C1=circ(mv),C2=circ(cap);
  cx.save();cx.lineJoin='round';
- cx.beginPath();k.addPoly(P2,B);k.addPoly(P1,B);cx.fillStyle='rgba(98,184,240,0.14)';cx.fill('evenodd');
- cx.beginPath();k.addPoly(P1,B);cx.fillStyle='rgba(111,208,140,0.14)';cx.fill();
- cx.lineWidth=2;cx.beginPath();k.addPoly(P2,B);cx.strokeStyle='rgba(98,184,240,0.95)';cx.stroke();
- cx.beginPath();k.addPoly(P1,B);cx.strokeStyle='rgba(111,208,140,0.95)';cx.stroke();
+ cx.beginPath();k.addPoly(C2,B);k.addPoly(C1,B);cx.fillStyle='rgba(98,184,240,0.12)';cx.fill('evenodd');
+ cx.beginPath();k.addPoly(C1,B);cx.fillStyle='rgba(111,208,140,0.12)';cx.fill();
+ const lack=i=>cap-R[i]>1;
+ for(let i=0;i<N;){if(!lack(i)){i++;continue;}let j=i;while(j+1<N&&lack(j+1))j++;
+  const P=[];for(let q=i;q<=j;q++)for(let s=0;s<SS;s++){const th=(q+s/SS)*A;P.push([ox+Math.cos(th)*cap,oy+Math.sin(th)*cap,z]);}
+  P.push([ox+Math.cos((j+1)*A)*cap,oy+Math.sin((j+1)*A)*cap,z]);
+  for(let q=j;q>=i;q--){const r=Math.max(R[q],0);P.push([ox+Math.cos((q+1)*A)*r,oy+Math.sin((q+1)*A)*r,z]);P.push([ox+Math.cos(q*A)*r,oy+Math.sin(q*A)*r,z]);}
+  cx.beginPath();k.addPoly(P,B);cx.fillStyle='rgba(210,60,60,0.28)';cx.fill();i=j+1;}
+ cx.setLineDash([8,6]);cx.lineWidth=2;
+ cx.beginPath();k.addPoly(C2,B);cx.strokeStyle='rgb(98,184,240)';cx.stroke();
+ cx.beginPath();k.addPoly(C1,B);cx.strokeStyle='rgb(111,208,140)';cx.stroke();
  cx.restore();}
-function legend(o,fly){const mv=F.range(o),rows=fly?[['rgb(98,184,240)','Fly ≤ '+mv+'″']]:[['rgb(111,208,140)','Reposition ≤ '+mv+'″'],['rgb(98,184,240)','Dash +3″ '+T2('(za kruhem)','(beyond the circle)')]];
+function legend(o,fly){const mv=F.range(o),rows=fly?[['rgb(98,184,240)','Fly ≤ '+mv+'″']]:[['rgb(111,208,140)','Reposition ≤ '+mv+'″'],['rgb(98,184,240)','Dash +3″ '+T2('(za kruhem)','(beyond the circle)')],['rgb(210,60,60)',T2('nedosažitelné','unreachable')]];
  cx.save();cx.font='bold 12px sans-serif';cx.textAlign='left';let y=232;for(const[c,t]of rows){cx.fillStyle=c;cx.fillRect(12,y-10,12,12);cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(t,30,y);cx.fillStyle='#fff';cx.fillText(t,30,y);y+=17;}cx.restore();}
 function flyDisc(B,o){const z=(typeof opLift==='function'?opLift(o):0),pts=ringPts(o.pos.x,o.pos.y,F.range(o),B,0.07+z);cx.save();cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.fillStyle='rgba(98,184,240,0.10)';cx.fill();cx.setLineDash([8,6]);cx.strokeStyle='rgb(98,184,240)';cx.lineWidth=2;cx.stroke();cx.restore();}
 function reachDraw(B){window.__ktReachShown=false;if(!reachOn||picked())return;const o=activeSel();if(!o)return;
