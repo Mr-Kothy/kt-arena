@@ -139,7 +139,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=110;
+const KT_BUILD=111;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -6836,6 +6836,7 @@ const _f=face;face=function(P,col,B){if(drawn&&P.length===4&&P[0][2]===0&&P[1][2
 // Build 110: (a) the cut slider starts exactly at the height of the picked floor (the button says 7.5 cm, the slider 75 mm; before there was an extra 15 mm); the plan itself is cut 2.5 mm above the stated height
 // so the slab of the floor is not what is shown. (b) The placement of the piece for the 3D preview is built here (layout entry + footprint, the same piece frame as walkgeo.js) instead of calling the engine function walkPlacements,
 // which was not reachable from the client and made the preview say that the piece is not in the layout.
+// Build 111: in the 3D preview the layers Ladder and Window show the cursor too: the point under the mouse (at the height of the floor / the window), the segment being drawn and the ladder edges already drawn on that floor.
 (() => {
 const WK = typeof VOLKUS_WALK !== 'undefined' ? VOLKUS_WALK : null, VS = typeof VOLKUS_VIS !== 'undefined' ? VOLKUS_VIS : null;
 if (!WK) return;
@@ -6913,7 +6914,7 @@ function lists() {
   row.appendChild(h('div', 'color:#9aa;font-size:11px', 'x ' + w.x.map(v => v.toFixed(1)).join('–') + ' · z ' + w.z.map(v => v.toFixed(1)).join('–') + ' cm')); right.appendChild(row); });
  right.appendChild(h('div', 'font-weight:bold;margin:10px 0 4px', T2('Žebříky (tento díl)', 'Ladders (this piece)')));
  if (!E.ladders.length) right.appendChild(h('div', 'color:#9aa', T2('Zatím žádné.', 'None yet.')));
- E.ladders.forEach((l, i) => { const row = h('div', 'border:1px solid #333;padding:4px;margin:3px 0'); row.append(h('span', '', (i + 1) + '. ' + T2('z patra ', 'from ') + l.from + ' → ' + l.to + ' '), Bt('✖', () => { E.ladders.splice(i, 1); save(); lists(); need = true; })); right.appendChild(row); });
+ E.ladders.forEach((l, i) => { const row = h('div', 'border:1px solid #333;padding:4px;margin:3px 0'); row.append(h('span', '', (i + 1) + '. ' + T2('z patra ', 'from ') + l.from + ' → ' + l.to + ' '), Bt('✖', () => { E.ladders.splice(i, 1); save(); lists(); need = true; pneed = true; })); right.appendChild(row); });
  right.appendChild(h('div', 'font-weight:bold;margin:10px 0 4px', T2('Vršky žebříků (tento díl)', 'Ladder tops (this piece)')));
  { let any = false; WK.pieces[pid].levels.forEach((Lv, k) => { const m = E.ladderTop[k] || {}; let n = 0; for (const i in m) if (m[i] === 1) n++; if (!n) return; any = true; right.appendChild(h('div', 'border:1px solid #333;padding:4px;margin:3px 0', lvName(k) + ': ' + n + ' ' + T2('buněk', 'cells'))); }); if (!any) right.appendChild(h('div', 'color:#9aa', T2('Zatím žádné.', 'None yet.'))); }
  right.appendChild(h('div', 'font-weight:bold;margin:12px 0 4px', T2('Uložení', 'Saving')));
@@ -6990,6 +6991,23 @@ function renderPrev(t) { if (!pneed || !showPrev || t - lastP < 120) return; pne
  for (const key in m) { if (m[key] !== 1) continue; const i = +key, ix = i % p.nx, iz = (i / p.nx) | 0, q = quad(ix, iz, 1); if (q.some(a => a[2] < 0.4)) continue; const cx0 = (q[0][0] + q[2][0]) / 2, cy0 = (q[0][1] + q[2][1]) / 2, cz0 = (q[0][2] + q[2][2]) / 2; if (!vis([cx0, cy0, cz0])) continue; q.forEach((a, j) => { j ? pctx.lineTo(ox + a[0] * k, oy + a[1] * k) : pctx.moveTo(ox + a[0] * k, oy + a[1] * k); }); pctx.closePath(); if (++nCells > 40000) break; }
  pctx.fill();
  if (hover && isP() && tool !== 'hand') { const r0 = Math.floor((bs - 1) / 2), ix = Math.floor(hover[0]) - r0, iz = Math.floor(hover[1]) - r0; if (ix + bs > 0 && iz + bs > 0 && ix < p.nx && iz < p.nz) { const q = quad(ix, iz, bs); if (!q.some(a => a[2] < 0.4)) { pctx.strokeStyle = erase ? '#ef6b5b' : '#ffffff'; pctx.lineWidth = 2; pctx.beginPath(); q.forEach((a, j) => { j ? pctx.lineTo(ox + a[0] * k, oy + a[1] * k) : pctx.moveTo(ox + a[0] * k, oy + a[1] * k); }); pctx.closePath(); pctx.stroke(); } } }
+ // ladder and window layers: the ladder edges of this piece, the segment being drawn and the cursor
+ if (layer === 'ladder' || layer === 'window') {
+  const P3 = (xc, zc, y) => { const b = fromCm(pl, xc, zc); return proj([b[0], b[1], y], B); };
+  const seg = (a, b2, y, colr, lw) => { const p1 = P3(a[0], a[1], y), p2 = P3(b2[0], b2[1], y); if (p1[2] < 0.4 || p2[2] < 0.4) return; pctx.strokeStyle = colr; pctx.lineWidth = lw; pctx.beginPath(); pctx.moveTo(ox + p1[0] * k, oy + p1[1] * k); pctx.lineTo(ox + p2[0] * k, oy + p2[1] * k); pctx.stroke(); };
+  const dot = (xc, zc, y, colr) => { const q = P3(xc, zc, y); if (q[2] < 0.4) return; const X = ox + q[0] * k, Y = oy + q[1] * k; pctx.strokeStyle = colr; pctx.fillStyle = colr; pctx.lineWidth = 2; pctx.beginPath(); pctx.arc(X, Y, 5, 0, 7); pctx.fill(); pctx.beginPath(); pctx.moveTo(X - 14, Y); pctx.lineTo(X + 14, Y); pctx.moveTo(X, Y - 14); pctx.lineTo(X, Y + 14); pctx.stroke(); };
+  if (layer === 'ladder') {
+   for (const l of PE(pid).ladders) seg(l.a, l.b, p.levels[l.from].yCm / IN + 0.05, l.from === lv ? '#b58cf0' : 'rgba(181,140,240,0.45)', 4);
+   const yL = Lv.yCm / IN + 0.05;
+   if (drag && drag.kind === 'line') { seg([drag.a[0] * CELL, drag.a[1] * CELL], [drag.b[0] * CELL, drag.b[1] * CELL], yL, '#ffffff', 3); dot(drag.a[0] * CELL, drag.a[1] * CELL, yL, '#ffffff'); }
+   if (hover) dot(hover[0] * CELL, hover[1] * CELL, yL, '#ffd23f');
+  } else {
+   const yw = ((wY0 + wY1) / 2) / MMIN;
+   for (const wn of PE(pid).windows) { const y0w = wn.y[0] / MMIN, y1w = wn.y[1] / MMIN; seg([wn.x[0], wn.z[0]], [wn.x[1], wn.z[0]], y1w, '#62b8f0', 2); seg([wn.x[1], wn.z[0]], [wn.x[1], wn.z[1]], y1w, '#62b8f0', 2); seg([wn.x[1], wn.z[1]], [wn.x[0], wn.z[1]], y1w, '#62b8f0', 2); seg([wn.x[0], wn.z[1]], [wn.x[0], wn.z[0]], y1w, '#62b8f0', 2); }
+   if (drag && drag.kind === 'rect') { const x0 = Math.min(drag.a[0], drag.b[0]) * CELL, x1 = Math.max(drag.a[0], drag.b[0]) * CELL, z0 = Math.min(drag.a[1], drag.b[1]) * CELL, z1 = Math.max(drag.a[1], drag.b[1]) * CELL; for (const y of [wY0 / MMIN, wY1 / MMIN]) { seg([x0, z0], [x1, z0], y, '#ffffff', 2); seg([x1, z0], [x1, z1], y, '#ffffff', 2); seg([x1, z1], [x0, z1], y, '#ffffff', 2); seg([x0, z1], [x0, z0], y, '#ffffff', 2); } }
+   if (hover) dot(hover[0] * CELL, hover[1] * CELL, yw, '#ffd23f');
+  }
+ }
  pctx.fillStyle = 'rgba(255,255,255,0.75)'; pctx.fillText(pid + ' · ' + lvName(lv), 10, hh - 10); }
 function loop() { if (ov.style.display === 'none') return; if (need) { need = false; try { draw(); } catch (e) {} } try { renderPrev(performance.now()); } catch (e) {} requestAnimationFrame(loop); }
 // ---- editing ----
@@ -7004,17 +7022,17 @@ cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); con
  if (e.button === 1 || e.button === 2 || space || (isP() && tool === 'hand')) { drag = { kind: 'pan', x: e.clientX, y: e.clientY, ox: V.ox, oy: V.oy }; return; }
  if (layer === 'window' || (isP() && tool === 'rect')) drag = { kind: 'rect', a: q, b: q };
  else if (layer === 'ladder' || tool === 'line') drag = { kind: 'line', a: q, b: q };
- else { drag = { kind: 'paint', ch: [], seen: new Set() }; stamp(q, drag.ch, drag.seen); } need = true; });
+ else { drag = { kind: 'paint', ch: [], seen: new Set() }; stamp(q, drag.ch, drag.seen); } need = true; pneed = true; });
 cv.addEventListener('pointermove', e => { const q = pt(e); hover = q; const p = WK.pieces[pid], x = Math.floor(q[0]), z = Math.floor(q[1]);
  stat.textContent = x >= 0 && z >= 0 && x < p.nx && z < p.nz ? 'x ' + (q[0] * CELL).toFixed(2) + ' cm · z ' + (q[1] * CELL).toFixed(2) + ' cm · ' + T2('buňka ', 'cell ') + x + ',' + z : '';
- if (drag) { if (drag.kind === 'pan') { V.ox = drag.ox + e.clientX - drag.x; V.oy = drag.oy + e.clientY - drag.y; } else if (drag.kind === 'paint') stamp(q, drag.ch, drag.seen); else drag.b = q; } need = true; if (isP()) pneed = true; });
+ if (drag) { if (drag.kind === 'pan') { V.ox = drag.ox + e.clientX - drag.x; V.oy = drag.oy + e.clientY - drag.y; } else if (drag.kind === 'paint') stamp(q, drag.ch, drag.seen); else drag.b = q; } need = true; if (isP() || layer === 'ladder' || layer === 'window') pneed = true; });
 cv.addEventListener('pointerup', e => { if (!drag) return; const d = drag; drag = null; const q = pt(e), p = WK.pieces[pid], E = PE(pid);
  if (d.kind === 'paint') pushCells(d.ch);
  else if (d.kind === 'rect') { const x0 = Math.min(d.a[0], q[0]), x1 = Math.max(d.a[0], q[0]), z0 = Math.min(d.a[1], q[1]), z1 = Math.max(d.a[1], q[1]);
   if (layer === 'window') { if (x1 - x0 > 0.3 && z1 - z0 > 0.3) { const o = { t: wType, x: [+(x0 * CELL).toFixed(2), +(x1 * CELL).toFixed(2)], z: [+(z0 * CELL).toFixed(2), +(z1 * CELL).toFixed(2)], y: [wY0, wY1] }; E.windows.push(o); undo.push({ k: 'win', pid, o }); selWin = E.windows.length - 1; save(); lists(); } }
   else { const ch = [], seen = new Set(); for (let z = Math.max(0, Math.floor(z0)); z <= Math.min(p.nz - 1, Math.floor(z1)); z++) for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(p.nx - 1, Math.floor(x1)); x++) setCell(z * p.nx + x, erase ? 0 : 1, ch, seen); pushCells(ch); } }
  else if (d.kind === 'line') { if (layer === 'ladder') { if (Math.hypot(q[0] - d.a[0], q[1] - d.a[1]) > 1) { const o = { from: lv, to: ladTo, a: [+(d.a[0] * CELL).toFixed(2), +(d.a[1] * CELL).toFixed(2)], b: [+(q[0] * CELL).toFixed(2), +(q[1] * CELL).toFixed(2)] }; E.ladders.push(o); undo.push({ k: 'lad', pid, o }); save(); lists(); } } else { const ch = [], seen = new Set(); lineStamp(d.a, q, ch, seen); pushCells(ch); } }
- need = true; });
+ need = true; pneed = true; });
 cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k = Math.exp(-e.deltaY * 0.0015), s2 = Math.max(1.5, Math.min(60, V.s * k)), f = s2 / V.s; V.ox = mx - (mx - V.ox) * f; V.oy = my - (my - V.oy) * f; V.s = s2; need = true; }, { passive: false });
 addEventListener('keydown', e => { if (ov.style.display === 'none') return; const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); return; } const k = e.key.toLowerCase();
  if (k === 'escape') close(); else if (k === ' ') { space = true; e.preventDefault(); } else if (k === 'z' && !e.metaKey && !e.ctrlKey || (k === 'z' && (e.metaKey || e.ctrlKey))) { doUndo(); e.preventDefault(); } else if (k === 'b') { tool = 'brush'; ui(); } else if (k === 'r') { tool = 'rect'; ui(); } else if (k === 'l') { tool = 'line'; ui(); } else if (k === 'h') { tool = 'hand'; ui(); } else if (k === 'e') { erase = !erase; ui(); } });
@@ -7025,6 +7043,76 @@ function close() { ov.style.display = 'none'; drag = null; pdrag = null; if (sav
 // button in the terrain editor
 const host = document.getElementById('tools'), ob = h('button', 'width:auto;display:none', T2('✎ Díly', '✎ Pieces')); ob.id = 'annBtn'; ob.onclick = open; if (host) host.insertBefore(ob, host.firstChild); else { ob.style.cssText = 'position:fixed;left:12px;bottom:60px;z-index:36;width:auto;display:none'; document.body.appendChild(ob); }
 const _r = render; render = function () { const r = _r.apply(this, arguments); try { ob.style.display = mode === 'editor' ? '' : 'none'; } catch (e) {} return r; };
+})();
+
+// TERRAIN NOTES AND LADDERS (build 111). The data painted in the piece editor (demo-ui-77) and exported as volkus-notes.json is kept here as VOLKUS_NOTES (from the export of 20 Dec 2026; replace it with a newer export when there is one).
+// 1) Floor and door edits (add / del runs per level) are baked into VOLKUS_WALK at load, before any base has been tested: a floor cell that is added gets the clearance 254 (cells of the walk masks hold the clearance above the floor in mm, 255 = no floor), a deleted one 255; door cells 1 / 0.
+//    An edit is only used when the grid (nx, nz) and the height of the level (yCm) match the walk data. The ladderTop layer is not used yet (only erasures were exported).
+// 2) Ladder edges: the segments of the editor layer "Ladder" (cm in the frame of the piece, from an upper floor to the ground) mark the edges where a ladder may stand. A ladder of the universal equipment can only be placed (eqCheck) when its marker
+//    is within 1.2 inches of such an edge of the building it leans on. Pieces without segments keep the old rule (any wall of a building at least 2 inches tall). The climb itself uses the ladder code of walkmove / walknav as before (1 inch of climb
+//    at the foot, the top is the nearest floor cell of the leaned-on piece within 2.4 inches).
+// 3) The button "Ladders" in the top bar (next to the view buttons) draws the marked edges and the ladders on the board.
+// 4) Test scenario ?test=ladders (add it to the address): a game of two teams on the default layout, two ladders already stand on marked edges of stronghold A, the first operatives of player A stand at their feet. Pass the Strategy phase (both players Pass),
+//    then activate an operative of A and drag it onto the upper floor above the ladder: the preview should count 1 inch for the climb. Press Menu > Restart or reload to leave the test.
+(()=>{
+const NOTES={"version":1,"cellCm":0.2032,"pieces":{"stronghold-a":{"nx":69,"nz":94,"floor":{"0":{"yCm":0.4,"add":[[9,43,47],[10,43,47],[11,43,52],[12,42,53],[13,33,36],[13,42,54],[14,31,39],[14,42,54],[15,31,39],[15,42,49],[15,52,54],[16,10,12],[16,31,39],[16,43,49],[17,8,12],[17,29,39],[17,43,48],[18,8,13],[18,29,39],[18,43,48],[19,8,13],[19,29,39],[19,43,47],[20,9,13],[20,29,39],[20,43,47],[21,11,13],[21,29,39],[21,43,46],[22,29,40],[22,42,45],[23,12,14],[23,29,45],[24,12,14],[24,31,45],[25,12,14],[25,34,44],[26,10,14],[26,35,44],[27,10,14],[27,35,44],[28,10,15],[28,35,44],[29,10,16],[29,35,41],[30,11,18],[31,14,19],[32,15,19],[33,17,21],[34,19,22],[35,19,22],[35,25,30],[36,20,35],[37,23,36],[37,38,41],[38,23,42],[39,34,42],[40,37,42],[41,37,40],[42,38,40],[43,38,40],[44,38,41],[45,38,41],[46,39,41],[48,40,42],[49,40,42],[50,40,43],[51,40,43],[52,40,45],[53,43,46],[54,43,48],[55,44,48],[56,45,50],[57,46,51],[58,47,53],[59,48,55],[60,50,56],[61,52,57],[62,54,57],[63,55,57]],"del":[]},"1":{"yCm":7.5,"add":[[7,13,15],[8,13,15],[9,13,16],[10,12,16],[11,12,17],[12,12,17],[13,12,17],[14,12,14],[15,12,14],[16,6,9],[16,11,14],[17,6,9],[17,11,14],[18,6,14],[19,7,13],[20,7,13],[21,7,13],[22,7,13],[22,45,47],[23,7,15],[23,43,48],[24,9,16],[24,42,50],[25,13,16],[25,42,50],[26,12,18],[26,42,50],[27,12,19],[27,42,50],[28,12,19],[28,42,50],[29,16,20],[29,42,45],[29,47,50],[30,17,20],[30,42,44],[30,47,49],[31,17,22],[31,47,50],[32,18,23],[32,38,40],[32,47,50],[33,19,23],[33,32,35],[33,37,40],[33,47,50],[34,20,23],[34,32,35],[34,37,40],[34,48,50],[35,32,35],[35,37,39],[35,47,50],[36,32,35],[36,47,50],[37,47,50],[38,47,51],[39,48,52],[40,48,53],[41,42,45],[41,48,53],[42,42,45],[42,48,53],[43,42,46],[43,49,54],[44,43,47],[44,49,54],[45,44,47],[45,50,59],[46,44,47],[46,52,60],[47,45,47],[47,49,60],[48,45,47],[48,49,60],[49,45,47],[49,49,60],[50,55,59],[51,56,59],[55,56,60],[56,53,60],[57,53,60],[58,53,60],[59,57,60]],"del":[[38,11,13],[39,11,14],[40,10,14],[41,10,24],[42,9,24],[43,9,26],[44,9,26],[45,8,26],[46,8,26],[47,8,26],[48,8,25],[49,8,25],[50,8,25],[51,8,24],[52,8,24],[53,8,22],[54,8,13],[54,16,22],[55,7,13],[55,16,22],[56,7,13],[57,3,5],[57,7,9],[58,3,5],[59,3,8],[60,3,8],[61,2,8],[62,2,8],[63,2,6],[64,1,4],[65,1,4],[66,1,4],[67,1,4],[67,9,11],[68,2,4],[68,7,11],[69,2,11],[70,2,11],[71,2,9],[72,2,7],[73,2,4]]}},"door":{"0":{"yCm":0.4,"add":[],"del":[[34,1,6],[35,1,7],[36,1,7],[37,1,7],[38,1,7],[39,1,8],[40,1,9],[41,1,10],[42,1,11],[43,2,11],[44,2,12],[45,2,13],[46,2,14],[47,2,15],[48,2,6],[48,8,15],[49,2,6],[49,9,16],[50,9,17],[51,10,19],[52,11,20],[53,11,23],[54,12,23],[55,13,23],[56,13,23],[57,17,23],[58,19,23],[59,21,22],[60,21,23],[61,22,25],[62,23,27],[63,24,28],[64,27,28]]}},"ladders":[{"from":1,"to":0,"a":[0.96,4.22],"b":[0.97,5.19],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[3.12,0.59],"b":[1.07,0.56],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[0.35,1.06],"b":[0.31,2.57],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[0.86,2.76],"b":[0.95,4.22],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[1.03,5.16],"b":[2.13,5.35],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[2.11,5.42],"b":[3.13,6.22],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[3.18,6.16],"b":[4.34,7.22],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[4.37,7.26],"b":[6.48,6.85],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[6.48,6.85],"b":[6.43,7.76],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[6.43,7.76],"b":[7.89,7.35],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[7.89,7.35],"b":[8.14,8.72],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[8.14,8.72],"b":[8.63,8.82],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[8.63,8.82],"b":[8.93,10.72],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[8.93,10.72],"b":[9.73,10.68],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[9.73,10.68],"b":[10.88,12.17],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[10.88,12.16],"b":[12.37,12.26],"fromYCm":7.5,"toYCm":0.4},{"from":1,"to":0,"a":[12.44,12.27],"b":[12.47,11.18],"fromYCm":7.5,"toYCm":0.4}]},"stronghold-b":{"nx":99,"nz":99,"ladders":[{"from":1,"to":0,"a":[12.74,2.11],"b":[12.57,4.09],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[12.63,4.18],"b":[12.96,4.61],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[12.99,4.65],"b":[12.37,5.55],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[12.42,5.6],"b":[12.89,6.86],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[12.96,6.94],"b":[13.21,7.63],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[13.23,7.62],"b":[14.12,7.6],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[14.12,7.59],"b":[14.92,8.69],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[14.87,8.79],"b":[15.01,10.61],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[15.01,10.61],"b":[13.87,11.88],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[13.87,11.88],"b":[12.54,11.97],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[12.47,12.01],"b":[12.64,13.15],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[12.66,13.26],"b":[12.88,13.64],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[12.88,13.65],"b":[12.3,14.6],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[12.3,14.59],"b":[11.8,14.49],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[11.8,14.49],"b":[12.01,16.76],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[11.91,16.77],"b":[12.73,17.42],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[12.73,17.41],"b":[12.51,18.08],"fromYCm":7.1,"toYCm":0.6},{"from":1,"to":0,"a":[12.23,18.93],"b":[13.41,18.94],"fromYCm":7.1,"toYCm":0.6}]}}};
+window.VOLKUS_NOTES=NOTES;
+const WK=typeof VOLKUS_WALK!=='undefined'?VOLKUS_WALK:null;if(!WK)return;
+const CELL=WK.cellCm||0.2032,IN=2.54;
+// ---- 1) bake the floor and door edits into the walk data ----
+const b2u=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u;};
+const u2b=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s);};
+const runs=(arr,nx,list,fn)=>{for(const[z,x0,x1]of list||[])for(let x=x0;x<=x1;x++){const i=z*nx+x;if(i>=0&&i<arr.length)fn(i);}};
+try{for(const id of Object.keys(NOTES.pieces)){const o=NOTES.pieces[id],p=WK.pieces[id];if(!p||p.nx!==o.nx||p.nz!==o.nz)continue;
+ for(const k of Object.keys(o.floor||{})){const L=p.levels[k],e=o.floor[k];if(!L||Math.abs(L.yCm-e.yCm)>0.05)continue;const a=b2u(L.cells);runs(a,p.nx,e.add,i=>{if(a[i]===255)a[i]=254;});runs(a,p.nx,e.del,i=>{a[i]=255;});L.cells=u2b(a);}
+ for(const k of Object.keys(o.door||{})){const L=p.levels[k],e=o.door[k];if(!L||Math.abs(L.yCm-e.yCm)>0.05)continue;const a=L.door?b2u(L.door):new Uint8Array(p.nx*p.nz);runs(a,p.nx,e.add,i=>{a[i]=1;});runs(a,p.nx,e.del,i=>{a[i]=0;});L.door=u2b(a);}}}catch(e){console.error('notes',e);}
+// ---- 2) ladder edges in board coordinates ----
+function plOf(id){let e=null;try{e=LAYOUT.find(x=>x.id===id);}catch(_){e=null;}if(!e||!WK.pieces[id])return null;const p=WK.pieces[id];let q=null;try{q=placementOf(VOLKUS.features.find(x=>x.id===id),e);}catch(_){q=null;}
+ const wCm=(q&&q.wCm)||e.wCm||p.footprintCm[0],hCm=(q&&q.hCm)||e.hCm||p.footprintCm[1],gw=p.nx*CELL,odd=Math.abs(gw-p.footprintCm[1])<Math.abs(gw-p.footprintCm[0])-1e-6;return{id,x:e.x,y:e.y,rot:e.rot||0,wCm,hCm,odd};}
+function fromCm(pl,X,Z){const a=pl.rot*Math.PI/180,c=Math.cos(a),s=Math.sin(a),lx=pl.odd?pl.wCm/2-Z:X-pl.wCm/2,lz=pl.odd?X-pl.hCm/2:Z-pl.hCm/2,ix=lx/IN,iz=lz/IN;return[pl.x+ix*c-iz*s,pl.y+ix*s+iz*c];}
+let sc={k:'',v:null};
+function allSegs(){let sig='';try{sig=JSON.stringify(LAYOUT.map(e=>[e.id,e.x,e.y,e.rot]));}catch(_){return{};}if(sc.k===sig)return sc.v;const out={};
+ for(const id of Object.keys(NOTES.pieces)){const L=(NOTES.pieces[id].ladders||[]).filter(l=>l.fromYCm>1.5&&l.toYCm<1.5);if(!L.length)continue;const pl=plOf(id);if(!pl)continue;out[id]=L.map(l=>({a:fromCm(pl,l.a[0],l.a[1]),b:fromCm(pl,l.b[0],l.b[1]),z:l.fromYCm/IN,pl}));}
+ sc={k:sig,v:out};return out;}
+const dSeg=(p,a,b)=>{const dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1e-9;let t=((p[0]-a[0])*dx+(p[1]-a[1])*dy)/L2;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-dx*t,p[1]-a[1]-dy*t);};
+const REACH=1.2;
+const _ec=eqCheck;
+eqCheck=function(s,p,type,x,y,rot,geo){const r=_ec(s,p,type,x,y,rot,geo);
+ try{if(type!=='ladder'||!r.ok||!r.against)return r;const segs=allSegs()[r.against];if(!segs||!segs.length)return r;let best=1e9;for(const g of segs)best=Math.min(best,dSeg([x,y],g.a,g.b));return best<=REACH?r:{ok:false,reason:'ladderSpot'};}catch(e){return r;}};
+for(const k of Object.keys(LOCA))LOCA[k]=LOCA[k]||{};
+Object.assign(LOCA.cs=LOCA.cs||{},{'err.ladderSpot':'Žebřík lze postavit jen u vyznačené hrany budovy'});Object.assign(LOCA.en=LOCA.en||{},{'err.ladderSpot':'A ladder can only stand at a marked edge of the building'});
+// ---- 3) overlay and button ----
+let dbg=false;try{dbg=new URLSearchParams(location.search).get('test')==='ladders';}catch(_){}window.__ktLadDbg=dbg;
+const _del=drawEqLabels;drawEqLabels=function(B){_del(B);try{if(!window.__ktLadDbg||mode==='models')return;const segs=allSegs();cx.save();cx.lineWidth=3;cx.setLineDash([7,5]);cx.strokeStyle='rgba(190,140,250,0.95)';
+ for(const id of Object.keys(segs))for(const g of segs[id]){const p1=proj([g.a[0],g.a[1],g.z+0.05],B),p2=proj([g.b[0],g.b[1],g.z+0.05],B);if(p1[2]<0.4||p2[2]<0.4)continue;cx.beginPath();cx.moveTo(p1[0],p1[1]);cx.lineTo(p2[0],p2[1]);cx.stroke();}
+ cx.setLineDash([]);cx.lineWidth=2;cx.strokeStyle='#fff';cx.fillStyle='rgba(190,140,250,0.9)';
+ if(S&&S.eq)for(const m of S.eq.markers){if(m.type!=='ladder')continue;const top=proj([m.x,m.y,3.25],B),bot=proj([m.x,m.y,0.05],B);if(top[2]<0.4||bot[2]<0.4)continue;cx.beginPath();cx.moveTo(bot[0],bot[1]);cx.lineTo(top[0],top[1]);cx.stroke();cx.beginPath();cx.arc(bot[0],bot[1],4,0,7);cx.fill();}
+ cx.restore();}catch(e){}};
+setTimeout(()=>{try{const bar=document.getElementById('vtools');if(!bar)return;const b=document.createElement('button');b.id='vtLad';b.textContent=T2('Žebříky','Ladders');b.onclick=()=>{window.__ktLadDbg=!window.__ktLadDbg;b.classList.toggle('on',window.__ktLadDbg);dirty=true;};b.classList.toggle('on',!!window.__ktLadDbg);bar.appendChild(b);}catch(e){}},0);
+// ---- 4) test scenario ----
+if(!dbg)return;
+const free=(x,y,r,placed)=>{if(x<r||y<r||x>30-r||y>22-r)return false;for(const t of TERRAIN)if(blocksMove(t)&&ptPoly([x,y],t.poly)<r+0.3)return false;for(const p of placed)if(Math.hypot(p.x-x,p.y-y)<p.r+r+0.35)return false;return true;};
+function near(cx0,cy0,o,placed){const r=o.baseMm/2/25.4;for(let ring=0;ring<40;ring++){const n=ring?Math.max(8,ring*8):1;for(let i=0;i<n;i++){const a=i/n*Math.PI*2,x=Math.round((cx0+(ring?Math.cos(a)*ring*0.9:0))*10)/10,y=Math.round((cy0+(ring?Math.sin(a)*ring*0.9:0))*10)/10;if(free(x,y,r,placed)){placed.push({x,y,r});return{x,y};}}}return{x:cx0,y:cy0};}
+function start(){
+ const keys=Object.keys(TEAMDEFS),TA=keys[0],TB=keys[1];
+ inGame=true;bgSpin=false;selFoe=null;selOp=null;mdrag=null;undoStack=[];gameKind='pvp';mode='game';applyMap('custom');Object.assign(CAM,CAM0);CAM.T=[9.5,6.5,1];CAM.dist=16;rebuild();pend=null;path=[];PG=null;
+ TEAMS_OF={A:TA,B:TB,N:'N'};
+ const ops=[...buildOperatives(TEAMDEFS[TA],autoRoster(TEAMDEFS[TA]),'A'),...buildOperatives(TEAMDEFS[TB],autoRoster(TEAMDEFS[TB]),'B')];
+ const s=createGame({seed:(Date.now()%1000000)|0,players:[{id:'A'},{id:'B'}],operatives:ops,firstInitiative:'A',turningPoints:4,startCp:3,equipment:{A:[{id:'ladders'}],B:[]},teams:{A:TA,B:TB},reactions:true,mission:{markers:JSON.parse(JSON.stringify(OBJ)),critOp:1},deploy:{zones:zonesNow(),owners:['A','B'],assign:{A:'left',B:'right'}}});
+ const placed=[],listA=Object.values(s.operatives).filter(o=>o.owner==='A'),listB=Object.values(s.operatives).filter(o=>o.owner==='B');
+ // two ladders on marked edges of stronghold A (long segments, outward = away from the centre of the piece)
+ const segs=(allSegs()['stronghold-a']||[]).filter(g=>Math.hypot(g.b[0]-g.a[0],g.b[1]-g.a[1])>0.55),pl=plOf('stronghold-a'),C=pl?fromCm(pl,WK.pieces['stronghold-a'].nx*CELL/2,WK.pieces['stronghold-a'].nz*CELL/2):[9.5,6.5],mk=[];
+ s.eq.queue.A=[];
+ for(const g of segs){if(mk.length>=2)break;const M=[(g.a[0]+g.b[0])/2,(g.a[1]+g.b[1])/2];let nx=M[0]-C[0],ny=M[1]-C[1];const L=Math.hypot(nx,ny)||1;nx/=L;ny/=L;if(mk.some(m=>Math.hypot(m.x-M[0],m.y-M[1])<2.5))continue;
+  for(const d of[0.55,0.45,0.65,0.35,0.75,0.25]){const x=Math.round((M[0]+nx*d)*100)/100,y=Math.round((M[1]+ny*d)*100)/100,r=eqCheck(s,'A','ladder',x,y,0,geo);if(r.ok){mk.push({id:'eq-A-test-'+mk.length,type:'ladder',owner:'A',x,y,rot:0,inside:false,against:r.against,nx,ny});break;}}}
+ for(const m of mk){s.eq.markers.push({id:m.id,type:m.type,owner:m.owner,x:m.x,y:m.y,rot:0,inside:false,against:m.against});}
+ const used=[];listA.forEach((o,i)=>{const m=mk[i];const q=m?near(m.x+m.nx*1.4,m.y+m.ny*1.4,o,placed):near(4,11+i,o,placed);o.pos={x:q.x,y:q.y};});
+ listB.forEach(o=>{const q=near(21,11,o,placed);o.pos={x:q.x,y:q.y};});
+ for(const o of Object.values(s.operatives)){o.placed=true;o.order='conceal';}
+ s.deploy.step='done';s.deploy.cur=null;s.tp=0;beginTp(s,[]);
+ S=s;geoSig='';syncGeo();log=[];selOp=null;msg=mk.length?T2('TEST žebříků: dva žebříky stojí u značených hran strongholdu A. Projdi fázi Strategy (Pass), aktivuj oper. hráče A a táhni ho na horní patro nad žebříkem.','LADDER TEST: two ladders stand at marked edges of stronghold A. Pass the Strategy phase, activate an operative of A and drag it to the upper floor above a ladder.'):T2('TEST: žádný žebřík se nepodařilo postavit (zkontroluj rozložení).','TEST: no ladder could be placed (check the layout).');
+ dirty=true;try{closeMenu();}catch(e){}render();}
+setTimeout(()=>{try{start();}catch(e){console.error(e);}},700);
 })();
 
 // Teams 4 and 5 (Vespid Stingwings, XV26 Stealth Battlesuits): rule texts on the cards and the rules that can be done without touching the engine.
