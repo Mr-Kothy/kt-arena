@@ -1,14 +1,14 @@
 # Vrstvy klienta (client/demo-ui-N.js)
 
-Hra se sestavuje (`tools/build-demo.mjs`) do jednoho HTML: engine (`packages/engine`), obsah (`content/`), pak **všechny `client/demo-ui-N.js` v číselném pořadí**. Pozdější soubor nepřepisuje starší, ale **obaluje jeho funkce** (`render`, `paint`, `chips`, `renderCards`, `drawEqLabels`, `drawMove`, `legalActions`, `applyAction`, `plShootFx`, `markerControl`, `beginTp`, `pfGhost`, `pfNav`, `face`, `proj` ...). Poslední soubor je tedy nejvnější vrstva.
+Hra se sestavuje (`tools/build-demo.mjs`) do jednoho HTML: engine (`packages/engine`), obsah (`content/`), pak **všechny `client/demo-ui-N.js` v číselném pořadí**. Pozdější soubor nepřepisuje starší, ale **obaluje jeho funkce** (`render`, `paint`, `chips`, `renderCards`, `drawEqLabels`, `drawMove`, `legalActions`, `applyAction`, `plShootFx`, `plMeleeFx`, `plDmg`, `markerControl`, `beginTp`, `pfGhost`, `pfNav`, `face`, `proj` ...). Poslední soubor je tedy nejvnější vrstva.
 
 Pravidla, která z toho plynou:
 - Nový soubor dostane číslo podle toho, kam patří. **`demo-ui-90.js` musí zůstat poslední** (chytá výjimky a kontroluje seznam v `docs/UI-CONTRACT.md`).
 - Výjimka v obalené funkci přeruší všechno, co za ní následuje. Proto `demo-ui-90.js` (část 1) obaluje `render` jako poslední.
-- Soubory s `{ ... }` nebo `(() => { ... })()` nesmí obsahovat `return` mimo funkci (celý bundle je jeden skript).
+- Soubory s holou `{ ... }` nebo `(() => { ... })()` nesmí obsahovat `return` mimo funkci (celý bundle je jeden skript). **Pozor:** funkce deklarované jako `function jmeno(){}` uvnitř holeho bloku se v prohlížeči kopírují do globálního jména a mohou přepsat funkci jádra (build 87: `draw` v `ui-70`). Nové soubory proto piš jako `(()=>{ ... })();` nebo funkce přiřazuj `const`.
 - `PATCH` v `build-demo.mjs` je řetězcová záplata starých souborů; hlásí `patch missed`, když se text změní. Seznam týmů s knihovnou modelů `[SANCT,CANOP,BCLADE]` se ve všech souborech rozšíří o `VESP,XV26`.
 - `legalActions` se volá z mnoha míst při každém překreslení a je drahé (3D viditelnost).
-- `demo-ui-22` (blok 2) a `demo-ui-22` (blok 4) na chvíli prázdní `S.eq.terrain` / `markers` / `smokes` při kreslení popisků (`drawEqLabels`). Vrstva, která potřebuje skutečné vybavení, se musí volat PO vnitřní vrstvě (jako `ui-70`) nebo před ní (jako `ui-73`).
+- Tabulky ploys (`TEAM_GAMBITS`, `PLOY_DEFS`, `FF_PLOYS` v `packages/engine/ploys.js`) jsou obyčejné objekty, týmy 4 a 5 se do nich doplňují z klienta (`ui-85`, `ui-86`, `ui-87`, `ui-88`). Funkce `plShootFx`, `plMeleeFx`, `plDmg`, `legalActions` a `applyAction` se obalují. U ploys se stav `todo:true` zobrazí v zásuvce jako „zatím neimplementováno“.
 - Engine nenabízí `endActivation` ve stavech `s.react`, `s.fight`, `s.blazePend`, `s.rally`, `s.free`, `s.netChoose`, `s.ao.ini` / `sel` / `plc` / `ch`. Tlačítko End activation (`ui-51`) se v nich skryje a navíc počítalo s rozpracovaným pohybem (`pend`); důvod ukazuje `ui-90`.
 
 ## Mapa
@@ -16,7 +16,7 @@ Sloučené soubory (build 83 až 86) mají vlastní bloky v pořadí starých so
 
 | Soubor | Obsah |
 |---|---|
-| 1 | jádro: stav hry, rasterizér, kamera, `paint`, kreslení pohybu |
+| 1 | jádro: stav hry, rasterizér, kamera, `paint`, kreslení pohybu, kreslení markerů objektivů |
 | 2 | panely reakcí, gambitů, uzlů, nasazení, předhra, staré barvy `OWN` |
 | 3 | vstup (ukazatel, tažení, menu), `renderMain`, karta operativce |
 | 4 | Blaze, Rally, Redeemed Through Fire |
@@ -29,7 +29,7 @@ Sloučené soubory (build 83 až 86) mají vlastní bloky v pořadí starých so
 | 11 | tlačítko Rychlý start |
 | 12 | nápovědy pravidel, značky zbraní, volba Engage/Conceal (`#ordq`) |
 | 13 | `createGeo`: `climb`, `maxTerrainR` |
-| 14 | STARý „Řez modelu a patra“ (`LEVELS`, používá `ui-21`) |
+| 14 | STARÝ „Řez modelu a patra“ (`LEVELS`, používá `ui-21`) |
 | 15 | jména operativců na desce, plovoucí karta, editor soupisky |
 | 16 | `build 0.N`, zvýraznění operativce z panelu |
 | 17 | ukládání her (autosave, sloty, soubor) |
@@ -40,7 +40,7 @@ Sloučené soubory (build 83 až 86) mají vlastní bloky v pořadí starých so
 | **22** | **HORNÍ LIŠTA A BOČNÍ PANELY** (staré 22, 23, 25, 27): záře zón a LOG; seznam „Už hráli“ a zvýraznění; horní lišta, PRŮBĚH, zásuvka Ploys; překlopení stran, záložky karet |
 | 24 | pravidla hry v menu (text, česky), `TABS` |
 | **26** | **MENU PRAVIDLA** (staré 26, 28, 29): navigace, rozložení a posuvníky, karty operativců |
-| **30** | **KARTY A ZÁSUVKA** (staré 30, 31): poloha karty cíle, jména na záložkách, barva zásuvky |
+| **30** | **KARTY A ZÁSUVKA** (staré 30, 31, build 92): poloha karty cíle, jména na záložkách, barva zásuvky, ukotvení karet |
 | 32 | vlastní výběrové seznamy místo `<select>` |
 | 33 | data tac opů a crit opů (text) |
 | 34 | oprava dvou literárních popisů z `ui-33` (lepší opravit ve `ui-33`) |
@@ -74,19 +74,29 @@ Sloučené soubory (build 83 až 86) mají vlastní bloky v pořadí starých so
 | 66 | náhled pohybu po patrech, žebříky |
 | 67 | automatické přiřazení modelů, synchronizace kalibrací do Firebase |
 | 69 | pravidlo Fly |
-| 70 | viditelnost |
+| 70 | viditelnost (build 87 v uzavřeném rozsahu; build 91: bez „neví“ a bez textů u spojenců) |
 | 71 | `operative-defaults.json` (hlavní kopie kalibrací) |
 | 72 | ořez u kamery pro textury |
-| 73 | dosah pohybu, Fly jako výchozí pohyb |
+| 73 | dosah pohybu: dva kulaté přerušované kruhy (Reposition, Dash), Fly jako výchozí pohyb |
 | 74 | tři kvality grafiky, jedna paleta |
 | 75 | oči modelů pro 3D viditelnost |
 | 76 | fotografická herní deska |
 | 77 | editor anotací dílů terénu |
 | 80 | týmy 4 a 5 (Vespid Stingwings, XV26): pravidla, Communion, dróni, Markerlight |
+| 85 | ploys XV26 (Patient Hunters, Ghostshroud fungují) |
+| 86 | ploys Vespidů, část 1 (Hardened Exoskeleton, Airborne Predators, Sting: Lethal a Shock) |
+| 87 | ploys Vespidů, část 2 (Aerial Agility, Sting: Hit, Vicious Venom, Neutron Overload) |
+| 88 | XV26 Bonds of Unity (jen část Hit) |
+| 89 | pozdní doplňky: pravavé tlačítko = zrušit, záře tahu hráče (A vlevo, B vpravo), tokeny objektivů, tlačítko Průhled a obrysy schovaných operativců |
 | **90** | **POSLEDNÍ SOUBOR** (staré 78, 79, 81): pojistka proti výjimkám a rámeček s důvodem, drobné opravy, kontrola seznamu v `UI-CONTRACT.md` |
 
 ## Prázdní zástupci ke smazání
 `demo-ui-25`, `27`, `28`, `29`, `31`, `37`, `38`, `47`, `78`, `79` a `81` obsahují jen jednu větu komentáře. (`demo-ui-23` je už smazán.)
+
+## Ploys, které stále chybí
+- **XV26:** Prepare Ambush (marker a pravidlo Seek), Holowave Countermeasures (zahození úspěchu při hodu útoku), Vectored Retro-Thrusters (přerušení Charge), Engage Jet Pack (cena lezení), Saviour Protocols (přesměrování střelby), varianta Move u Bonds of Unity.
+- **Vespidi:** Ocelli (bonusy Vantage terénu), Darting Flight (větší pohyb při Reposition).
+- Další věci jsou ve `notes` týmových souborů.
 
 ## Známý dluh
 - `demo-ui-5.js` stále obsahuje starou volbu kvality; `demo-ui-74.js` ji při startu vypne. Správný úklid je smazat ten blok (je potřeba celý soubor, asi 37 KB).
@@ -98,5 +108,5 @@ Sloučené soubory (build 83 až 86) mají vlastní bloky v pořadí starých so
 - Veřejná Firebase databáze: `ui-41` (účty), `ui-50` (feedback), `ui-67` (kalibrace každé 4 s). Pravidla DB jsou podle `HANDOFF.md` v testovacím režimu.
 - `ui-17` ukládá po každé akci celý stav hry do localStorage (riziko plného úložiště).
 - `ui-40` registruje `sw.js`, který cachuje i modely týmů.
-- Týmy 4 a 5 (`content/kt3/teams/vespids-stingwing.js`, `xv26-stealth-battlesuits.js`) mají jen část pravidel, viz poznámky v souborech a `ui-80`.
+- Funkce deklarované v holych bloccích jinde než v `ui-70` mohou mít stejný problém (`ui-73`: `source`, `tiles`, `legend`...); kdyby se objevil další rušivý rámeček, řešení je stejné.
 - `HANDOFF.md` je zastaralý. Aktuální stav je tento soubor.
