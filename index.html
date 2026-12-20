@@ -139,7 +139,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=81;
+const KT_BUILD=82;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -7162,6 +7162,31 @@ initMission = function (s, a) {
 };
 const _oi = onIncapacitated;
 onIncapacitated = function (s, ev, o) { if (isXvDrone(s, o)) return; return _oi(s, ev, o); };
+}
+
+// UI contract: a list of the functions and page elements that the game must have. A later file may replace a function of an earlier one (the files wrap each other), and when one of them
+// is lost by a mistake the button or panel silently disappears. This file checks the list 2 seconds after the start and, when something is missing, shows a red box in the bottom right corner
+// (and keeps the list in window.__ktContract). The same list is described in docs/UI-CONTRACT.md: add a new function or element to both.
+{
+const FN = ['render', 'renderMain', 'doApply', 'legalActions', 'applyAction', 'chips', 'renderCards', 'cardEl', 'unitCard', 'gambitPanel', 'reactPanel', 'ployButtons', 'paint', 'face', 'proj', 'fmt', 'lbl', 'btn', 'toast', 'showSec', 'createGame', 'markerControl', 'plShootFx', 'drawMove', 'drawZones', 'drawEqLabels'];
+const IDS = ['panel', 'chips', 'cardL', 'cardR', 'wPanel', 'wLog', 'log', 'ployDr', 'ployTab', 'logTab', 'panTab', 'kbuild', 'fbbtn', 'menu', 'mnav', 'mright', 'toast', 'gloss'];
+const kinds = x => { try { return typeof eval(x); } catch (e) { return 'missing'; } };
+function check() {
+ const missing = [];
+ for (const f of FN) if (kinds(f) !== 'function') missing.push('function ' + f);
+ for (const i of IDS) if (!document.getElementById(i)) missing.push('#' + i);
+ window.__ktContract = { checked: FN.length + IDS.length, missing };
+ if (!missing.length) return;
+ try { console.error('UI contract: missing', missing); } catch (e) {}
+ const b = document.createElement('div');
+ b.id = 'ktContract';
+ b.style.cssText = 'position:fixed;right:10px;bottom:34px;z-index:2000;max-width:46vw;background:#5a1414;color:#fff;border:1px solid #ff8a8a;padding:8px 10px;font:12px/1.4 monospace;white-space:pre-wrap';
+ b.textContent = 'UI contract: missing\n' + missing.join('\n');
+ b.onclick = () => b.remove();
+ document.body.appendChild(b);
+}
+setTimeout(() => { try { check(); } catch (e) { console.error('contract', e); } }, 2000);
+window.__ktCheck = check;
 }
 
 </script></html>
