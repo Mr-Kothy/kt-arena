@@ -2,5 +2,7 @@
 export default{
 texts:{
   "eqi.comms":"Comms Device",
-  "eqi.razor-wire":"Ostnatý drát (Razor Wire)"
+  "eqi.razor-wire":"Ostnatý drát (Razor Wire)",
+  "eqi.ladder":"Žebřík (Ladder)",
+  "eqi.portable-barricade":"Přenosná bariéra (Portable Barricade)"
 }};

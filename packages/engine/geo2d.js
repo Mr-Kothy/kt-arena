@@ -32,9 +32,11 @@ const blocksV=(p,q,A,B)=>terrain.some(t=>t.opaque&&!(opts.vis3d&&t.v3)&&polyX(p,
 const visible=(a,b)=>{const A=base(a),B=base(b);if(opts.vis3d)return opts.vis3d(a,b,(p,q)=>blocksV(p,q,A,B));return[B.c,...ring(B)].some(q=>!blocks(A.c,q,A,B));};
 const controlRange=(a,b)=>gap(base(a),base(b))<=1&&(visible(a,b)||visible(b,a));
 const enemiesOf=(s,a)=>alive(s,a).filter(x=>x.owner!==a.owner);
+// mo.ignore: 'light' / 'all' (Seek); mo.only: only terrain of this type counts (e.g. 'protective' to ask whether a Portable barricade gives cover).
+// Portable terrain (portable barricade) gives cover only while the target is connected to it (touching it).
 const cover=(s,aid,tid,mo={})=>{const a=s.operatives[aid],t=s.operatives[tid],A=base(a),B=base(t),tg=facing(B,A.c),origins=[A.c,...ring(A)];
 const crossed=(o,t2)=>tg.some(q=>polyX(o,q,t2.poly));
-const cp=terrain.filter(x=>(x.types.includes('heavy')||x.types.includes('light'))&&!x.types.includes('exposed')&&mo.ignore!=='all'&&!(mo.ignore==='light'&&x.types.includes('light'))&&near(B,x,1));
+const cp=terrain.filter(x=>(x.types.includes('heavy')||x.types.includes('light'))&&!x.types.includes('exposed')&&mo.ignore!=='all'&&!(mo.ignore==='light'&&x.types.includes('light'))&&(!mo.only||x.types.includes(mo.only))&&(!x.types.includes('portable')||near(B,x,0.15))&&near(B,x,1));
 const op=terrain.filter(x=>x.types.includes('heavy')&&!x.types.includes('exposed')&&!near(A,x,1)&&!near(B,x,1));
 let c=gap(A,B)>2&&origins.every(o=>cp.some(x=>crossed(o,x)));
 const ob=origins.every(o=>op.some(x=>crossed(o,x)));
