@@ -1,6 +1,6 @@
-// 1) Reach of a move for every operative: the active operative you have selected (and the one you drag) shows where it can get, as tiles on the ground AND on the floors of buildings, in bands:
-//    Dash (up to 3 inch, blue), Reposition (up to Move, green) and Charge (up to Move + 2, orange); the highest floor of a stronghold in purple shades. The bands come from the same search as the move preview.
-//    A flier shows one disc of its Move instead. Button "Reach" switches it off.
+// 1) Reach of a move for every operative: the active operative you have selected (and the one you drag) shows where it can get, on the ground AND on the floors of buildings, as contours with a faint fill,
+//    like the disc of a flier: Dash (up to 3 inch, blue), Reposition (up to Move, green) and Charge (up to Move + 2, orange); the highest floor of a stronghold in purple. The bands come from the same search as the move preview.
+//    A flier shows one disc of its Move instead. When a place has been picked (click preview) the reach disappears and the visibility from that place is shown instead (demo-ui-70). Button "Reach" switches it off.
 // 2) An operative with the fly rule always flies: dragging it (or clicking the target place and confirming with a second click) uses Fly Reposition / Fall Back / Charge, picked from the situation
 //    (it ends in an enemy's control range: Charge; it starts in one: Fall Back; otherwise Reposition). The preview is an arc with the ring of the landing place; floors are chosen as in the normal move.
 {
@@ -14,33 +14,38 @@ if(window.__kt63)window.__kt63.tiles=()=>{};
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{rb.style.display=(mode==='game'&&!PG&&S&&S.operatives)?'block':'none';}catch(e){}return r;};
 const lvZ=lv=>{try{const L=lv&&geo.walk&&geo.walk.pieces[lv.piece]&&geo.walk.pieces[lv.piece].levels[lv.level];return L?L.yCm/2.54:0;}catch(e){return 0;}};
 const activeSel=()=>{if(mode!=='game'||PG||!S||!S.operatives||S.phase!=='firefight'||!selOp||S.current!==selOp||S.fight||S.react||S.rally||S.blazePend||pend)return null;const o=S.operatives[selOp];return o&&!o.removed&&o.placed!==false?o:null;};
-// ---- reach tiles ----
+const picked=()=>typeof clickPrev!=='undefined'&&clickPrev&&clickPrev.ghost;
+// ---- reach contours ----
 function reachCells(nav,W,o){if(nav.__rc)return nav.__rc;const out=[];nav.__rc=out;const w=geo.walk;if(!nav.states||!W||!W.start)return out;
  const lim=F.range(o)+2,best=new Map(),info={};
- for(const s of nav.states.values()){if((s.i&1)||(s.j&1)||s.c>lim+1e-9)continue;const op=s.o;let z=0,top=false,key=s.i+','+s.j+',';
-  if(op&&op.piece!==null&&op.piece!==undefined){const pc=w&&w.pieces[op.piece],L=pc&&pc.levels[op.level];if(!L)continue;z=L.yCm/2.54;key+=op.piece+'#'+op.level;
+ for(const s of nav.states.values()){if(s.c>lim+1e-9)continue;const op=s.o;let z=0,top=false,fk='T';
+  if(op&&op.piece!==null&&op.piece!==undefined){const pc=w&&w.pieces[op.piece],L=pc&&pc.levels[op.level];if(!L)continue;z=L.yCm/2.54;fk=op.piece+'#'+op.level;
    let f=info[op.piece];if(!f){let mx=0,n=0;pc.levels.forEach(l=>{if(l.yCm>=1.5){n++;if(l.yCm>mx)mx=l.yCm;}});const t=TERRAIN.find(x=>x.id===op.piece);f=info[op.piece]={mx,n,ok:!t||t.featureType==='stronghold'};}
-   top=f.ok&&f.n>=2&&L.yCm>=f.mx-1e-6;}else key+='T';
-  const e=best.get(key);if(e&&e.c<=s.c)continue;best.set(key,{x:W.start[0]+s.i*0.25,y:W.start[1]+s.j*0.25,z,c:s.c,top});}
+   top=f.ok&&f.n>=2&&L.yCm>=f.mx-1e-6;}
+  const key=fk+'|'+s.i+'|'+s.j,e=best.get(key);if(e&&e.c<=s.c)continue;best.set(key,{i:s.i,j:s.j,fk,x:W.start[0]+s.i*0.25,y:W.start[1]+s.j*0.25,z,c:s.c,top});}
  for(const v of best.values())out.push(v);return out;}
 function source(o){if(mdrag&&mdrag.id===o.id&&mdrag.nav&&!mdrag.fly)return{nav:mdrag.nav,W:mdrag.W};
  const key=[o.id,o.pos.x,o.pos.y,JSON.stringify(o.lv||null),o.spent,o.done.join(','),o.wounds<o.maxWounds/2,((S.eq&&S.eq.terrain)||[]).length,((S.eq&&S.eq.markers)||[]).length].join('|');
  if(!rc||rc.k!==key){rc={k:key,nav:null,W:null};try{if(pfMaxBudget(S,geo,o.id)>0){const W=pfWorld(S,geo,o.id,{escape:gameKind==='joint'&&JM===3&&o.owner==='A'});rc.W=W;rc.nav=pfNav(W,Math.min(16,F.range(o)+3));}}catch(e){rc.nav=null;}}
  return rc.nav?{nav:rc.nav,W:rc.W}:null;}
-function tiles(B,o,src){const c=reachCells(src.nav,src.W,o),k=K();if(!c.length||!k)return;const mv=F.range(o);
- const bands=[[mv+2,mv,'rgba(255,170,60,0.22)','rgba(225,150,255,0.30)'],[mv,3,'rgba(90,255,140,0.26)','rgba(190,110,255,0.36)'],[3,-1,'rgba(110,200,255,0.34)','rgba(205,160,255,0.42)']];
- cx.save();
- for(const[up,low,cn,ct]of bands)for(const top of[false,true]){cx.beginPath();let n=0;
-  for(const t of c){if(t.top!==top||t.c>up+1e-9||t.c<=low+1e-9)continue;n++;const h=0.25;k.addPoly([[t.x-h,t.y-h,t.z+0.03],[t.x+h,t.y-h,t.z+0.03],[t.x+h,t.y+h,t.z+0.03],[t.x-h,t.y+h,t.z+0.03]],B);}
-  if(n){cx.fillStyle=top?ct:cn;cx.fill();}}
+const EDG=[[1,0,1,-1,1,1],[-1,0,-1,-1,-1,1],[0,1,-1,1,1,1],[0,-1,-1,-1,1,-1]];
+function tiles(B,o,src){const c=reachCells(src.nav,src.W,o),k=K();if(!c.length||!k)return;const mv=F.range(o),idx=new Map();for(const t of c)idx.set(t.fk+'|'+t.i+'|'+t.j,t);
+ const bands=[[mv+2,'rgba(244,125,68,'],[mv,'rgba(111,208,140,'],[3,'rgba(98,184,240,']];
+ cx.save();cx.lineJoin='round';
+ for(const[up,col]of bands)for(const top of[false,true]){
+  cx.beginPath();let n=0;for(const t of c){if(t.top!==top||t.c>up+1e-9||(t.i&1)||(t.j&1))continue;n++;const h=0.25;k.addPoly([[t.x-h,t.y-h,t.z+0.03],[t.x+h,t.y-h,t.z+0.03],[t.x+h,t.y+h,t.z+0.03],[t.x-h,t.y+h,t.z+0.03]],B);}
+  if(n){cx.fillStyle=top?'rgba(181,140,240,0.10)':col+'0.10)';cx.fill();}
+  cx.beginPath();n=0;const h=0.125;
+  for(const t of c){if(t.top!==top||t.c>up+1e-9)continue;for(const[di,dj,ax,ay,bx,by]of EDG){const nb=idx.get(t.fk+'|'+(t.i+di)+'|'+(t.j+dj));if(nb&&nb.c<=up+1e-9)continue;n++;k.addSeg([t.x+ax*h,t.y+ay*h,t.z+0.04],[t.x+bx*h,t.y+by*h,t.z+0.04],B);}}
+  if(n){cx.strokeStyle=top?'rgba(181,140,240,0.95)':col+'0.95)';cx.lineWidth=2;cx.stroke();}}
  cx.restore();}
-function legend(o,fly){const mv=F.range(o),rows=fly?[['rgba(120,220,255,0.7)','Fly ≤ '+mv+'″']]:[['rgba(110,200,255,0.9)','Dash ≤ 3″'],['rgba(90,255,140,0.9)','Reposition ≤ '+mv+'″'],['rgba(255,170,60,0.9)','Charge ≤ '+(mv+2)+'″'],['rgba(190,110,255,0.9)',T2('nejvyšší patro','top floor')]];
+function legend(o,fly){const mv=F.range(o),rows=fly?[['rgb(98,184,240)','Fly ≤ '+mv+'″']]:[['rgb(98,184,240)','Dash ≤ 3″'],['rgb(111,208,140)','Reposition ≤ '+mv+'″'],['rgb(244,125,68)','Charge ≤ '+(mv+2)+'″'],['rgb(181,140,240)',T2('nejvyšší patro','top floor')]];
  cx.save();cx.font='bold 12px sans-serif';cx.textAlign='left';let y=232;for(const[c,t]of rows){cx.fillStyle=c;cx.fillRect(12,y-10,12,12);cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(t,30,y);cx.fillStyle='#fff';cx.fillText(t,30,y);y+=17;}cx.restore();}
-function flyDisc(B,o){const z=(typeof opLift==='function'?opLift(o):0),pts=ringPts(o.pos.x,o.pos.y,F.range(o),B,0.07+z);cx.save();cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.fillStyle='rgba(120,220,255,0.10)';cx.fill();cx.setLineDash([8,6]);cx.strokeStyle='#7fd1ff';cx.lineWidth=2;cx.stroke();cx.restore();}
-function reachDraw(B){if(!reachOn)return;const o=activeSel();if(!o)return;
- if(F.has(S,o)){flyDisc(B,o);legend(o,true);return;}
- const src=source(o);if(!src)return;tiles(B,o,src);legend(o,false);}
-const _del=drawEqLabels;drawEqLabels=function(B){try{reachDraw(B);}catch(e){}_del(B);};
+function flyDisc(B,o){const z=(typeof opLift==='function'?opLift(o):0),pts=ringPts(o.pos.x,o.pos.y,F.range(o),B,0.07+z);cx.save();cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.fillStyle='rgba(98,184,240,0.10)';cx.fill();cx.setLineDash([8,6]);cx.strokeStyle='rgb(98,184,240)';cx.lineWidth=2;cx.stroke();cx.restore();}
+function reachDraw(B){window.__ktReachShown=false;if(!reachOn||picked())return;const o=activeSel();if(!o)return;
+ if(F.has(S,o)){flyDisc(B,o);legend(o,true);window.__ktReachShown=true;return;}
+ const src=source(o);if(!src)return;tiles(B,o,src);legend(o,false);window.__ktReachShown=true;}
+const _del=drawEqLabels;drawEqLabels=function(B){try{reachDraw(B);}catch(e){window.__ktReachShown=false;}_del(B);};
 // ---- fliers always fly ----
 function flyKinds(o){try{return legalActions(S,geo).filter(a=>a.type==='opAct'&&F.FK[a.kind]&&a.operativeId===o.id).map(a=>a.kind);}catch(e){return[];}}
 function flyGhost(o,q){const mv=F.range(o);let x=q[0],y=q[1],clipped=false;const d=Math.hypot(x-o.pos.x,y-o.pos.y);

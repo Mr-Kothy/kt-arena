@@ -1,7 +1,8 @@
-// Visibility view with rays. The operative you click (own or enemy) is the viewer. Rays are cast around it (720 at rest, 180 while moving) and each ray is searched for the farthest point that is still visible
-// (bisection on the game's own visibility test, so walls, windows, floors and the 3D line of sight count, accuracy about 0.5 mm). The reach of the rays is drawn as a visibility area (green; the rest of the board red)
-// with thin rays, cut at the camera's near plane (window.__ktClip from demo-ui-72). Every other operative gets a label: seen or not, distance, cover, obscured, valid target (and why not).
-// While an operative is dragged, and after the target place has been picked (second click to confirm), everything is shown from the new place, recomputed about 7 times a second.
+// Visibility view with rays. The operative you click (own or enemy) is the viewer. Rays are cast from the eyes of the model (o.eye, see demo-ui-75; the base centre when there are none) around it (720 at rest, 180 while moving)
+// and each ray is searched for the farthest point that is still visible (bisection on the game's own visibility test, so walls, windows, floors and the 3D line of sight count, accuracy about 0.5 mm).
+// The reach of the rays is drawn as a visibility area (green; the rest of the board red) with thin rays, cut at the camera's near plane (window.__ktClip from demo-ui-72). Every other operative gets a label:
+// seen or not, distance, cover, obscured, valid target (and why not). While the move reach of the active operative is shown (demo-ui-73) only the labels are drawn; once a place is picked (drag or click) everything
+// is shown from the new place, recomputed about 7 times a second.
 {
 let on=true,vid=null,pOp=null,pFoe=null,cur=null,done=null,info=null,lastCalc=0;
 const FULL=720,FAST=180;
@@ -14,7 +15,7 @@ function track(){const act=mode==='game'&&!PG&&S&&S.operatives;if(!act){vid=null
  pOp=selOp;pFoe=selFoe;if(!selOp&&!selFoe)vid=null;
  if(vid&&(!S.operatives[vid]||S.operatives[vid].removed||S.operatives[vid].placed===false))vid=null;dirty=true;}
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{track();}catch(e){}return r;};
-function endLv(g,id){try{if(typeof KT_WANT!=='undefined'&&KT_WANT)return{piece:KT_WANT.piece,level:KT_WANT.level};}catch(e){}
+function endLv(g,id){try{if(g.lv!==undefined)return g.lv;}catch(e){}try{if(typeof KT_WANT!=='undefined'&&KT_WANT)return{piece:KT_WANT.piece,level:KT_WANT.level};}catch(e){}
  try{const st=g.plan&&g.plan.steps;if(st&&st.length){const v=geo.validateMove(S,id,st[0].kind,st[0].path);if(v&&v.ok&&v.lv)return v.lv;}}catch(e){}return null;}
 function viewer(){let id=vid,pos=null,lv,pre=false;
  if(mdrag&&mdrag.ghost&&mdrag.ghost.end&&S.operatives[mdrag.id]){id=mdrag.id;pre=true;pos=mdrag.ghost.end;lv=endLv(mdrag.ghost,mdrag.id);}
@@ -22,15 +23,15 @@ function viewer(){let id=vid,pos=null,lv,pre=false;
  if(!id)return null;const o=S.operatives[id];if(!o||o.removed||o.placed===false)return null;
  const vo=pre?{...o,pos:{x:pos[0],y:pos[1]},lv:lv===undefined?o.lv:lv}:o;
  return{o,vo,pre,key:id+'|'+vo.pos.x.toFixed(pre?1:2)+'|'+vo.pos.y.toFixed(pre?1:2)+'|'+JSON.stringify(vo.lv||null)+'|'+(((S.eq&&S.eq.terrain)||[]).length)};}
-function start(V,n){cur={k:V.key,id:V.o.id,n,d:new Float32Array(n),m:new Float32Array(n),i:0,vo:V.vo,t0:performance.now(),pre:V.pre};}
-function step(ms){if(!cur||cur.i>=cur.n)return;const t0=performance.now(),vo=cur.vo,px=vo.pos.x,py=vo.pos.y;
+function start(V,n){const E=V.vo.eye;cur={k:V.key,id:V.o.id,n,d:new Float32Array(n),m:new Float32Array(n),i:0,vo:V.vo,ox:V.vo.pos.x+(E?E.x:0),oy:V.vo.pos.y+(E?E.y:0),t0:performance.now(),pre:V.pre};}
+function step(ms){if(!cur||cur.i>=cur.n)return;const t0=performance.now(),vo=cur.vo,px=cur.ox,py=cur.oy;
  while(cur.i<cur.n&&performance.now()-t0<ms){const th=cur.i*2*Math.PI/cur.n,c=Math.cos(th),s=Math.sin(th);let mx=1e9;
   if(c>1e-9)mx=Math.min(mx,(30-px)/c);else if(c<-1e-9)mx=Math.min(mx,-px/c);if(s>1e-9)mx=Math.min(mx,(22-py)/s);else if(s<-1e-9)mx=Math.min(mx,-py/s);mx=Math.max(0,mx);
   const vis=d=>{try{return geo.visible(vo,{...vo,id:'__r',pos:{x:px+c*d,y:py+s*d},lv:null,baseMm:1});}catch(e){return false;}};
   let d;if(mx<0.03)d=0;else if(vis(mx))d=mx;else{let lo=0,hi=mx;for(let k=0;k<13&&hi-lo>0.012;k++){const m=(lo+hi)/2;if(vis(m))lo=m;else hi=m;}d=lo;}
   cur.m[cur.i]=mx;cur.d[cur.i++]=d;}
  if(cur.i>=cur.n){done=cur;}dirty=true;}
-function drive(){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)return;const t=performance.now();
+function drive(){if(!on||mode!=='game'||PG||window.__ktReachShown)return;const V=viewer();if(!V)return;const t=performance.now();
  if(!cur||cur.k!==V.key){if(V.pre){if(t-lastCalc<140)return;lastCalc=t;start(V,FAST);step(14);return;}start(V,FULL);}
  else if(cur.pre&&cur.n===FAST&&cur.i>=cur.n&&t-cur.t0>350){start(V,FULL);}
  step(8);}
@@ -51,7 +52,7 @@ function labels(V){const t=performance.now();if(info&&info.id===V.o.id&&(info.k=
  info={id:V.o.id,k:V.key,t,list};return list;}
 function text(s,x,y,col){cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(s,x,y);cx.fillStyle=col;cx.fillText(s,x,y);}
 function draw(B){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)return;const vo=V.vo,lift=q=>(typeof opLift==='function'?opLift(q):0),K=window.__ktClip;
- if(done&&done.id===V.o.id&&K){const n=done.n,ox=done.vo.pos.x,oy=done.vo.pos.y,z0=0.03,O=[ox,oy,z0],Pp=[],Ep=[];
+ if(done&&done.id===V.o.id&&K&&!window.__ktReachShown){const n=done.n,ox=done.ox,oy=done.oy,z0=0.03,O=[ox,oy,z0],Pp=[],Ep=[];
   for(let i=0;i<n;i++){const th=i*2*Math.PI/n,c=Math.cos(th),s=Math.sin(th);Pp.push([ox+c*done.d[i],oy+s*done.d[i],z0]);Ep.push([ox+c*done.m[i],oy+s*done.m[i],z0]);}
   cx.save();
   cx.beginPath();for(let i=0;i<n;i++){const j=(i+1)%n;K.addPoly([Pp[i],Ep[i],Ep[j],Pp[j]],B);}cx.fillStyle='rgba(255,70,70,0.16)';cx.fill();
