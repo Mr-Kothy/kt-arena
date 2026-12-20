@@ -1,9 +1,10 @@
 // Grid navigation over floors (used when buildings are enterable): Dijkstra on a 0.25" grid per standing option (table / floor of a piece),
 // then straight-line simplification so the path has few segments. W = world of pfWorld (bounds, start, r, rt, polys, circles) without the walkable pieces.
+// ladders (universal equipment, markers {x,y,against}) add climbs from the table to the floor of the piece they lean on and back down (see ladderHop in walkmove.js).
 import { inPoly, ptPoly } from './geo2d.js';
 import { standOptions, canStep, inDoor, fineScan } from './walkgeo.js';
-import { routeWalk, stepCost, vaultCost } from './walkmove.js';
-const G = 0.25, EPS = 1e-6, okey = (o) => (o.piece || '') + '#' + o.level;
+import { routeWalk, stepCost, vaultCost, ladderHop } from './walkmove.js';
+const G = 0.25, EPS = 1e-6, LR = 20 / 25.4 / 2, okey = (o) => (o.piece || '') + '#' + o.level;
 const segPt = (p, q, c) => { const dx = q[0] - p[0], dy = q[1] - p[1], L = dx * dx + dy * dy; let t = L ? ((c[0] - p[0]) * dx + (c[1] - p[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] + dx * t - c[0], p[1] + dy * t - c[1]); };
 const xs = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
 const crosses = (a, b, c, d) => { const d1 = xs(a, b, c), d2 = xs(a, b, d), d3 = xs(c, d, a), d4 = xs(c, d, b); return d1 * d2 < 0 && d3 * d4 < 0; };
@@ -15,9 +16,19 @@ class Heap { constructor() { this.a = []; } get size() { return this.a.length; }
   push(x) { const a = this.a; a.push(x); let i = a.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (a[p].c <= a[i].c) break; [a[p], a[i]] = [a[i], a[p]]; i = p; } }
   pop() { const a = this.a, top = a[0], last = a.pop(); if (a.length) { a[0] = last; let i = 0; for (;;) { let l = 2 * i + 1, r = l + 1, m = i; if (l < a.length && a[l].c < a[m].c) m = l; if (r < a.length && a[r].c < a[m].c) m = r; if (m === i) break; [a[m], a[i]] = [a[i], a[m]]; i = m; } } return top; } }
 // start: the floor of the operative ({piece,level,yCm}); cap: largest cost to explore (inches).
-export function createWalkNav(walk, places, W, baseMM, heightMM, start, cap) {
+export function createWalkNav(walk, places, W, baseMM, heightMM, start, cap, ladders = []) {
+  const LADS = ladders || [], rr = baseMM / 2 / 25.4;
   const pos = (i, j) => [W.start[0] + i * G, W.start[1] + j * G], ncache = new Map();
   const optsAt = (i, j) => { const k = i + ',' + j; let v = ncache.get(k); if (v === undefined) { const p = pos(i, j); v = okPoint(W, p) ? standOptions(walk, places, p[0], p[1], baseMM, heightMM) : null; ncache.set(k, v); } return v; };
+  // per ladder: the landing cell on an upper floor of its piece (within 2.4") and the foot cell on the table (within control range)
+  const lcache = new Map();
+  const ladderCells = (m) => { let v = lcache.get(m); if (v) return v; v = { top: null, foot: null };
+    const I0 = Math.round((m.x - W.start[0]) / G), J0 = Math.round((m.y - W.start[1]) / G), R = Math.ceil(2.4 / G);
+    for (let di = -R; di <= R; di++) for (let dj = -R; dj <= R; dj++) { const i = I0 + di, j = J0 + dj, p = pos(i, j), d = Math.hypot(p[0] - m.x, p[1] - m.y); if (d > 2.4) continue; const oo = optsAt(i, j); if (!oo) continue;
+      const up = oo.options.filter((o) => o.piece === m.against && o.yCm >= 1.5), tb = oo.options.filter((o) => o.piece === null);
+      if (up.length && (!v.top || d < v.top.d)) v.top = { i, j, d, opts: up };
+      if (tb.length && d - rr - LR <= 1 && (!v.foot || d < v.foot.d)) v.foot = { i, j, d, opts: tb }; }
+    lcache.set(m, v); return v; };
   const states = new Map(), byCell = new Map(), heap = new Heap();
   const add = (i, j, o, d, c, ex, prev) => { const k = i + ',' + j + ',' + okey(o) + (d ? 'D' : ''), e = states.get(k); if (e && e.c <= c) return; const s = { i, j, o, d, c, ex, prev, k }; states.set(k, s); const cl = i + ',' + j; if (!byCell.has(cl)) byCell.set(cl, []); const arr = byCell.get(cl), at = arr.findIndex((x) => x.k === k); if (at >= 0) arr[at] = s; else arr.push(s); heap.push(s); };
   add(0, 0, start, inDoor(walk, places, W.start[0], W.start[1], start), 0, 0, null);
@@ -36,9 +47,20 @@ export function createWalkNav(walk, places, W, baseMM, heightMM, start, cap) {
         add(ni, nj, q, d, c, s.ex + extra, s);
       }
     }
+    // ladders: up from the table next to the ladder to the landing cell, down from the area behind the wall to the foot of the ladder
+    for (const m of LADS) {
+      const cells = ladderCells(m), tgt = s.o.piece === null ? cells.top : s.o.piece === m.against ? cells.foot : null; if (!tgt) continue;
+      const pb = pos(tgt.i, tgt.j);
+      if (s.o.piece === null ? Math.hypot(pa[0] - m.x, pa[1] - m.y) - rr - LR > 1 : Math.hypot(pa[0] - m.x, pa[1] - m.y) > 2.4) continue;
+      for (const q of tgt.opts) {
+        if (!canStep(walk, s.o, q) || !ladderHop(LADS, rr, pa, pb, s.o, q)) continue;
+        const d = inDoor(walk, places, pb[0], pb[1], q), extra = stepCost(s.o, q, true) + (d && !s.d ? 1 : 0), c = s.c + Math.hypot(pb[0] - pa[0], pb[1] - pa[1]) + extra; if (c > cap) continue;
+        add(tgt.i, tgt.j, q, d, c, s.ex + extra, s);
+      }
+    }
   }
   const chainOf = (s, tail) => { const N = []; for (let x = s; x; x = x.prev) N.push({ p: pos(x.i, x.j), o: x.o, ex: x.ex }); N.reverse(); if (tail) N.push(tail); return N; };
-  const segOk = (a, b) => { if (!clearSeg(W, a.p, b.p)) return false; const r = routeWalk(walk, places, a.p, [b.p], a.o, baseMM, heightMM); return r.ok && okey(r.end) === okey(a.o) && r.extra === b.ex - a.ex; };
+  const segOk = (a, b) => { if (!clearSeg(W, a.p, b.p)) return false; const r = routeWalk(walk, places, a.p, [b.p], a.o, baseMM, heightMM, { ladders: LADS }); return r.ok && okey(r.end) === okey(a.o) && r.extra === b.ex - a.ex; };
   function simplify(N) {
     const out = []; let a = 0;
     while (a < N.length) {
