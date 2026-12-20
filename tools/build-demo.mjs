@@ -72,5 +72,7 @@ const dist=fileURLToPath(new URL('../dist',import.meta.url));
 fs.mkdirSync(dist,{recursive:true});
 fs.writeFileSync(dist+'/kt-arena-demo-3d.html',html);
 fs.mkdirSync(dist+'/models',{recursive:true});for(const f of fs.readdirSync(new URL('../client/',import.meta.url)).filter(f=>/^models-team-.*\.js$/.test(f)))fs.copyFileSync(new URL('../client/'+f,import.meta.url),dist+'/models/'+f);
+// game boards (photographs of the mats, client/boards/*.jpg) are copied next to the page as boards/*
+const BDIR=new URL('../client/boards/',import.meta.url);if(fs.existsSync(BDIR)){fs.mkdirSync(dist+'/boards',{recursive:true});for(const f of fs.readdirSync(BDIR))fs.copyFileSync(new URL(f,BDIR),dist+'/boards/'+f);}
 buildPwa(dist,BUILD);
 console.log('built',html.length,'build',BUILD);
