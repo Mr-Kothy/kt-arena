@@ -1,0 +1,154 @@
+// Terrain piece annotation editor (button "Dily" in the terrain editor). A top-down plan of one piece (stronghold, large / small ruin) with its walkable floors per level, doors,
+// the model cut at a chosen height (walls, windows) and the existing Barred windows already drawn. You paint corrections and additions: floors (edges of the model), doors, windows (open / barred / solid with a
+// height range) and ladder spots (a segment on an edge from one level to another). Everything is kept in this browser and exported as volkus-notes.json (cells in the grid of volkus-walk.js, cm in the frame of the piece).
+(() => {
+const WK = typeof VOLKUS_WALK !== 'undefined' ? VOLKUS_WALK : null, VS = typeof VOLKUS_VIS !== 'undefined' ? VOLKUS_VIS : null;
+if (!WK) return;
+const LSK = 'kt-arena-terrain-notes-v1', CELL = WK.cellCm || 0.2032, IN = 2.54, MMIN = 25.4;
+const BARRED = { 'large-ruin-1': [{ x: [3.9, 9.9], z: [9.2, 10.5], y: [23, 76] }, { x: [14.7, 15.6], z: [3.3, 8.5], y: [50, 86] }], 'large-ruin-2': [{ x: [8.2, 9.5], z: [9.2, 13.0], y: [46, 86] }, { x: [0.3, 6.7], z: [12.9, 13.6], y: [44, 85] }] };
+let N = { version: 1, pieces: {} }; try { N = JSON.parse(localStorage.getItem(LSK)) || N; } catch (e) {}
+if (!N.pieces) N.pieces = {};
+const PE = id => { const p = N.pieces[id] || (N.pieces[id] = {}); p.floor = p.floor || {}; p.door = p.door || {}; p.windows = p.windows || []; p.ladders = p.ladders || []; return p; };
+const save = () => { try { localStorage.setItem(LSK, JSON.stringify(N)); } catch (e) {} };
+const d64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
+function unrle(s, total) { const src = d64(s), out = new Uint8Array(total); let i = 0, o = 0; while (i < src.length) { const v = src[i++]; if (v) { out[o++] = v; continue; } let n = 0, sh = 0, b; do { b = src[i++]; n += (b & 127) * 2 ** sh; sh += 7; } while (b & 128); o += n; } return out; }
+const cache = {};
+function info(id) { if (cache[id]) return cache[id]; const p = WK.pieces[id], I = { p, base: p.levels.map(L => d64(L.cells)), door: p.levels.map(L => L.door ? d64(L.door) : null), ob: p.ob ? d64(p.ob) : null, vis: null };
+ const v = VS && VS.pieces && VS.pieces[id]; if (v && v.solid) I.vis = { nx: v.nx, ny: v.ny, nz: v.nz, solid: unrle(v.solid, Math.ceil(v.nx * v.ny * v.nz / 8)), cell: VS.cellIn || 0.08 }; return cache[id] = I; }
+const ids = Object.keys(WK.pieces);
+let pid = ids.find(i => WK.pieces[i].levels.length > 1) || ids[0], lv = 0, layer = 'floor', tool = 'brush', erase = false, bs = 3, sliceOn = true, sliceMm = 30, showOther = true, wType = 'open', wY0 = 20, wY1 = 80, ladTo = 1, selWin = -1, V = { s: 6, ox: 20, oy: 20 }, need = true, drag = null, hover = null, space = false, undo = [];
+const h = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
+const Bt = (txt, fn, on) => { const b = h('button', 'width:auto;padding:5px 9px;margin:2px;font-size:13px', txt); b.onclick = fn; if (on) b.className = 'pri'; return b; };
+const ov = h('div', 'position:fixed;inset:0;z-index:1000;background:#0d0e10;display:none;flex-direction:column;color:#ddd;font-family:sans-serif'), top = h('div', 'display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #333'), mid = h('div', 'flex:1;display:flex;min-height:0'), left = h('div', 'width:250px;overflow:auto;padding:8px;border-right:1px solid #333;font-size:13px'), cvw = h('div', 'flex:1;position:relative;min-width:0'), cv = h('canvas', 'position:absolute;inset:0;width:100%;height:100%;touch-action:none'), right = h('div', 'width:290px;overflow:auto;padding:8px;border-left:1px solid #333;font-size:13px'), stat = h('div', 'font-size:12px;color:#9aa;margin-left:auto');
+cvw.appendChild(cv); mid.append(left, cvw, right); ov.append(top, mid); document.body.appendChild(ov);
+const ctx = cv.getContext('2d'), off = document.createElement('canvas'), octx = off.getContext('2d');
+// persistent slice controls
+const slCb = h('input'); slCb.type = 'checkbox'; slCb.checked = true; const slR = h('input'); slR.type = 'range'; slR.min = 0; slR.max = 200; slR.step = 1; slR.value = sliceMm; slR.style.width = '100%'; const slL = h('div', '');
+const otCb = h('input'); otCb.type = 'checkbox'; otCb.checked = true; const bsR = h('input'); bsR.type = 'range'; bsR.min = 1; bsR.max = 15; bsR.value = bs; bsR.style.width = '100%'; const bsL = h('span', '');
+slCb.onchange = () => { sliceOn = slCb.checked; need = true; }; slR.oninput = () => { sliceMm = +slR.value; slLab(); need = true; }; otCb.onchange = () => { showOther = otCb.checked; need = true; }; bsR.oninput = () => { bs = +bsR.value; bsL.textContent = bs + ' ' + T2('bunk', 'cells') + ' (' + (bs * 2.03).toFixed(1) + ' mm)'; };
+const slLab = () => { slL.textContent = T2('Řez modelu ve výšce: ', 'Model cut at height: ') + sliceMm + ' mm (' + (sliceMm / MMIN).toFixed(2) + '″)'; };
+const lvName = k => { const L = WK.pieces[pid].levels[k]; return (L.yCm < 1.5 ? T2('Země', 'Ground') : T2('Patro ', 'Floor ') + k) + ' · ' + L.yCm.toFixed(1) + ' cm'; };
+function fit() { const p = WK.pieces[pid], w = cv.clientWidth || 800, hh = cv.clientHeight || 600; V.s = Math.max(2, Math.min((w - 40) / p.nx, (hh - 40) / p.nz)); V.ox = (w - p.nx * V.s) / 2; V.oy = (hh - p.nz * V.s) / 2; need = true; }
+function setSlice() { const I = info(pid); slR.max = I.vis ? Math.round(I.vis.ny * I.vis.cell * MMIN) : 200; sliceMm = Math.min(+slR.max, Math.round(WK.pieces[pid].levels[lv].yCm * 10) + 15); slR.value = sliceMm; slLab(); }
+function ui() {
+ top.innerHTML = ''; const sel = h('select', 'padding:5px;background:#1b1d20;color:#ddd;border:1px solid #444'); ids.forEach(i => { const o = h('option', '', i); o.value = i; if (i === pid) o.selected = true; sel.appendChild(o); }); sel.onchange = () => { pid = sel.value; lv = 0; selWin = -1; ladTo = Math.min(1, WK.pieces[pid].levels.length - 1); setSlice(); fit(); ui(); };
+ top.append(h('b', '', T2('Díl terénu', 'Terrain piece')), sel);
+ [['floor', T2('Podlaha / okraje', 'Floor / edges')], ['door', T2('Dveře', 'Doors')], ['window', T2('Okna', 'Windows')], ['ladder', T2('Žebřík', 'Ladder')]].forEach(([k, t]) => top.appendChild(Bt(t, () => { layer = k; if (k === 'window') tool = 'rect'; if (k === 'ladder') tool = 'line'; if ((k === 'floor' || k === 'door') && (tool === 'rect' && false)) tool = 'brush'; ui(); need = true; }, layer === k)));
+ top.appendChild(Bt(T2('Zpět (Z)', 'Undo (Z)'), doUndo)); top.appendChild(Bt(T2('Zavřít (Esc)', 'Close (Esc)'), close)); top.appendChild(stat);
+ left.innerHTML = '';
+ const L = WK.pieces[pid].levels; left.appendChild(h('div', 'font-weight:bold;margin:4px 0', layer === 'ladder' ? T2('Žebřík vede Z patra:', 'Ladder from floor:') : T2('Patro', 'Level')));
+ L.forEach((x, k) => left.appendChild(Bt(lvName(k), () => { lv = k; if (ladTo === lv) ladTo = k === 0 ? Math.min(1, L.length - 1) : 0; setSlice(); ui(); need = true; }, lv === k)));
+ if (layer === 'ladder') { left.appendChild(h('div', 'font-weight:bold;margin:8px 0 4px', T2('Do patra:', 'To floor:'))); const s2 = h('select', 'padding:5px;background:#1b1d20;color:#ddd;border:1px solid #444;width:100%'); L.forEach((x, k) => { const o = h('option', '', lvName(k)); o.value = k; if (k === ladTo) o.selected = true; s2.appendChild(o); }); s2.onchange = () => { ladTo = +s2.value; }; left.appendChild(s2); left.appendChild(h('div', 'color:#9aa;margin-top:6px', T2('Tažením nakresli úsečku podél hrany, kde může žebřík přisednout (spodní i horní konec).', 'Drag a segment along the edge where a ladder may attach.'))); }
+ if (layer === 'floor' || layer === 'door') {
+  left.appendChild(h('div', 'font-weight:bold;margin:8px 0 4px', T2('Nástroj', 'Tool')));
+  [['brush', T2('Štětec (B)', 'Brush (B)')], ['rect', T2('Obdélník (R)', 'Rectangle (R)')], ['line', T2('Čára (L)', 'Line (L)')], ['hand', T2('Posun (H)', 'Pan (H)')]].forEach(([k, t]) => left.appendChild(Bt(t, () => { tool = k; ui(); }, tool === k)));
+  left.appendChild(h('div', 'margin-top:6px', ''));
+  left.appendChild(Bt(T2('Přidávat', 'Add'), () => { erase = false; ui(); }, !erase)); left.appendChild(Bt(T2('Mazat (E)', 'Erase (E)'), () => { erase = true; ui(); }, erase));
+  left.appendChild(h('div', 'margin-top:6px', T2('Velikost štětce / čáry:', 'Brush / line size:'))); left.appendChild(bsR); left.appendChild(bsL); bsR.oninput();
+  left.appendChild(h('div', 'color:#9aa;margin-top:6px', layer === 'floor' ? T2('Zeleně je podlaha, na které lze stát. Přidej ji tam, kde chybí, nebo ji smaž tam, kde ji model nemá.', 'Green is floor a base can stand on. Add it where missing, erase where the model has none.') : T2('Oranžově jsou dveře (projdou i přes zeď).', 'Orange cells are doors.')));
+ }
+ if (layer === 'window') {
+  left.appendChild(h('div', 'font-weight:bold;margin:8px 0 4px', T2('Nové okno (táhni obdélník)', 'New window (drag a rectangle)')));
+  [['open', T2('Otevřené', 'Open')], ['bar', T2('Mříž (Barred)', 'Barred')], ['solid', T2('Plné (zeď)', 'Solid')]].forEach(([k, t]) => left.appendChild(Bt(t, () => { wType = k; ui(); }, wType === k)));
+  const r = h('div', 'margin-top:6px'); const y0 = h('input', 'width:60px'), y1 = h('input', 'width:60px'); y0.type = y1.type = 'number'; y0.value = wY0; y1.value = wY1; y0.onchange = () => { wY0 = +y0.value; }; y1.onchange = () => { wY1 = +y1.value; };
+  r.append(h('span', '', T2('Výška od ', 'Height from ')), y0, h('span', '', ' do '), y1, h('span', '', ' mm')); left.appendChild(r);
+  left.appendChild(h('div', 'color:#9aa;margin-top:6px', T2('Výška je nad stolem. Pohledem zhora nejdřív najdi okno v řezu (posuvník níže), nakresli obdélník v místě otvoru a výšku doladíš v seznamu vpravo.', 'Heights are above the table. Find the window in the cut below, draw a rectangle on the opening and tune the heights in the list.')));
+ }
+ left.appendChild(h('div', 'font-weight:bold;margin:10px 0 4px', T2('Zobrazení', 'View')));
+ const r1 = h('label', 'display:block'); r1.append(slCb, h('span', '', ' ' + T2('Ukázat řez modelu (zdi, okna)', 'Show model cut (walls, windows)'))); left.appendChild(r1); left.appendChild(slL); left.appendChild(slR);
+ const r2 = h('label', 'display:block;margin-top:4px'); r2.append(otCb, h('span', '', ' ' + T2('Ukázat podlahy ostatních pater', 'Show floors of other levels'))); left.appendChild(r2);
+ left.appendChild(h('div', 'color:#9aa;margin-top:8px', T2('Kolečko = zoom, pravé tlačítko nebo mezerník + tah = posun.', 'Wheel = zoom, right button or space + drag = pan.')));
+ slLab(); lists();
+}
+function lists() {
+ right.innerHTML = ''; const E = PE(pid);
+ right.appendChild(h('div', 'font-weight:bold;margin-bottom:4px', T2('Okna (tento díl)', 'Windows (this piece)')));
+ if (!E.windows.length) right.appendChild(h('div', 'color:#9aa', T2('Zatím žádná.', 'None yet.')));
+ E.windows.forEach((w, i) => { const row = h('div', 'border:1px solid ' + (i === selWin ? '#f47d44' : '#333') + ';padding:4px;margin:3px 0'); const s = h('select', 'background:#1b1d20;color:#ddd;border:1px solid #444'); [['open', T2('Otevřené', 'Open')], ['bar', T2('Mříž', 'Barred')], ['solid', T2('Plné', 'Solid')]].forEach(([k, t]) => { const o = h('option', '', t); o.value = k; if (k === w.t) o.selected = true; s.appendChild(o); }); s.onchange = () => { w.t = s.value; save(); need = true; };
+  const a = h('input', 'width:50px'), b = h('input', 'width:50px'); a.type = b.type = 'number'; a.value = w.y[0]; b.value = w.y[1]; a.onchange = () => { w.y[0] = +a.value; save(); }; b.onchange = () => { w.y[1] = +b.value; save(); };
+  row.append(h('span', '', (i + 1) + '. '), s, h('span', '', ' y '), a, h('span', '', '–'), b, h('span', '', ' mm '), Bt('✖', () => { E.windows.splice(i, 1); selWin = -1; save(); lists(); need = true; }), Bt('◎', () => { selWin = i; const cx0 = (w.x[0] + w.x[1]) / 2 / CELL, cz0 = (w.z[0] + w.z[1]) / 2 / CELL; V.s = Math.max(V.s, 14); V.ox = cv.clientWidth / 2 - cx0 * V.s; V.oy = cv.clientHeight / 2 - cz0 * V.s; lists(); need = true; }));
+  row.appendChild(h('div', 'color:#9aa;font-size:11px', 'x ' + w.x.map(v => v.toFixed(1)).join('–') + ' · z ' + w.z.map(v => v.toFixed(1)).join('–') + ' cm')); right.appendChild(row); });
+ right.appendChild(h('div', 'font-weight:bold;margin:10px 0 4px', T2('Žebříky (tento díl)', 'Ladders (this piece)')));
+ if (!E.ladders.length) right.appendChild(h('div', 'color:#9aa', T2('Zatím žádné.', 'None yet.')));
+ E.ladders.forEach((l, i) => { const row = h('div', 'border:1px solid #333;padding:4px;margin:3px 0'); row.append(h('span', '', (i + 1) + '. ' + T2('z patra ', 'from ') + l.from + ' → ' + l.to + ' '), Bt('✖', () => { E.ladders.splice(i, 1); save(); lists(); need = true; })); right.appendChild(row); });
+ right.appendChild(h('div', 'font-weight:bold;margin:12px 0 4px', T2('Uložení', 'Saving')));
+ right.appendChild(h('div', 'color:#9aa;margin-bottom:4px', T2('Změny se ukládají v prohlížeči. Stáhni soubor volkus-notes.json a nahraj ho do content/kt3/killzones/ na GitHubu (nebo mi ho pošli).', 'Changes stay in this browser. Download volkus-notes.json and upload it to content/kt3/killzones/ on GitHub (or send it to me).')));
+ right.appendChild(Bt(T2('Stáhnout JSON', 'Download JSON'), download)); right.appendChild(Bt(T2('Kopírovat', 'Copy'), copy));
+ const f = h('input'); f.type = 'file'; f.accept = '.json'; f.style.display = 'none'; f.onchange = () => { const r = new FileReader(); r.onload = () => { try { imp(JSON.parse(r.result)); } catch (e) { toast(T2('Neplatný soubor', 'Invalid file')); } }; if (f.files[0]) r.readAsText(f.files[0]); }; right.appendChild(f); right.appendChild(Bt(T2('Načíst soubor', 'Load file'), () => f.click()));
+ right.appendChild(Bt(T2('Smazat změny tohoto dílu', 'Clear this piece'), () => { if (confirm(T2('Opravdu smazat všechny změny tohoto dílu?', 'Really clear all changes of this piece?'))) { delete N.pieces[pid]; undo = []; save(); lists(); need = true; } }));
+}
+// ---- export / import ----
+function rl(arr, nx) { arr.sort((a, b) => a - b); const out = []; let cur = null; for (const i of arr) { const z = (i / nx) | 0, x = i % nx; if (cur && cur[0] === z && cur[2] === x - 1) cur[2] = x; else { cur = [z, x, x]; out.push(cur); } } return out; }
+function expo() { const out = { version: 1, cellCm: CELL, note: 'cells: [z, x0, x1] runs in the grid nx*nz of volkus-walk.js; windows and ladders in cm (frame of the piece), y in mm above the table', pieces: {} };
+ for (const id of Object.keys(N.pieces)) { const E = N.pieces[id]; if (!WK.pieces[id]) continue; const p = WK.pieces[id], o = { nx: p.nx, nz: p.nz }; let any = false;
+  for (const key of ['floor', 'door']) for (const k of Object.keys(E[key] || {})) { const m = E[key][k], add = [], del = []; for (const i in m) (m[i] === 1 ? add : del).push(+i); if (!add.length && !del.length) continue; (o[key] = o[key] || {})[k] = { yCm: p.levels[k].yCm, add: rl(add, p.nx), del: rl(del, p.nx) }; any = true; }
+  if (E.windows && E.windows.length) { o.windows = E.windows; any = true; } if (E.ladders && E.ladders.length) { o.ladders = E.ladders.map(l => ({ ...l, fromYCm: p.levels[l.from].yCm, toYCm: p.levels[l.to].yCm })); any = true; }
+  if (any) out.pieces[id] = o; }
+ return out; }
+function download() { const b = new Blob([JSON.stringify(expo())], { type: 'application/json' }), a = h('a'); a.href = URL.createObjectURL(b); a.download = 'volkus-notes.json'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+function copy() { const s = JSON.stringify(expo()); try { navigator.clipboard.writeText(s).then(() => toast(T2('Zkopírováno', 'Copied')), () => toast(T2('Nelze kopírovat, použij Stáhnout', 'Cannot copy, use Download'))); } catch (e) { toast(T2('Nelze kopírovat, použij Stáhnout', 'Cannot copy, use Download')); } }
+function imp(j) { for (const id of Object.keys(j.pieces || {})) { if (!WK.pieces[id]) continue; const o = j.pieces[id], E = PE(id), nx = WK.pieces[id].nx; E.floor = {}; E.door = {};
+  for (const key of ['floor', 'door']) for (const k of Object.keys(o[key] || {})) { const m = E[key][k] = {}; for (const [z, x0, x1] of o[key][k].add || []) for (let x = x0; x <= x1; x++) m[z * nx + x] = 1; for (const [z, x0, x1] of o[key][k].del || []) for (let x = x0; x <= x1; x++) m[z * nx + x] = 0; }
+  E.windows = o.windows || []; E.ladders = (o.ladders || []).map(l => ({ from: l.from, to: l.to, a: l.a, b: l.b })); }
+ save(); ui(); need = true; toast(T2('Načteno', 'Loaded')); }
+// ---- drawing ----
+const col = (r, g, b) => 0xff000000 | (b << 16) | (g << 8) | r;
+function paintOff() { const I = info(pid), p = I.p, E = PE(pid), fE = E.floor[lv] || {}, dE = E.door[lv] || {}; if (off.width !== p.nx || off.height !== p.nz) { off.width = p.nx; off.height = p.nz; }
+ const id = octx.createImageData(p.nx, p.nz), d = new Uint32Array(id.data.buffer), yMm = Math.round(sliceMm), iy = I.vis ? Math.min(I.vis.ny - 1, Math.floor(yMm / MMIN / I.vis.cell)) : 0, ground = p.levels[lv].yCm < 1.5;
+ const effFloor = (k, i) => { const e = (PE(pid).floor[k] || {})[i]; return e !== undefined ? e === 1 : I.base[k][i] !== 255; };
+ for (let z = 0; z < p.nz; z++) for (let x = 0; x < p.nx; x++) { const i = z * p.nx + x; let c = col(24, 26, 30);
+  if (showOther) for (let k = 0; k < p.levels.length; k++) if (k !== lv && effFloor(k, i)) { c = col(36, 46, 70); break; }
+  if (ground && I.ob && I.ob[i] && !effFloor(lv, i)) c = col(96, 76, 52);
+  const fv = fE[i], dv = dE[i], fl = fv !== undefined ? fv === 1 : I.base[lv][i] !== 255, dr = dv !== undefined ? dv === 1 : !!(I.door[lv] && I.door[lv][i] === 1);
+  if (dr) c = col(224, 140, 50); else if (fl) c = col(52, 124, 82);
+  if (sliceOn && I.vis && x < I.vis.nx && z < I.vis.nz) { const k = (iy * I.vis.nz + z) * I.vis.nx + x; if ((I.vis.solid[k >> 3] >> (k & 7)) & 1) c = col(205, 205, 212); }
+  d[i] = c; }
+ octx.putImageData(id, 0, 0); }
+const sx = c => V.ox + c / CELL * V.s, sz = c => V.oy + c / CELL * V.s;
+function draw() { const w = cv.width = cv.clientWidth, hh = cv.height = cv.clientHeight, p = WK.pieces[pid]; ctx.fillStyle = '#0d0e10'; ctx.fillRect(0, 0, w, hh); paintOff(); ctx.imageSmoothingEnabled = false; ctx.drawImage(off, V.ox, V.oy, p.nx * V.s, p.nz * V.s);
+ ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.lineWidth = 1; ctx.beginPath(); const st = IN / CELL; for (let x = 0; x <= p.nx; x += st) { ctx.moveTo(V.ox + x * V.s, V.oy); ctx.lineTo(V.ox + x * V.s, V.oy + p.nz * V.s); } for (let z = 0; z <= p.nz; z += st) { ctx.moveTo(V.ox, V.oy + z * V.s); ctx.lineTo(V.ox + p.nx * V.s, V.oy + z * V.s); } ctx.stroke(); ctx.strokeStyle = '#555'; ctx.strokeRect(V.ox, V.oy, p.nx * V.s, p.nz * V.s);
+ ctx.font = '11px sans-serif';
+ for (const b of BARRED[pid] || []) { ctx.setLineDash([5, 4]); ctx.strokeStyle = '#ef6b5b'; ctx.strokeRect(sx(b.x[0]), sz(b.z[0]), (b.x[1] - b.x[0]) / CELL * V.s, (b.z[1] - b.z[0]) / CELL * V.s); ctx.setLineDash([]); ctx.fillStyle = '#ef6b5b'; ctx.fillText(T2('mříž (stávající) ', 'barred (existing) ') + b.y[0] + '–' + b.y[1] + ' mm', sx(b.x[0]), sz(b.z[0]) - 3); }
+ const E = PE(pid); E.windows.forEach((wn, i) => { const c = wn.t === 'open' ? '#62b8f0' : wn.t === 'bar' ? '#ef6b5b' : '#eeeeee'; ctx.fillStyle = wn.t === 'open' ? 'rgba(98,184,240,0.30)' : wn.t === 'bar' ? 'rgba(239,107,91,0.30)' : 'rgba(240,240,240,0.30)'; ctx.fillRect(sx(wn.x[0]), sz(wn.z[0]), (wn.x[1] - wn.x[0]) / CELL * V.s, (wn.z[1] - wn.z[0]) / CELL * V.s); ctx.strokeStyle = c; ctx.lineWidth = i === selWin ? 3 : 1.5; ctx.strokeRect(sx(wn.x[0]), sz(wn.z[0]), (wn.x[1] - wn.x[0]) / CELL * V.s, (wn.z[1] - wn.z[0]) / CELL * V.s); ctx.fillStyle = c; ctx.fillText((i + 1) + ' ' + wn.y[0] + '–' + wn.y[1], sx(wn.x[0]), sz(wn.z[0]) - 3); });
+ E.ladders.forEach((l, i) => { const c = l.from === lv || l.to === lv ? '#b58cf0' : 'rgba(181,140,240,0.35)'; ctx.strokeStyle = c; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(sx(l.a[0]), sz(l.a[1])); ctx.lineTo(sx(l.b[0]), sz(l.b[1])); ctx.stroke(); ctx.fillStyle = c; ctx.fillText((i + 1) + ': ' + l.from + '→' + l.to, sx(l.a[0]) + 4, sz(l.a[1]) - 4); });
+ ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.strokeStyle = '#fff';
+ if (drag && drag.kind === 'rect') { const a = drag.a, b = drag.b; ctx.strokeRect(V.ox + Math.min(a[0], b[0]) * V.s, V.oy + Math.min(a[1], b[1]) * V.s, Math.abs(a[0] - b[0]) * V.s, Math.abs(a[1] - b[1]) * V.s); }
+ if (drag && drag.kind === 'line') { ctx.beginPath(); ctx.moveTo(V.ox + drag.a[0] * V.s, V.oy + drag.a[1] * V.s); ctx.lineTo(V.ox + drag.b[0] * V.s, V.oy + drag.b[1] * V.s); ctx.stroke(); }
+ ctx.setLineDash([]);
+ if (hover && (layer === 'floor' || layer === 'door') && tool !== 'hand' && !drag) { const cxl = Math.floor(hover[0]) - Math.floor((bs - 1) / 2), czl = Math.floor(hover[1]) - Math.floor((bs - 1) / 2); ctx.strokeStyle = erase ? '#ef6b5b' : '#6fd08c'; ctx.strokeRect(V.ox + cxl * V.s, V.oy + czl * V.s, bs * V.s, bs * V.s); }
+}
+function loop() { if (ov.style.display === 'none') return; if (need) { need = false; try { draw(); } catch (e) {} } requestAnimationFrame(loop); }
+// ---- editing ----
+function pt(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - V.ox) / V.s, (e.clientY - r.top - V.oy) / V.s]; }
+function setCell(i, val, ch, seen) { if (seen.has(i)) return; seen.add(i); const m = PE(pid)[layer][lv] || (PE(pid)[layer][lv] = {}), prev = m[i]; if (prev === val) return; ch.push([i, prev]); m[i] = val; }
+function stamp(q, ch, seen) { const p = WK.pieces[pid], r0 = Math.floor((bs - 1) / 2), cx0 = Math.floor(q[0]) - r0, cz0 = Math.floor(q[1]) - r0; for (let z = cz0; z < cz0 + bs; z++) for (let x = cx0; x < cx0 + bs; x++) if (x >= 0 && z >= 0 && x < p.nx && z < p.nz) setCell(z * p.nx + x, erase ? 0 : 1, ch, seen); }
+function lineStamp(a, b, ch, seen) { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]))); for (let i = 0; i <= n; i++) stamp([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], ch, seen); }
+function pushCells(ch) { if (ch.length) { undo.push({ k: 'cells', pid, layer, lv, ch }); save(); } }
+function doUndo() { const u = undo.pop(); if (!u) return; const E = PE(u.pid); if (u.k === 'cells') { const m = E[u.layer][u.lv] || {}; for (let j = u.ch.length - 1; j >= 0; j--) { const [i, prev] = u.ch[j]; if (prev === undefined) delete m[i]; else m[i] = prev; } } else if (u.k === 'win') { const i = E.windows.indexOf(u.o); if (i >= 0) E.windows.splice(i, 1); } else if (u.k === 'lad') { const i = E.ladders.indexOf(u.o); if (i >= 0) E.ladders.splice(i, 1); } save(); lists(); need = true; }
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); const q = pt(e);
+ if (e.button === 1 || e.button === 2 || space || ((layer === 'floor' || layer === 'door') && tool === 'hand')) { drag = { kind: 'pan', x: e.clientX, y: e.clientY, ox: V.ox, oy: V.oy }; return; }
+ if (layer === 'window' || ((layer === 'floor' || layer === 'door') && tool === 'rect')) drag = { kind: 'rect', a: q, b: q };
+ else if (layer === 'ladder' || tool === 'line') drag = { kind: 'line', a: q, b: q };
+ else { drag = { kind: 'paint', ch: [], seen: new Set() }; stamp(q, drag.ch, drag.seen); } need = true; });
+cv.addEventListener('pointermove', e => { const q = pt(e); hover = q; const p = WK.pieces[pid], x = Math.floor(q[0]), z = Math.floor(q[1]);
+ stat.textContent = x >= 0 && z >= 0 && x < p.nx && z < p.nz ? 'x ' + (q[0] * CELL).toFixed(2) + ' cm · z ' + (q[1] * CELL).toFixed(2) + ' cm · ' + T2('buňka ', 'cell ') + x + ',' + z : '';
+ if (drag) { if (drag.kind === 'pan') { V.ox = drag.ox + e.clientX - drag.x; V.oy = drag.oy + e.clientY - drag.y; } else if (drag.kind === 'paint') stamp(q, drag.ch, drag.seen); else drag.b = q; } need = true; });
+cv.addEventListener('pointerup', e => { if (!drag) return; const d = drag; drag = null; const q = pt(e), p = WK.pieces[pid], E = PE(pid);
+ if (d.kind === 'paint') pushCells(d.ch);
+ else if (d.kind === 'rect') { const x0 = Math.min(d.a[0], q[0]), x1 = Math.max(d.a[0], q[0]), z0 = Math.min(d.a[1], q[1]), z1 = Math.max(d.a[1], q[1]);
+  if (layer === 'window') { if (x1 - x0 > 0.3 && z1 - z0 > 0.3) { const o = { t: wType, x: [+(x0 * CELL).toFixed(2), +(x1 * CELL).toFixed(2)], z: [+(z0 * CELL).toFixed(2), +(z1 * CELL).toFixed(2)], y: [wY0, wY1] }; E.windows.push(o); undo.push({ k: 'win', pid, o }); selWin = E.windows.length - 1; save(); lists(); } }
+  else { const ch = [], seen = new Set(); for (let z = Math.max(0, Math.floor(z0)); z <= Math.min(p.nz - 1, Math.floor(z1)); z++) for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(p.nx - 1, Math.floor(x1)); x++) setCell(z * p.nx + x, erase ? 0 : 1, ch, seen); pushCells(ch); } }
+ else if (d.kind === 'line') { if (layer === 'ladder') { if (Math.hypot(q[0] - d.a[0], q[1] - d.a[1]) > 1) { const o = { from: lv, to: ladTo, a: [+(d.a[0] * CELL).toFixed(2), +(d.a[1] * CELL).toFixed(2)], b: [+(q[0] * CELL).toFixed(2), +(q[1] * CELL).toFixed(2)] }; E.ladders.push(o); undo.push({ k: 'lad', pid, o }); save(); lists(); } } else { const ch = [], seen = new Set(); lineStamp(d.a, q, ch, seen); pushCells(ch); } }
+ need = true; });
+cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k = Math.exp(-e.deltaY * 0.0015), s2 = Math.max(1.5, Math.min(60, V.s * k)), f = s2 / V.s; V.ox = mx - (mx - V.ox) * f; V.oy = my - (my - V.oy) * f; V.s = s2; need = true; }, { passive: false });
+addEventListener('keydown', e => { if (ov.style.display === 'none') return; const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); return; } const k = e.key.toLowerCase();
+ if (k === 'escape') close(); else if (k === ' ') { space = true; e.preventDefault(); } else if (k === 'z' && !e.metaKey && !e.ctrlKey || (k === 'z' && (e.metaKey || e.ctrlKey))) { doUndo(); e.preventDefault(); } else if (k === 'b') { tool = 'brush'; ui(); } else if (k === 'r') { tool = 'rect'; ui(); } else if (k === 'l') { tool = 'line'; ui(); } else if (k === 'h') { tool = 'hand'; ui(); } else if (k === 'e') { erase = !erase; ui(); } });
+addEventListener('keyup', e => { if (e.key === ' ') space = false; });
+addEventListener('resize', () => { if (ov.style.display !== 'none') { fit(); } });
+function open() { ov.style.display = 'flex'; setSlice(); ui(); fit(); loop(); }
+function close() { ov.style.display = 'none'; drag = null; }
+// button in the terrain editor
+const host = document.getElementById('tools'), ob = h('button', 'width:auto;display:none', T2('✎ Díly', '✎ Pieces')); ob.id = 'annBtn'; ob.onclick = open; if (host) host.insertBefore(ob, host.firstChild); else { ob.style.cssText = 'position:fixed;left:12px;bottom:60px;z-index:36;width:auto;display:none'; document.body.appendChild(ob); }
+const _r = render; render = function () { const r = _r.apply(this, arguments); try { ob.style.display = mode === 'editor' ? '' : 'none'; } catch (e) {} return r; };
+})();
