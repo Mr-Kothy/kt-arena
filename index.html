@@ -139,7 +139,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=100;
+const KT_BUILD=101;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -7098,6 +7098,82 @@ onIncapacitated = function (s, ev, o) { if (isXvDrone(s, o)) return; return _oi(
 
 // Merged into demo-ui-90.js (build 86). Empty on purpose; can be deleted.
 
+// XV26 Stealth Battlesuits, ploys part 2 (build 101). Written against packages/engine/game.js (runShoot, doShoot, reaction windows).
+// - Holowave Countermeasures (strategy): when someone shoots an XV26 from more than 6 inches, one unresolved normal success is discarded in the Roll Attack Dice step (a critical one if there is no normal), not on top of Obscured.
+//   plShootFx adds a marker rule 'holowave' to the weapon of that shot; finishPool (which gets that weapon) discards the success.
+// - Saviour Protocols (firefight, 1 CP): when an XV26 (not a drone) is the target of a Shoot action without Blast or Torrent, a friendly drone that is visible to it and within 3 inches can become the target. This uses the engine's redirect window
+//   (ffRedirect), which already keeps the cover and obscured of the original target.
+// - Prepare Ambush (strategy, 1 CP): the button asks for a click on the board (in the own territory, more than 2 inches from enemy operatives); the marker lives in s.gam.ambush[player] (s.gam is rebuilt each turning point,
+//   so it goes at the next Ready step). A ranged weapon of an XV26 operative can then shoot an enemy within 2 inches of the marker as if it had Seek (extra shoot actions are offered); using it removes the marker.
+(()=>{
+const XV='xv26-stealth-battlesuits';
+PLOY_DEFS['holowave-countermeasures']={cost:1};PLOY_DEFS['prepare-ambush']={cost:1};
+FF_PLOYS['saviour-protocols']={cost:1,team:XV};
+const L={cs:{
+'ploy.holowave-countermeasures.d':'Když na XV26 někdo střelí z víc než 6″, útočník při hodu útoku ztratí jeden normální úspěch (jinak krit). Nekumuluje se s obscured.',
+'ploy.saviour-protocols.d':'Když je XV26 (ne dron) cílem střelby bez Blast a Torrent, může se cílem místo něj stát dron do 3″, který XV26 vidí. Dron je v krytu nebo obscured jen tehdy, byl-li původní cíl.',
+'ploy.prepare-ambush.d':'Kliknutím na mapu položíš marker zálohy ve svém území, víc než 2″ od nepřátel. XV26 pak může střílet na nepřítele do 2″ od něj, jako by střelná zbraň měla Seek. Použitím marker mizí, jinak na začátku dalšího kola.'},
+en:{
+'ploy.holowave-countermeasures.d':'When someone shoots an XV26 from more than 6″, the attacker loses one normal success (a critical if none) in the attack roll. Not cumulative with obscured.',
+'ploy.saviour-protocols.d':'When an XV26 (not a drone) is the target of a Shoot action without Blast or Torrent, a drone within 3″ that it sees can become the target instead. The drone is in cover or obscured only if the original target was.',
+'ploy.prepare-ambush.d':'Click the board to place an Ambush marker in your territory, more than 2″ from enemies. An XV26 can then shoot an enemy within 2″ of it as if its ranged weapon had Seek. Using it removes the marker, otherwise it goes at the start of the next turning point.'}};
+for(const k of Object.keys(L))LOCA[k]=Object.assign(LOCA[k]||{},L[k]);
+const isXv=(s,p)=>(s.teams||{})[p]===XV,drone=o=>o.typeId==='marker-drone'||o.typeId==='gun-drone';
+const rr=o=>o.baseMm/2/25.4,gapo=(a,b)=>Math.hypot(a.pos.x-b.pos.x,a.pos.y-b.pos.y)-rr(a)-rr(b);
+const vis=(g,a,b)=>{try{return g.visible(a,b)||g.visible(b,a);}catch(e){return false;}};
+const live=o=>!o.removed&&o.placed!==false;
+// Holowave
+const _fx=plShootFx;
+plShootFx=function(s,att,tgt,w){const r=_fx(s,att,tgt,w);
+ try{if(isXv(s,tgt.owner)&&plHas(s,tgt.owner,'holowave-countermeasures')&&gapo(att,tgt)>6&&!r.wr.some(x=>x.id==='holowave'))r.wr.push({id:'holowave'});}catch(e){}
+ return r;};
+const _fp=finishPool;
+finishPool=function(pool,weapon,o){const r=_fp(pool,weapon,o);
+ try{if((weapon.wr||[]).some(x=>x.id==='holowave')&&!(o&&o.obscured)){if(r.n>0)r.n--;else if(r.c>0)r.c--;}}catch(e){}
+ return r;};
+// Saviour Protocols
+const _fr=ffRedirect;
+ffRedirect=function(s,tgt,geo){const out=_fr(s,tgt,geo);
+ try{const p=tgt.owner;if(isXv(s,p)&&!drone(tgt)&&s.react&&s.react.kind==='shoot'&&ffAvail(s,p,'saviour-protocols')){
+  const c=geo.within(s,tgt.id,3,[]).filter(id=>{const q=s.operatives[id];return q&&q.id!==tgt.id&&q.owner===p&&live(q)&&drone(q)&&vis(geo,q,tgt);});
+  if(c.length)out.push({ploy:'saviour-protocols',cands:c});}}catch(e){}
+ return out;};
+// Prepare Ambush
+const MR=0.5,ownSide=(s,p,x)=>{const z=s.deploy&&s.deploy.assign&&s.deploy.assign[p];return z==='left'?x<=15-MR:z==='right'?x>=15+MR:true;};
+const _da=doApply;
+doApply=function(a,k){if(a&&a.type==='useGambit'&&a.gambit==='prepare-ambush'&&typeof a.x!=='number'){smokeMode={...a};msg=T2('Klikni na mapu: polož marker zálohy (ve svém území, víc než 2″ od nepřátel).','Click the map to place the Ambush marker (in your territory, more than 2″ from enemies).');render();return;}return _da(a,k);};
+const mk=(s,p)=>s.gam&&s.gam.ambush&&s.gam.ambush[p]||null;
+const _la=legalActions;
+legalActions=function(s,geo){const base=_la(s,geo);
+ try{if(!s||s.phase!=='firefight'||!s.current||s.react||s.fight||s.free||s.rally||s.blazePend||s.netChoose||s.mode||!s.gam||(s.ao&&(s.ao.ini||s.ao.sel||s.ao.plc||s.ao.ch)))return base;
+  const o=s.operatives[s.current];if(!o||!live(o)||!isXv(s,o.owner))return base;const m=mk(s,o.owner);if(!m)return base;
+  const g=geo||(typeof GEO!=='undefined'&&GEO)||defaultGeo;if(g.inEnemyControlRange(s,o.id)||aplEff(o)-o.spent<1||o.order!=='engage'||o.done.filter(x=>x==='shoot').length>=((o.repeat||{}).shoot||1))return base;
+  const out=[],have=new Set(base.filter(a=>a.kind==='shoot'&&a.operativeId===o.id).map(a=>a.weapon+'|'+a.target)),mvd=(o.done||[]).some(d=>/reposition|dash|fall|charge/i.test(String(d)));
+  const seekAll=g.shootTargets(s,o.id,{seek:'all'});
+  o.weapons.forEach((w,i)=>{if(w.type!=='ranged')return;const wr={};for(const r of w.wr||[])wr[r.id]=r.x===undefined?true:r.x;if(wr.limited!==undefined&&((o.used||{})[w.name]||0)>=wr.limited)return;if(wr.heavy&&mvd)return;
+   for(const t of seekAll){const q=s.operatives[t];if(!q||have.has(i+'|'+t)||q.owner===o.owner)continue;if(Math.hypot(q.pos.x-m.x,q.pos.y-m.y)-rr(q)>2)continue;if(wr.range!==undefined&&g.distance(s,o.id,t)>wr.range)continue;out.push({type:'performAction',kind:'shoot',operativeId:o.id,weapon:i,target:t});}});
+  return out.length?[...base,...out]:base;}catch(e){return base;}};
+const _aa=applyAction;
+applyAction=function(state,action,geo){
+ let ambush=null;
+ if(action&&action.type==='useGambit'&&action.gambit==='prepare-ambush'){
+  const p=action.player;if(typeof action.x!=='number'||typeof action.y!=='number')throw new Error('illegal action: klikni na mapu');
+  const x=action.x,y=action.y;if(!(x>MR&&x<30-MR&&y>MR&&y<22-MR))throw new Error('marker musí být na hrací ploše');if(!ownSide(state,p,x))throw new Error('marker musí být celý ve tvém území');
+  for(const e of Object.values(state.operatives))if(e.owner!==p&&live(e)&&Math.hypot(e.pos.x-x,e.pos.y-y)-rr(e)<=2)throw new Error('marker musí být dál než 2″ od nepřátel');
+  ambush={p,x,y};}
+ let used=null;
+ if(action&&(action.type==='performAction')&&action.kind==='shoot'&&state.gam){const o=state.operatives[action.operativeId],t=state.operatives[action.target],m=o&&mk(state,o.owner);if(o&&t&&m&&Math.hypot(t.pos.x-m.x,t.pos.y-m.y)-rr(t)<=2)used=o.owner;}
+ const r=_aa(state,action,geo);
+ if(ambush){r.state.gam.ambush=r.state.gam.ambush||{};r.state.gam.ambush[ambush.p]={x:ambush.x,y:ambush.y};r.events.push({t:'plx',player:ambush.p,ploy:'prepare-ambush',arm:true});}
+ if(used&&r.state.gam&&r.state.gam.ambush)delete r.state.gam.ambush[used];
+ return r;};
+const _pt=paint;
+paint=function(now){_pt(now);try{if(mode!=='game'||PG||!S||!S.gam||!S.gam.ambush)return;const B=basis(),sc=cv.width/(innerWidth||cv.width);cx.save();
+ for(const p of Object.keys(S.gam.ambush)){const m=S.gam.ambush[p];if(!m)continue;const col=(OWN[p]||{}).c||'#fff',pts=ringPts(m.x,m.y,0.5,B,0.1);cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.closePath();cx.setLineDash([4,3]);cx.lineWidth=Math.max(1.5,2*sc);cx.strokeStyle=col;cx.fillStyle='rgba(10,12,14,.3)';cx.fill();cx.stroke();
+  const q=proj([m.x,m.y,0.3],B);cx.setLineDash([]);cx.font='bold '+Math.max(10,Math.round(12*sc))+'px sans-serif';cx.textAlign='center';cx.fillStyle=col;cx.fillText('AMBUSH',q[0],q[1]-8*sc);}
+ cx.restore();}catch(e){}};
+})();
+
 // XV26 Stealth Battlesuits: ploys (build 97). The engine keeps its tables as plain objects (TEAM_GAMBITS, PLOY_DEFS, FF_PLOYS in packages/engine/ploys.js), so the team is added to them here and the Ploys drawer picks it up.
 // Strategy ploys (1 CP): Patient Hunters (works for shooting: Balanced, and Saturate on ranged weapons, against an expended enemy; fighting is not covered), Prepare Ambush, Bonds of Unity, Holowave Countermeasures (the last three are listed
 // as "not implemented"). Firefight ploys (1 CP): Ghostshroud works (offered when the active operative has no AP left and an Engage order; once per operative per battle, and the engine's own once-per-turning-point rule applies);
@@ -7195,25 +7271,26 @@ plDmg=function(s,att,def,w,idx,melee){let d=_pd(s,att,def,w,idx,melee);
  return d;};
 }
 
-// Vespid Stingwings, second part of the ploys (build 99; the first part is demo-ui-86). Everything is done around the engine functions, the engine files are untouched.
-// - Aerial Agility (strategy): a D6 for a normal hit on a Vespid; on 5+ the damage is ignored (once per Shoot action). It applies when the shooter counteracts or moved in its activation. Done inside plDmg with the engine random generator.
+// Vespid Stingwings, second part of the ploys (build 99, damage-step fix in build 101; the first part is demo-ui-86). Everything is done around the engine functions, the engine files are untouched.
+// - Aerial Agility (strategy): when an XV... no: when a Vespid is shot while the shooter counteracts or moved in its activation, a D6 is rolled for a normal hit that would inflict damage (until one succeeds, at most one hit ignored per Shoot action);
+//   on 5+ the damage of that hit is ignored. Done in the damage step of the shot (the hook is ffIgnoreOk, which the engine calls there with the finished result c.res).
 // - Sting (strategy): the Hit stat of Vespid claws is 1 better while the fight is resolved (the weapon is changed in a copy of the state before the action and put back after it).
 // - Vicious Venom and Neutron Overload (firefight, 1 CP): the button "Use" ARMS the ploy (offered to the active Vespid; Vicious Venom in an enemy's control range, Neutron Overload after the operative moved and with a neutron weapon).
-//   The next qualifying critical hit then spends 1 CP and inflicts D3 extra damage (Vicious Venom: a critical hit in a fight; Neutron Overload: a critical hit of a neutron weapon after moving or FLY, target within 4 inches). An armed ploy that
-//   is not triggered expires at the next turning point, without a cost. The armed list is s.gam.armed[player] (s.gam is rebuilt each turning point).
+//   The next qualifying critical hit then spends 1 CP and inflicts D3 extra damage (Vicious Venom: a critical hit in a fight, hooked in plDmg which the engine calls per strike; Neutron Overload: a shot with a neutron weapon after moving or FLY
+//   that keeps at least one critical success, target within 4 inches, hooked in the damage step of the shot). An armed ploy that is not triggered expires at the next turning point, without a cost. The armed list is s.gam.armed[player].
 {
 const VP='vespids-stingwing';
 PLOY_DEFS['aerial-agility']={cost:1};
 FF_PLOYS['neutron-overload']={cost:1,team:VP};FF_PLOYS['vicious-venom']={cost:1,team:VP};
 const L={cs:{
-'ploy.aerial-agility.d':'Když na Vespida střelí operativec při counteract, nebo po svém pohybu či nasazení v té aktivaci, hází se D6 za normální zásah: na 5+ se zranění ignoruje (nejvýš jedna kostka na akci).',
+'ploy.aerial-agility.d':'Když na Vespida střelí operativec při counteract, nebo po svém pohybu či nasazení v té aktivaci, hází se D6 za normální zásah, který by způsobil zranění: na 5+ se ignoruje (nejvýš jeden zásah na akci).',
 'ploy.sting.d':'Drápy Vespidů mají Hit o 1 lepší (počítá se při boji) a pravidla Lethal 5+ a Shock.',
-'ploy.neutron-overload.d':'Tlačítko ploy připraví. Další kritický zásah neutronové zbraně po pohybu nebo FLY na cíl do 4″ spotřebuje 1 CP a způsobí D3 zranění navíc. Nevyužitý vyprchá s koncem kola.',
+'ploy.neutron-overload.d':'Tlačítko ploy připraví. Další střelba neutronovou zbraní po pohybu nebo FLY na cíl do 4″, v níž zbude kritický úspěch, spotřebuje 1 CP a způsobí D3 zranění navíc. Nevyužitý vyprchá s koncem kola.',
 'ploy.vicious-venom.d':'Tlačítko ploy připraví (v dosahu kontroly nepřátel). Další kritický zásah Vespida v boji spotřebuje 1 CP a způsobí D3 zranění navíc. Nevyužitý vyprchá s koncem kola.'},
 en:{
-'ploy.aerial-agility.d':'When a Vespid is shot while the shooter counteracts, or in an activation where the shooter moved or was set up, roll a D6 for a normal hit: on 5+ ignore that damage (at most one die per Shoot action).',
+'ploy.aerial-agility.d':'When a Vespid is shot while the shooter counteracts, or in an activation where the shooter moved or was set up, roll a D6 for a normal hit that would inflict damage: on 5+ ignore that damage (at most one hit per Shoot action).',
 'ploy.sting.d':'Vespid claws have Hit 1 better (counted in a fight) and the Lethal 5+ and Shock rules.',
-'ploy.neutron-overload.d':'The ploy button arms it. The next critical hit of a neutron weapon after moving or FLY on a target within 4″ spends 1 CP and inflicts D3 extra damage. An unused one expires at the end of the turning point.',
+'ploy.neutron-overload.d':'The ploy button arms it. The next shot with a neutron weapon after moving or FLY at a target within 4″ that keeps a critical success spends 1 CP and inflicts D3 extra damage. An unused one expires at the end of the turning point.',
 'ploy.vicious-venom.d':'The ploy button arms it (in an enemy control range). The next critical hit of a Vespid in a fight spends 1 CP and inflicts D3 extra damage. An unused one expires at the end of the turning point.'}};
 for(const k of Object.keys(L))LOCA[k]=Object.assign(LOCA[k]||{},L[k]);
 const isV=(s,p)=>(s.teams||{})[p]===VP,MOVED=/reposition|dash|fall|charge|fly|repo/i,moved=o=>(o.done||[]).some(d=>MOVED.test(String(d)));
@@ -7223,16 +7300,18 @@ function d3(s){const rng=createRng(s.rng),n=Math.ceil(rng.d6()/2);s.rng=rng.stat
 function fire(s,p,id){s.cp[p]-=1;(s.gam.used[p]=s.gam.used[p]||[]).push(id);s.gam.armed[p]=s.gam.armed[p].filter(x=>x!==id);const n=d3(s);(s.fxLog=s.fxLog||[]).push({t:'plx',player:p,ploy:id,extra:n});return n;}
 const _pd=plDmg;
 plDmg=function(s,att,def,w,idx,melee){let d=_pd(s,att,def,w,idx,melee);
- try{
-  if(!s.gam)return d;
-  if(!melee&&idx===0&&d>0&&isV(s,def.owner)&&plHas(s,def.owner,'aerial-agility')&&(s.mode==='counteract'||moved(att))){
-   const key=att.id+'|'+s.tp+'|'+att.spent+'|'+att.done.length+'|'+(s.mode||'');s.gam.aaDone=s.gam.aaDone||{};
-   if(!s.gam.aaDone[key]){const rng=createRng(s.rng),r=rng.d6();s.rng=rng.state;(s.fxLog=s.fxLog||[]).push({t:'plx',player:def.owner,ploy:'aerial-agility',roll:r,ok:r>=5});if(r>=5){s.gam.aaDone[key]=1;d=0;}}}
-  if(d>0&&idx===1&&isV(s,att.owner)&&s.cp[att.owner]>=1){
-   if(melee&&att.typeId!=='oversight-drone'&&armed(s,att.owner,'vicious-venom'))d+=fire(s,att.owner,'vicious-venom');
-   else if(!melee&&armed(s,att.owner,'neutron-overload')&&w&&/^neutron/i.test(w.name||'')&&moved(att)&&gapo(att,def)<=4)d+=fire(s,att.owner,'neutron-overload');}
- }catch(e){}
+ try{if(s.gam&&melee&&d>0&&idx===1&&isV(s,att.owner)&&att.typeId!=='oversight-drone'&&s.cp[att.owner]>=1&&armed(s,att.owner,'vicious-venom'))d+=fire(s,att.owner,'vicious-venom');}catch(e){}
  return d;};
+const _ie=ffIgnoreOk;
+ffIgnoreOk=function(s,att,tgt){
+ try{const r=s.react;
+  if(r&&r.kind==='shoot'&&r.cur&&r.cur.stage==='damage'&&r.cur.res&&!r.cur.fxDone&&s.gam){const c=r.cur;c.fxDone=true;
+   if(isV(s,tgt.owner)&&plHas(s,tgt.owner,'aerial-agility')&&(s.mode==='counteract'||r.counteract||moved(att))&&c.res.normalsLeft>0){
+    let ok=false;for(let i=0;i<c.res.normalsLeft&&!ok;i++){const rng=createRng(s.rng),roll=rng.d6();s.rng=rng.state;(s.fxLog=s.fxLog||[]).push({t:'plx',player:tgt.owner,ploy:'aerial-agility',roll,ok:roll>=5});if(roll>=5)ok=true;}
+    if(ok){c.res.damage=Math.max(0,c.res.damage-c.wmod.dmg[0]);c.res.normalsLeft--;}}
+   const w=att.weapons[r.weapon];
+   if(isV(s,att.owner)&&s.cp[att.owner]>=1&&armed(s,att.owner,'neutron-overload')&&c.res.critsLeft>0&&w&&/^neutron/i.test(w.name||'')&&moved(att)&&gapo(att,tgt)<=4)c.res.damage+=fire(s,att.owner,'neutron-overload');}}catch(e){}
+ return _ie(s,att,tgt);};
 const _la=legalActions;
 legalActions=function(s,geo){const base=_la(s,geo);
  try{if(!s||s.phase!=='firefight'||!s.current||s.react||s.fight||s.free||s.rally||s.blazePend||s.netChoose||s.mode||!s.gam||(s.ao&&(s.ao.ini||s.ao.sel||s.ao.plc||s.ao.ch)))return base;
@@ -7258,7 +7337,7 @@ applyAction=function(state,action,geo){
  return r;};
 const _fmt=fmt;
 fmt=function(e){if(e&&e.t==='plx'){const n=loc('ploy.'+e.ploy);
-  if(e.arm)return'Hráč '+e.player+' připravil ploy '+n+' (použije se na další kritický zásah)';
+  if(e.arm)return e.ploy==='prepare-ambush'?'Hráč '+e.player+' položil marker zálohy':'Hráč '+e.player+' připravil ploy '+n+' (použije se na další kritický zásah)';
   if(e.roll!==undefined)return'Hráč '+e.player+': '+n+', hod '+e.roll+(e.ok?' – zranění ignorováno':' – bez efektu');
   return'Hráč '+e.player+' použil ploy '+n+': +'+e.extra+' zranění';}
  return _fmt(e);};
