@@ -139,7 +139,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=92;
+const KT_BUILD=93;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -7098,8 +7098,13 @@ onIncapacitated = function (s, ev, o) { if (isXvDrone(s, o)) return; return _oi(
 
 // Merged into demo-ui-90.js (build 86). Empty on purpose; can be deleted.
 
-// Right mouse button = cancel (a click without moving; a drag still turns the camera). What it cancels, in this order: the terrain annotation editor, the open game menu, a move in progress (drag, picked place, unfinished move,
-// placing mode), the Ploys drawer, the CP pop-up, the selected target. The browser context menu is switched off (except in text fields). Must run before demo-ui-90 (the safety net).
+// LATE UI ADDITIONS (must run before demo-ui-90, the safety net). Three independent blocks.
+// 1) Right mouse button = cancel (a click without moving; a drag still turns the camera). What it cancels, in this order: the terrain annotation editor, the open game menu, a move in progress (drag, picked place,
+//    unfinished move, placing mode), the Ploys drawer, the CP pop-up, the selected target. The browser context menu is switched off (except in text fields).
+// 2) Turn glow at the top: only an indicator of whose turn it is. Player A = orange glow on the left, player B = blue glow on the right, whatever the camera does (the camera-dependent logic of demo-ui-22 is overridden).
+// 3) Objective tokens: the grey disc and the text "obj-a" are replaced by a ring in the colour of the player who controls the marker, with a target mark in the middle; a status (secured, TX, looted) is a small label under it.
+
+// ---- block 1: right click ----
 {
 let rd=null;
 const ann=()=>[...document.body.children].find(el=>el.style&&el.style.position==='fixed'&&el.style.zIndex==='1000'&&el.style.display!=='none')||null;
@@ -7123,6 +7128,44 @@ addEventListener('contextmenu',e=>{if(!isField(e))e.preventDefault();},true);
 addEventListener('pointerdown',e=>{if(e.button===2&&!isField(e))rd=[e.clientX,e.clientY];},true);
 addEventListener('pointerup',e=>{if(e.button!==2||!rd)return;const mv=Math.abs(e.clientX-rd[0])+Math.abs(e.clientY-rd[1]);rd=null;if(mv>6)return;try{cancelNow();}catch(x){}},true);
 window.__ktCancel=cancelNow;
+}
+
+// ---- block 2: turn glow ----
+{
+const OR='rgba(245,130,55,.6)',BL='rgba(70,140,230,.6)',z0=c=>c.replace('.6)','0)');
+const put=(el,cls,bg)=>{if(!el)return;if(el.className!==cls)el.className=cls;if(el.style.background!==bg)el.style.background=bg;};
+function turnGlow(){const L=document.getElementById('tgL'),R=document.getElementById('tgR');if(!L||!R)return;
+ let who=null;
+ if(mode==='game'&&!PG&&S&&S.cp&&S.phase&&S.phase!=='ended')who=S.phase==='deploy'?(S.deploy.step==='zone'?S.initiative:S.deploy.cur):S.phase==='strategy'?S.turn:S.active;
+ if(who==='A'){put(L,'on','linear-gradient(90deg,'+OR+','+z0(OR)+')');put(R,'','');}
+ else if(who==='B'){put(R,'on','linear-gradient(270deg,'+BL+','+z0(BL)+')');put(L,'','');}
+ else{put(L,'','');put(R,'','');}}
+const _c89=chips;chips=function(){_c89.apply(this,arguments);try{turnGlow();}catch(e){}};
+window.__ktTurnGlow=turnGlow;
+window.__ktGlowPaint=()=>{try{turnGlow();}catch(e){}};
+}
+
+// ---- block 3: objective tokens ----
+{
+const ST=new Map();
+const gameMk=()=>mode==='game'&&!PG&&S&&(S.mission?S.mission.markers:(S.joint?S.joint.markers:null));
+const _ft=CanvasRenderingContext2D.prototype.fillText;
+CanvasRenderingContext2D.prototype.fillText=function(t,x,y,w){
+ if(typeof t==='string'&&t.charCodeAt(0)===0x25CE&&t.charAt(1)===' '&&gameMk()){const s=t.slice(2),i=s.indexOf(' [');ST.set(i<0?s:s.slice(0,i),i<0?'':s.slice(i+2,s.length-1));return;}
+ return _ft.apply(this,arguments);};
+const isDisc=p=>p.length===20&&Math.abs(Math.hypot(p[0][0]-p[10][0],p[0][1]-p[10][1])/2-MARKER_R)<1e-6;
+const _pr=prism;prism=function(poly,z0,z1,col,B){if(z0===0&&z1===0.08&&mode==='game'&&!PG&&poly&&isDisc(poly))return;return _pr.apply(this,arguments);};
+function path(pts){cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.closePath();}
+function token(B,mk,sc){let c=null;try{c=markerControl(S,geo,mk);}catch(e){}const col=(c&&OWN[c]&&OWN[c].c)||'#cfd4da',R=MARKER_R;
+ path(ringPts(mk.x,mk.y,R,B,0.1));cx.fillStyle='rgba(10,12,14,0.22)';cx.fill();cx.lineWidth=Math.max(2,3.5*sc);cx.strokeStyle=col;cx.globalAlpha=1;cx.stroke();
+ path(ringPts(mk.x,mk.y,R*0.62,B,0.1));cx.lineWidth=Math.max(1,1.6*sc);cx.globalAlpha=0.6;cx.stroke();cx.globalAlpha=1;
+ cx.lineWidth=Math.max(1.5,2.2*sc);cx.beginPath();
+ for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4,p0=proj([mk.x+Math.cos(a)*R*0.38,mk.y+Math.sin(a)*R*0.38,0.1],B),p1=proj([mk.x+Math.cos(a)*R*0.86,mk.y+Math.sin(a)*R*0.86,0.1],B);cx.moveTo(p0[0],p0[1]);cx.lineTo(p1[0],p1[1]);}
+ cx.stroke();
+ path(ringPts(mk.x,mk.y,R*0.14,B,0.1));cx.fillStyle=col;cx.fill();
+ const st=ST.get(mk.id);
+ if(st){const q=proj([mk.x,mk.y,0.2],B),f=Math.max(10,Math.round(12*sc));cx.font='bold '+f+'px sans-serif';cx.textAlign='center';const w=cx.measureText(st).width+10*sc,h=f+6*sc,y0=q[1]+14*sc;cx.fillStyle='rgba(10,12,14,.82)';cx.fillRect(q[0]-w/2,y0,w,h);cx.strokeStyle=col;cx.lineWidth=Math.max(1,1.5*sc);cx.strokeRect(q[0]-w/2,y0,w,h);cx.fillStyle='#fff';_ft.call(cx,st,q[0],y0+h-4*sc);}}
+const _p89=paint;paint=function(now){ST.clear();_p89(now);try{if(window.__ktGlowPaint)window.__ktGlowPaint();const mks=gameMk();if(!mks||!mks.length)return;const B=basis(),sc=cv.width/(innerWidth||cv.width);cx.save();for(const mk of mks)token(B,mk,sc);cx.restore();}catch(e){}};
 }
 
 // LAST FILE (merged from the old demo-ui-78, 79 and 81). It must stay the file with the highest number: it wraps `render` last, so that the safety net sees everything before it.
