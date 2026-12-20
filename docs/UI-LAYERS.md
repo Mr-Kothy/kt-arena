@@ -3,25 +3,39 @@
 Hra se sestavuje (`tools/build-demo.mjs`) do jednoho HTML: engine (`packages/engine`), obsah (`content/`), pak **všechny `client/demo-ui-N.js` v číselném pořadí**. Pozdější soubor nepřepisuje starší, ale **obaluje jeho funkce** (`render`, `paint`, `drawEqLabels`, `drawMove`, `legalActions`, `applyAction`, `pfGhost`, `pfNav`, `startMove`, `execPlan`, `drawSurround`, `face`, `proj`, `drawTexMesh` ...). Poslední soubor je tedy nejvnější vrstva.
 
 Pravidla, která z toho plynou:
-- Nový soubor dostane nejvyšší číslo. Soubory se obalují zevnitř ven, proto patří pozdější logika níž v pořadí.
+- Nový soubor dostane nejvyšší číslo. Soubory se obalují zevnitř ven, proto patří pozdější logika níže v pořadí.
 - Výjimka v obalené funkci přeruší všechno, co za ní následuje (např. v `render` ostatní panely a tlačítka). Proto je `demo-ui-78.js` poslední a chytá výjimky (červený rámeček dole vlevo).
 - Soubory s `{ ... }` nebo `(() => { ... })()` nesmí obsahovat `return` mimo funkci (celý bundle je jeden skript; chyba syntaxe zastaví hru).
 - Nepatrná řetězcová záplata starších souborů (`PATCH` v `build-demo.mjs`) hlásí `patch missed`, když se text změní.
+- `legalActions` se volá z mnoha míst při každém překreslení (panel, tlačítko konce aktivace, karta, viditelnost, dosah) a je drahé (3D viditelnost). Při úpravách s ním zašetři.
 
 ## Mapa (jen to, co je ověřeno čtením)
 | Soubor | Obsah |
 |---|---|
 | 1 | jádro: stav hry, rasterizér (`tri`, `face`, `prism`), kamera, `paint`, kreslení pohybu |
+| 2 | panely reakcí, gambitů, uzlů, nasazení, předhra, hlavní barvy `OWN` (staré, přebarvuje `ui-5`) |
 | 3 | vstup (ukazatel, tažení, menu), `renderMain` a karta operativce |
-| 5 | barvy týmů, klik-náhled pohybu (`clickPrev`), editor výbavy, slovníček pojmů, STARÁ volba kvality (viz níže) |
+| 4 | Blaze, Rally, panel Redeemed Through Fire |
+| 5 | barvy týmů, klik-náhled pohybu (`clickPrev`), editor výbavy, slovníček pojmů, velké kostkové karty, STARÁ volba kvality (viz níže) |
+| 6 | pozadí menu s náhodnými operativci |
+| 7 | modely výbavy (munice, miny, bariery), přesouvání výbavy při nasazení |
+| 8 | STARÝ editor dveří (`DOORS` v localStorage); `bldFrame`, `doorUV`, `toWorld` používá ještě `ui-66` |
+| 10 | posun kamery prostředním tlačítkem / Ctrl |
+| 11 | jen tlačítko Rychlý start (start je v `ui-61`) |
+| 14 | STARý „Řez modelu a patra“ v editoru modelů terénu (`LEVELS` v localStorage); skutečná data pater jsou v `volkus-walk.js` |
+| 15 | jména operativců na desce, plovoucí karta při najetí, úpravy editoru soupisky |
 | 35 | Approved Ops (iniciativa, tac opy) |
 | 42, 43 | akce týmů (Sanctifiers, Canoptek), volné akce `s.free` |
-| 48 | skryje `opAct` akce z karty operativce |
+| 44 | zásuvka Ploys, automatické faction gambity |
+| 45 | blok akcí operativce na kartě, boxy týmů nahoře, druhý slovníček pojmů |
+| 48 | skryje `opAct` akce z karty operativce, synchronizace Ploys |
 | 49 | textury a knihovna modelů, rasterizér s texturou (`ttri`, `drawTexMesh`), přepínač textur |
 | 51 | chodící budovy (`createWalkGeo`), tlačítko End activation (`#endAct`), patra, náhled lezení |
+| 52 | tooltip pravidla Battleclade |
 | 53 | Battleclade (Transfer Power, Network Counteract, Omniscanner ...) |
-| 61 | rychlý start, pojistka kreslení (`paint=guard`) |
+| 61 | rychlý start náhodných týmů, pojistka kreslení (`paint=guard`) |
 | 63 | Shift při tažení: cíl vždy na patře |
+| 64 | vlastní posuvníky v editorech modelů |
 | 66 | náhled pohybu po patrech, žebříky, test pohybu |
 | 69 | pravidlo Fly (akce `flyRepo`/`flyFall`/`flyCharge`) |
 | 70 | viditelnost (paprsky z očí, popisky) |
@@ -33,12 +47,14 @@ Pravidla, která z toho plynou:
 | 77 | editor anotací dílů terénu (podlahy, dveře, okna, žebříky) |
 | 78 | ochrana proti výjimkám a nouzové ovládání ukončení aktivace |
 
-Ostatní soubory (2, 4, 6–34, 36–41, 44–47, 50, 52, 54–60, 62, 65, 67, 71) tu nejsou popsány, protože nebyly při poslední revizi prověřeny.
+Ostatní soubory (9, 12, 13, 16–34, 36–41, 46, 47, 50, 54–60, 62, 65, 67, 71) tu nejsou popsány, protože nebyly při poslední revizi prověřeny.
 
 ## Známý dluh
-- `demo-ui-5.js` stále obsahuje starou volbu kvality (`QS`, `QL`, `applyRS`, režim kostek `models:false`). `demo-ui-74.js` ji při startu přepne na bezpečnou úroveň a její ovládací prvky odstraní. Správný úklid je smazat ten blok v souboru 5.
+- `demo-ui-5.js` stále obsahuje starou volbu kvality (`QS`, `QL`, `applyRS`, režim kostek `models:false`). `demo-ui-74.js` ji při startu přepne na bezpečnou úroveň a její ovládací prvky odstraní. Správný úklid je smazat ten blok v souboru 5 (je potřeba celý soubor, má asi 37 KB).
+- Dveře a patra jsou třikrát: starý editor v `ui-8` a `ui-14` (localStorage), skutečná data z `local/terrain-doors.html` a `build-walkmasks.mjs`, a nový editor `ui-77` (`volkus-notes.json`). Po nasazení notes zvolit jednu cestu a staré dva soubory smazat (pozor, `ui-66` používá `DOORS` z `ui-8`).
 - `proj` je v `demo-ui-1.js` a znovu v `demo-ui-72.js` (bez dělení nulou). Při příštím zásahu sloučit.
-- Rozmístění žebříků (`demo-ui-66.js`) i anotace žebříků (`demo-ui-77.js`) řeší totéž; po nasazení `volkus-notes.json` je třeba sjednotit.
+- Rozmístění žebříků (`demo-ui-66.js`) i anotace žebříků (`demo-ui-77.js`) řeší totéž.
 - `walkworld.js` bere o.eye z klienta (`demo-ui-75.js`). Test na to zatím neexistuje.
+- `ui-2` definuje staré barvy týmů, `ui-5` je přepisuje (a `build-demo.mjs` patchuje `paint`). Jedno místo by stačilo.
 - Firebase pravidla databáze jsou podle `HANDOFF.md` v testovacím režimu (omezená platnost); je třeba je zkontrolovat.
 - `HANDOFF.md` je zastaralý (např. bod 1 v „Nehotové“ už je hotový). Aktuální stav je tento soubor.
