@@ -1247,6 +1247,7 @@ function createWalkNav(walk, places, W, baseMM, heightMM, start, cap, ladders = 
   return {
     states,
     // want = {piece,level}: end on that floor when it can be stood on at q (otherwise on any)
+    // When q cannot be reached, the path goes as far as possible: on the wanted floor when any cell of it is reachable (wantMissed: not even that), never on the floor below just because it is nearer.
     query(q, want) {
       const qi = Math.round((q[0] - W.start[0]) / G), qj = Math.round((q[1] - W.start[1]) / G); let oq = okPoint(W, q) ? standOptions(walk, places, q[0], q[1], baseMM, heightMM).options : [];
       if (want) { const f = oq.filter((o) => o.piece === want.piece && o.level === want.level); if (f.length) oq = f; }
@@ -1256,9 +1257,11 @@ function createWalkNav(walk, places, W, baseMM, heightMM, start, cap, ladders = 
         for (const o of oq) { if (!canStep(walk, s.o, o)) continue; const fs = fineScan(walk, places, p, q, s.o, o); if (!fs.ok) continue; const d = inDoor(walk, places, q[0], q[1], o), extra = stepCost(s.o, o) + (d && !s.d ? 1 : 0) + vaultCost(fs.vault), c = s.c + dist + extra; if (!best || c < best.c) best = { c, s, tail: { p: q, o, ex: s.ex + extra } }; }
       }
       if (best) return { path: simplify(chainOf(best.s, best.tail)), cost: best.c };
+      let pool = [...states.values()], wantMissed = false;
+      if (want) { const w = pool.filter((s) => s.o.piece === want.piece && s.o.level === want.level); if (w.length) pool = w; else wantMissed = true; }
       let bs = null, bv = Infinity;
-      for (const s of states.values()) { const p = pos(s.i, s.j), v = Math.hypot(p[0] - q[0], p[1] - q[1]) + s.c * 0.1; if (v < bv && (s.i || s.j)) { bv = v; bs = s; } }
-      return bs ? { path: simplify(chainOf(bs)), cost: bs.c, partial: true } : null;
+      for (const s of pool) { const p = pos(s.i, s.j), v = Math.hypot(p[0] - q[0], p[1] - q[1]) + s.c * 0.1; if (v < bv && (s.i || s.j)) { bv = v; bs = s; } }
+      return bs ? { path: simplify(chainOf(bs)), cost: bs.c, partial: true, ...(wantMissed ? { wantMissed: true } : {}) } : null;
     },
   };
 }
@@ -6255,5 +6258,17 @@ const _fmt=fmt;fmt=function(e){if(e.t==='opAct'&&e.kind==='barricadeMove')return
 // The walk path finder (createWalkNav) gets the ladders of the universal equipment, so the move preview can climb with them.
 try{if(typeof WALKENG!=='undefined'&&WALKENG.createWalkNav){const _c=WALKENG.createWalkNav;
 WALKENG.createWalkNav=function(walk,places,W,baseMM,heightMM,start,cap,ladders){return _c(walk,places,W,baseMM,heightMM,start,cap,ladders||((typeof S!=='undefined'&&S&&S.eq&&S.eq.markers)||[]).filter(m=>m.type==='ladder'));};}}catch(e){}
+
+// Clicking a floor of a building: the preview says why the floor cannot be reached in this move (no climb link into it in the terrain data / too expensive).
+{
+const _g=pfGhost;pfGhost=function(S0,g,id,nav,W,q){const r=_g(S0,g,id,nav,W,q);
+ try{const w=typeof KT_WANT!=='undefined'?KT_WANT:null;if(w&&g.walk&&r&&r.end){
+  let reached=false;if(r.ok&&r.plan&&r.plan.steps&&r.plan.steps.length){const v=g.validateMove(S0,id,r.plan.steps[0].kind,r.plan.steps[0].path);reached=!!(v.ok&&v.lv&&v.lv.piece===w.piece&&v.lv.level===w.level)&&!r.clipped;}
+  if(!reached){const wp=g.walk.pieces[w.piece],into=((wp&&wp.links)||[]).filter(l=>l.to===w.level),y=wp&&wp.levels[w.level]?(wp.levels[w.level].yCm/2.54).toFixed(1):'?';
+   r.why=T2('Patro '+y+'″ ','Floor '+y+'″ ')+(into.length?T2('je v tomto pohybu moc daleko (cena pohybu s lezením)','is too far for this move (move cost with climbing)'):T2('nemá v datech terénu žádné spojení (lezení nahoru max 3,4″)','has no climb link in the terrain data (a climb up is 3.4″ at most)'));}}}catch(e){}
+ return r;};
+const _dm=drawMove;drawMove=function(B){_dm(B);
+ try{const g=mdrag&&mdrag.ghost;if(g&&g.why&&g.end){const q=proj([g.end[0],g.end[1],0.9],B);cx.save();cx.font='bold 12px sans-serif';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='#000';cx.fillStyle='#ffe58a';cx.strokeText(g.why,q[0],q[1]+52);cx.fillText(g.why,q[0],q[1]+52);cx.restore();}}catch(e){}};
+}
 
 </script></html>
