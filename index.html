@@ -139,7 +139,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=50;
+const KT_BUILD=51;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -3848,15 +3848,15 @@ const OPK='kt-arena-opcal-v1',OPZ=6;
 let opMode=false,opSel=null,opVar=0,OPM={},OPCAL={},opMsg='';
 try{OPCAL=JSON.parse(localStorage.getItem(OPK))||{};}catch(e){OPCAL={};}
 const saveOpCal=()=>{try{localStorage.setItem(OPK,JSON.stringify(OPCAL));}catch(e){}};
-const EQUIP_OBJ={id:'equip',operatives:[{id:'eq-ammo',name:'Ammo Cache',baseMm:40},{id:'eq-mine',name:'Mine',baseMm:40},{id:'eq-comms',name:'Comms Device',baseMm:40},{id:'eq-razor-wire',name:'Razor Wire',baseMm:50},{id:'eq-light-barricade',name:'Light Barricade',baseMm:50},{id:'eq-heavy-barricade',name:'Heavy Barricade',baseMm:70},{id:'eq-portable-barricade',name:'Portable Barricade',baseMm:50},{id:'eq-ladder',name:'Ladder',baseMm:50},{id:'eq-token-smoke',name:'Smoke grenade token',baseMm:25},{id:'eq-token-stun',name:'Stun grenade token',baseMm:25},{id:'eq-token-frag',name:'Frag grenade token',baseMm:25},{id:'eq-token-krak',name:'Krak grenade token',baseMm:25}]};
+const EQUIP_OBJ={id:'equip',operatives:[{id:'eq-ammo',name:'Ammo Cache',baseMm:40},{id:'eq-mine',name:'Mine',baseMm:40},{id:'eq-comms',name:'Comms Device',baseMm:40},{id:'eq-razor-wire',name:'Razor Wire',baseMm:50},{id:'eq-light-barricade',name:'Light Barricade',baseMm:50},{id:'eq-heavy-barricade',name:'Heavy Barricade',baseMm:70},{id:'eq-portable-barricade',name:'Portable Barricade',baseMm:50},{id:'eq-ladder',name:'Ladder',baseMm:50,hMm:83},{id:'eq-token-smoke',name:'Smoke grenade token',baseMm:25},{id:'eq-token-stun',name:'Stun grenade token',baseMm:25},{id:'eq-token-frag',name:'Frag grenade token',baseMm:25},{id:'eq-token-krak',name:'Krak grenade token',baseMm:25}]};
 const OPFAC=()=>[[SANCT,'sanctifiers'],[CANOP,'canoptek-circle'],[BCLADE,'battleclade'],[EQUIP_OBJ,'equip']];
-const opTypes=()=>OPFAC().flatMap(([T,tid])=>T.operatives.map(o=>({id:o.id,name:o.name,baseMm:o.baseMm,team:tid})));
+const opTypes=()=>OPFAC().flatMap(([T,tid])=>T.operatives.map(o=>({id:o.id,name:o.name,baseMm:o.baseMm,hMm:o.hMm,team:tid})));
 let opFac='sanctifiers';const opFacOps=()=>(OPFAC().find(f=>f[1]===opFac)||OPFAC()[0])[0].operatives;
 function opFacSelect(add){const cur=opSel&&opInfo(opSel);if(cur&&cur.team!==opFac)opFac=cur.team;const w=E('div','row'),s=document.createElement('select');s.style.cssText='background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:6px;font-family:var(--body);width:100%';
 for(const[T,id]of OPFAC()){const o=document.createElement('option');o.value=id;o.textContent=id==='equip'?T2('Vybavení (Equip)','Equipment (Equip)'):loc('team.'+id);if(id===opFac)o.selected=true;s.appendChild(o);}
 s.onchange=()=>{opFac=s.value;const f=opFacOps()[0];opSel=f&&f.id;opVar=0;opCam();render();};w.appendChild(s);add(E('div','msec',T2('Frakce','Faction')));add(w);}
 const opInfo=id=>opTypes().find(o=>o.id===id);
-function opCal(id,v){if(v===undefined)v=(id===opSel?opVar:0);const key=v?id+'#'+v:id;const o=opInfo(id)||{baseMm:32};const d={y:0,p:0,q:0,hMm:Math.max(25,o.baseMm),ox:0,oz:0,ex:0,ez:0,eh:Math.round(Math.max(25,o.baseMm)*0.93*2)/2,eyeOk:false},c=OPCAL[key]||(OPCAL[key]=(v&&OPCAL[id])?{y:OPCAL[id].y,p:OPCAL[id].p,q:OPCAL[id].q,ox:OPCAL[id].ox,oz:OPCAL[id].oz}:{});for(const k in d)if(c[k]===undefined)c[k]=d[k];return c;}
+function opCal(id,v){if(v===undefined)v=(id===opSel?opVar:0);const key=v?id+'#'+v:id;const o=opInfo(id)||{baseMm:32};const d={y:0,p:0,q:0,hMm:o.hMm||Math.max(25,o.baseMm),ox:0,oz:0,ex:0,ez:0,eh:Math.round(Math.max(25,o.baseMm)*0.93*2)/2,eyeOk:false},c=OPCAL[key]||(OPCAL[key]=(v&&OPCAL[id])?{y:OPCAL[id].y,p:OPCAL[id].p,q:OPCAL[id].q,ox:OPCAL[id].ox,oz:OPCAL[id].oz}:{});for(const k in d)if(c[k]===undefined)c[k]=d[k];return c;}
 const idbOpen=()=>new Promise((res,rej)=>{if(typeof indexedDB==='undefined')return rej(new Error('no idb'));const r=indexedDB.open('kt-arena-opmesh',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
 async function idbPut(k,v){const d=await idbOpen();return new Promise((res,rej)=>{const t=d.transaction('m','readwrite');if(v===null)t.objectStore('m').delete(k);else t.objectStore('m').put(v,k);t.oncomplete=res;t.onerror=()=>rej(t.error);});}
 async function idbLoadAll(){try{const d=await idbOpen();await new Promise((res,rej)=>{const q=d.transaction('m').objectStore('m').openCursor();q.onsuccess=()=>{const c=q.result;if(c){OPM[c.key]=c.value;c.continue();}else res();};q.onerror=()=>rej(q.error);});dirty=true;if(mode==='models'&&opMode)render();}catch(e){}}
@@ -3886,7 +3886,7 @@ cx.putImageData(img,0,0);if(!id)return;const c=opCal(id),o=opInfo(id)||{baseMm:3
 const w=(x,y,z)=>proj([15+x/25.4*OPZ,11+y/25.4*OPZ,z/25.4*OPZ],B);
 cx.save();cx.strokeStyle='#4fd';cx.lineWidth=2;cx.beginPath();for(let i=0;i<=32;i++){const a=i/32*Math.PI*2,q=w(Math.cos(a)*o.baseMm/2,Math.sin(a)*o.baseMm/2,0.1);i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);}cx.stroke();
 cx.strokeStyle='rgba(255,255,255,0.35)';cx.lineWidth=1;cx.setLineDash([3,4]);for(let hh=10;hh<=c.hMm+0.1;hh+=10){const a=w(-o.baseMm/2-4,0,hh),b=w(-o.baseMm/2-8,0,hh);cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke();cx.fillStyle='#fff';cx.font='10px sans-serif';cx.textAlign='right';cx.fillText(hh+' mm',b[0]-2,b[1]+3);}cx.setLineDash([]);
-const e=w(c.ex,c.ez,c.eh),f=w(c.ex,c.ez,0.1);cx.strokeStyle='#ff4040';cx.lineWidth=2;cx.setLineDash([4,3]);cx.beginPath();cx.moveTo(e[0],e[1]);cx.lineTo(f[0],f[1]);cx.stroke();cx.setLineDash([]);
+const noEye=String(id).startsWith('eq-'),e=noEye?[-99,-99]:w(c.ex,c.ez,c.eh),f=noEye?[-99,-99]:w(c.ex,c.ez,0.1);cx.strokeStyle='#ff4040';cx.lineWidth=2;cx.setLineDash([4,3]);cx.beginPath();cx.moveTo(e[0],e[1]);cx.lineTo(f[0],f[1]);cx.stroke();cx.setLineDash([]);
 cx.fillStyle='rgba(255,60,60,0.9)';cx.beginPath();cx.arc(e[0],e[1],6,0,7);cx.fill();cx.strokeStyle='#fff';cx.lineWidth=2;cx.stroke();cx.fillStyle='#fff';cx.font='bold 12px sans-serif';cx.textAlign='left';cx.fillText(T2('oči','eyes')+' '+c.eh+' mm',e[0]+10,e[1]+4);
 cx.font='bold 14px sans-serif';cx.fillText(o.name+' · '+o.baseMm+' mm',60,86);cx.font='12px sans-serif';
 if(m){const k=c.hMm/m.ext[1],fw=m.ext[0]*k,fd=m.ext[2]*k;cx.fillText(T2('půdorys modelu ','model footprint ')+fw.toFixed(1)+' x '+fd.toFixed(1)+' mm'+(Math.max(fw,fd)>o.baseMm*1.15?T2('  – větší než podstavec','  – larger than the base'):''),60,104);}else cx.fillText(T2('Model není nahraný – nahraj OBJ.','No model loaded – import an OBJ.'),60,104);cx.restore();}
@@ -5885,7 +5885,7 @@ const teamSlug=o=>(typeof S!=='undefined'&&S&&S.teams&&S.teams[o.owner])||null;
 const slugify=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
 function opDefaults(slug){const L=LIB[slug];if(!L||L.state!=='ready')return;const T=[SANCT,CANOP,BCLADE].find(t=>t.id===slug);if(!T)return;
 for(const o of T.operatives){if(OPLIB[o.id])continue;const ids=L.list.filter(m=>m.tris>400&&m.names.some(n=>{const s=slugify(n);return s===o.id||s.startsWith(o.id+'-');})).map(m=>m.id);if(ids.length){OPLIB[o.id]=ids.map(id=>slug+':'+id);opAutoSize(o.id,slug,ids[0]);}}saveOpLib();dirty=true;}
-function opAutoSize(typeId,slug,id,v){const m=LIB[slug]&&LIB[slug].models[id],o=opInfo(typeId);if(!m||!o||!m.baseDia)return;const c=opCal(typeId,v||0);if(c.hSet)return;c.hMm=Math.round(m.ext[1]*(o.baseMm/m.baseDia)*2)/2;c.hSet=true;saveOpCal();}
+function opAutoSize(typeId,slug,id,v){const m=LIB[slug]&&LIB[slug].models[id],o=opInfo(typeId);if(!m||!o||!m.baseDia||String(typeId).startsWith('eq-'))return;const c=opCal(typeId,v||0);if(c.hSet)return;c.hMm=Math.round(m.ext[1]*(o.baseMm/m.baseDia)*2)/2;c.hSet=true;saveOpCal();}
 function libModel(key){if(!key)return null;const[sl,id]=key.split(':'),L=LIB[sl];return L&&L.state==='ready'?L.models[id]||null:null;}
 function opLibFor(typeId,variant){const a=OPLIB[typeId];if(!a||!a.length)return null;return libModel(a[(variant||0)%a.length]);}
 const ovCache=new Map();
@@ -6398,9 +6398,10 @@ const _mb=pfMaxBudget;pfMaxBudget=function(s,g,id){const v=_mb(s,g,id);return s&
 {
 EQC.ladder=[200,165,90];EQC.comms=[70,200,210];
 const _sh=eqDrawShape;eqDrawShape=function(B,type,x,y,rot){return(type==='comms'||type==='ladder')?ringPts(x,y,0.39,B,0.12):_sh(B,type,x,y,rot);};
+// the ladder is 3.25" (83 mm) tall
 const _dm=drawEqModels;drawEqModels=function(B){_dm(B);if(!S.eq)return;
  for(const m of S.eq.markers){if(m.gone)continue;const oc=hex((OWN[m.owner]||{}).c||'#888');
-  if(m.type==='ladder'){prism(boxPoly(m.x,m.y,0.25,0.6,m.rot),0,1.9,[196,160,92],B);prism(boxPoly(m.x,m.y,0.3,0.7,m.rot),1.9,2.05,oc,B);}
+  if(m.type==='ladder'){prism(boxPoly(m.x,m.y,0.25,0.6,m.rot),0,3.1,[196,160,92],B);prism(boxPoly(m.x,m.y,0.3,0.7,m.rot),3.1,3.25,oc,B);}
   else if(m.type==='comms'){prism(boxPoly(m.x,m.y,0.7,0.5,m.rot),0.12,0.45,[60,70,80],B);prism(circ(m.x,m.y,0.05,6),0.45,1.1,[150,150,160],B);prism(circ(m.x,m.y,0.12,8),1.1,1.2,oc,B);}}};
 const seen=new Set();
 const guard=(name,f)=>function(...a){try{return f.apply(this,a);}catch(e){const k=name+':'+(e&&e.message);if(!seen.has(k)){seen.add(k);try{console.error(name,e);msg=T2('Chyba kreslení: ','Draw error: ')+name+' \u2013 '+(e&&e.message||e);toast(msg);}catch(x){}}}};
@@ -6421,6 +6422,14 @@ if(!done)break;}else break;}
 for(let n=0;n<10&&s.phase==='strategy';n++){const a=legalActions(s,g).find(x=>x.type==='passGambit');if(!a)break;s=applyAction(s,a,g).state;}
 S=s;geoSig='';syncGeo();log=[];selOp=null;msg='';dirty=true;render();}
 const q=document.getElementById('mquick');if(q)q.onclick=quickStartRandom;
+}
+
+// Equip objects in the operative model editor have no eyes: the eye section of the panel is removed (the eye marker in the preview is moved out of sight by a patch of demo-ui-9 in tools/build-demo.mjs).
+// A ladder saved with the old automatic size (about 25 cm) gets its real height of 83 mm (3.25").
+{
+try{const c=OPCAL['eq-ladder'];if(c&&c.hMm>150){c.hMm=83;c.hSet=true;saveOpCal();}}catch(e){}
+const _ro=renderOpModels;renderOpModels=function(P,add,h){_ro(P,add,h);
+ try{if(opSel&&String(opSel).startsWith('eq-')){const kids=[...P.children];for(let i=0;i<kids.length;i++){const k=kids[i];if(k.className==='h'&&/^(Oči|Eyes)$/.test(k.textContent)){let j=i;do{kids[j].remove();j++;}while(j<kids.length&&kids[j].className!=='h');break;}}}}catch(e){}};
 }
 
 </script></html>
