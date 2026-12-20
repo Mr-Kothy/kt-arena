@@ -139,7 +139,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=53;
+const KT_BUILD=54;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -6389,8 +6389,11 @@ const _ss=showSec;showSec=function(id){_ss(id);try{if(id==='hot')buildHot();else
 try{buildHot();buildSolo();}catch(e){}
 }
 
-// Movement test: the game is a real game for the camera and the input handlers (inGame, no background spin, menu mode off), the move search is limited so Move 99 stays fast.
-{const b=document.getElementById('kmove');if(b)b.addEventListener('click',()=>{try{inGame=true;bgSpin=false;Object.assign(CAM,CAM0);syncMenu();dirty=true;}catch(e){}});
+// Movement test: the game is a real game for the camera and the input handlers (inGame, no background spin, menu mode off), the move search is limited so Move 99 stays fast,
+// and the textured Volkus models are (re)applied to the terrain exactly as in a normal game.
+{const b=document.getElementById('kmove');if(b)b.addEventListener('click',()=>{try{inGame=true;bgSpin=false;Object.assign(CAM,CAM0);syncMenu();
+ if(!LIB.volkus)libLoad('volkus');else if(LIB.volkus.state==='ready')libReady('volkus');
+ omCache.clear();dirty=true;}catch(e){}});
 const _mb=pfMaxBudget;pfMaxBudget=function(s,g,id){const v=_mb(s,g,id);return s&&s.moveTest?Math.min(v,30):v;};}
 
 // Equipment drawing for the newer equipment types (ladder, comms device) - the old drawEq threw on a marker type without a colour, which stopped the whole render loop (frozen picture,
@@ -6432,23 +6435,43 @@ const _ro=renderOpModels;renderOpModels=function(P,add,h){_ro(P,add,h);
  try{if(opSel&&String(opSel).startsWith('eq-')){const kids=[...P.children];for(let i=0;i<kids.length;i++){const k=kids[i];if(k.className==='h'&&/^(Oči|Eyes)$/.test(k.textContent)){let j=i;do{kids[j].remove();j++;}while(j<kids.length&&kids[j].className!=='h');break;}}}}catch(e){}};
 }
 
-// While an operative is dragged, the places it can reach on the floors of buildings (upper floors) are tinted green; drawn from the states of the walk navigation (0.5 inch tiles).
+// Dragging an operative: (1) the places it can reach on the floors of buildings are tinted green, the highest floor of a stronghold (the small third floor) purple;
+// (2) holding Shift the move always ends on a floor: the target snaps to the nearest reachable floor cell (on the floor under the pointer when there is one), stronger tint and a label.
 {
-const G=0.25;
-function cells(m){const nav=m.nav;if(nav.__hl)return nav.__hl;const W=m.W,w=geo.walk,out=[];
- if(!w||!W||!W.start||!nav.states){nav.__hl=out;return out;}
+const G=0.25;let shiftOn=false,lastEv=null;
+function floors(m){const nav=m.nav;if(nav.__fl)return nav.__fl;const W=m.W,w=geo.walk,out=[];nav.__fl=out;
+ if(!w||!W||!W.start||!nav.states)return out;
  let lim=1e9;try{lim=pfMaxBudget(S,geo,m.id);}catch(e){}
- const best=new Map();
+ const best=new Map(),info={};
  for(const s of nav.states.values()){const o=s.o;if(!o||o.piece===null||o.piece===undefined||s.c>lim+1e-9)continue;
-  const L=w.pieces[o.piece]&&w.pieces[o.piece].levels[o.level];if(!L||!(L.yCm>=1.5))continue;
-  if((s.i&1)||(s.j&1))continue;const k=s.i+','+s.j+','+o.piece+'#'+o.level;if(!best.has(k))best.set(k,{x:W.start[0]+s.i*G,y:W.start[1]+s.j*G,z:L.yCm/2.54});}
- for(const v of best.values())out.push(v);nav.__hl=out;return out;}
+  const pc=w.pieces[o.piece],L=pc&&pc.levels[o.level];if(!L||!(L.yCm>=1.5))continue;
+  let f=info[o.piece];if(!f){let mx=0,n=0;pc.levels.forEach(l=>{if(l.yCm>=1.5){n++;if(l.yCm>mx)mx=l.yCm;}});const t=(typeof TERRAIN!=='undefined'?TERRAIN:[]).find(x=>x.id===o.piece);f=info[o.piece]={mx,n,ok:!t||t.featureType==='stronghold'};}
+  const k=s.i+','+s.j+','+o.piece+'#'+o.level,e=best.get(k);if(e&&e.c<=s.c)continue;
+  best.set(k,{i:s.i,j:s.j,c:s.c,x:W.start[0]+s.i*G,y:W.start[1]+s.j*G,z:L.yCm/2.54,piece:o.piece,level:o.level,top:f.ok&&f.n>=2&&L.yCm>=f.mx-1e-6});}
+ for(const v of best.values())out.push(v);return out;}
+const redo=()=>{const m=mdrag;if(!m||!lastEv||!m.nav||!m.ghost)return;try{const q=ground(lastEv);m.ghost=pfGhost(S,geo,m.id,m.nav,m.W,[q[0],q[1]]);}catch(e){}dirty=true;};
+addEventListener('keydown',e=>{if(e.key==='Shift'&&!shiftOn){shiftOn=true;redo();}},true);
+addEventListener('keyup',e=>{if(e.key==='Shift'&&shiftOn){shiftOn=false;redo();}},true);
+addEventListener('blur',()=>{if(shiftOn){shiftOn=false;redo();}});
+cv.addEventListener('pointermove',e=>{lastEv=e;shiftOn=!!e.shiftKey;},true);
+const _g=pfGhost;
+pfGhost=function(S0,g,id,nav,W,q){
+ if(shiftOn&&mdrag&&nav&&nav.states&&W&&W.start&&g&&g.walk){const c=floors({nav,W,id});
+  if(c.length){const pref=(typeof KT_WANT!=='undefined')?KT_WANT:null,cand=pref?c.filter(t=>t.piece===pref.piece&&t.level===pref.level):[],pool=cand.length?cand:c;
+   let b=null,bd=1e9;for(const t of pool){const d=Math.hypot(t.x-q[0],t.y-q[1]);if(d<bd){bd=d;b=t;}}
+   if(b){KT_WANT={piece:b.piece,level:b.level};const r=_g(S0,g,id,nav,W,[b.x,b.y]);if(r){r.shiftFloor=true;r.floorZ=b.z;}return r;}}}
+ const r=_g(S0,g,id,nav,W,q);if(r&&shiftOn)r.shiftFloor=false;return r;};
 const _dm=drawMove;
 drawMove=function(B){const m=mdrag;
- if(m&&m.nav&&m.nav.states){try{const c=cells(m);if(c.length){cx.save();cx.fillStyle='rgba(90,255,140,0.30)';cx.beginPath();
-  for(const t of c){const h=0.25,pts=[[t.x-h,t.y-h],[t.x+h,t.y-h],[t.x+h,t.y+h],[t.x-h,t.y+h]].map(p=>proj([p[0],p[1],t.z+0.03],B));pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.closePath();}
-  cx.fill();cx.restore();}}catch(e){}}
- _dm(B);};
+ if(m&&m.nav&&m.nav.states){try{const c=floors(m);if(c.length){cx.save();
+  for(const top of[false,true]){cx.fillStyle=top?(shiftOn?'rgba(210,130,255,0.58)':'rgba(190,110,255,0.42)'):(shiftOn?'rgba(90,255,140,0.52)':'rgba(90,255,140,0.30)');cx.beginPath();let n=0;
+   for(const t of c){if(t.top!==top||(t.i&1)||(t.j&1))continue;n++;const h=0.25,pts=[[t.x-h,t.y-h],[t.x+h,t.y-h],[t.x+h,t.y+h],[t.x-h,t.y+h]].map(p=>proj([p[0],p[1],t.z+0.03],B));pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.closePath();}
+   if(n)cx.fill();}
+  cx.restore();}}catch(e){}}
+ _dm(B);
+ try{const g=m&&m.ghost;if(shiftOn&&g&&g.end){const q=proj([g.end[0],g.end[1],(g.floorZ||0)+1.4],B),t=g.shiftFloor?T2('SHIFT \u00b7 c\u00edl jen na pat\u0159e','SHIFT \u00b7 floors only'):T2('SHIFT \u00b7 \u017e\u00e1dn\u00e9 patro v dosahu','SHIFT \u00b7 no floor in reach');
+  cx.save();cx.font='bold 13px sans-serif';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='#000';cx.fillStyle=g.shiftFloor?'#9f9':'#fb8';cx.strokeText(t,q[0],q[1]-44);cx.fillText(t,q[0],q[1]-44);cx.restore();}}catch(e){}
+};
 }
 
 // Model editors (terrain models and operative models): own sliders instead of the system ones, a Default button under the rotation that returns the model to its original orientation,
@@ -6474,6 +6497,14 @@ function polish(P){
    else{const cur=MAP[selSlot],d=(typeof defMap==='function'?defMap()[selSlot]:null)||{};cur.y=d.y||0;cur.p=d.p||0;cur.q=d.q||0;cur.r=d.r||0;saveMap();modelCam(cur.m,cur);render();}});
    b.style.marginTop='6px';row.parentNode.insertBefore(b,row.nextSibling);}}
 const _rm=renderModels;renderModels=function(P,add,h){_rm(P,add,h);try{polish(P);}catch(e){console.error('polish',e);}};
+}
+
+// Terrain model editor: the section "Model cut and floors" (floor heights, detection, vantage/ceiling) is removed; floors come from the terrain data. The frames of the old floor data are not drawn any more.
+{
+try{LEVELS={};mdlCut=null;}catch(e){}
+const _rm=renderModels;renderModels=function(P,add,h){mdlCut=null;_rm(P,add,h);
+ try{if(typeof opMode!=='undefined'&&opMode)return;const kids=[...P.children],a=kids.findIndex(k=>k.className==='h'&&/^(\u0158ez modelu a patra|Model cut and floors)$/.test(k.textContent));
+  if(a>=0){let b=a+1;while(b<kids.length&&!(kids[b].className==='h'&&/^(P\u0159enos dat|Data transfer)$/.test(kids[b].textContent)))b++;for(let i=a;i<b;i++)kids[i].remove();}}catch(e){}};
 }
 
 </script></html>
