@@ -1,5 +1,6 @@
 // CARD TABS AND DRAWER (merged from the old demo-ui-30 and 31): position of the target card next to the open Ploys drawer, names on the card tabs, no close button on the card windows, colour of the drawer by the active player.
-// Block 3 (build 92): the operative card (left) and the target card (right) are anchored: the header no longer starts a drag. They still slide in and out with their tab (demo-ui-22, block 4).
+// Block 3 (build 92, fixed in build 104): the operative card (left) and the target card (right) are anchored. The drag of demo-ui-3 (dragWin) starts on `.wh` OR on `.ch` (the header of the card itself), so both are blocked.
+// They still slide in and out with their tab (demo-ui-22, block 4).
 
 // ---- block 1 (old 30) ----
 {
@@ -21,11 +22,11 @@ if(dr){try{new MutationObserver(tint).observe(dr,{childList:true,subtree:true});
 const _c31=chips;chips=function(){_c31();tint();};tint();}
 }
 
-// ---- block 3 (build 92): anchored cards ----
+// ---- block 3 (build 92 and 104): anchored cards ----
 {
 const st=document.createElement('style');
-st.textContent='#cardL .wh,#cardR .wh{cursor:default!important;touch-action:auto!important}#cardL,#cardR{left:auto;right:auto}#cardL{left:0!important}';
+st.textContent='#cardL .wh,#cardR .wh,#cardL .ch,#cardR .ch{cursor:default!important;touch-action:auto!important}#cardL,#cardR{left:auto;right:auto}#cardL{left:0!important}';
 document.head.appendChild(st);
-const stop=e=>{if(e.target&&e.target.closest&&e.target.closest('.wh'))e.stopImmediatePropagation();};
+const stop=e=>{if(e.target&&e.target.closest&&e.target.closest('.wh,.ch'))e.stopImmediatePropagation();};
 for(const id of['cardL','cardR']){const c=document.getElementById(id);if(!c)continue;for(const ev of['pointerdown','mousedown','touchstart'])c.addEventListener(ev,stop,true);}
 }
