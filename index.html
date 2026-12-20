@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=122;
+const KT_BUILD=123;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -1030,19 +1030,22 @@ function canStep(walk, a, b) {
 
 // Moving a base through terrain pieces that have floors (walkgeo.js): the path is sampled and every sample must be standable;
 // changing floor needs a climb link. Returns the cheapest vertical cost (up: at least 2", rounded up; down: the first 2" are free) and the end floor.
-const INCH_CM = 2.54, STEP = 0.25, key = (o) => (o.piece || '') + '#' + o.level, LAD_R = 20 / 25.4 / 2, LAD_MAX = 3.5;
+const INCH_CM = 2.54, STEP = 0.25, key = (o) => (o.piece || '') + '#' + o.level, LAD_R = 20 / 25.4 / 2, LAD_MAX = 3.5, TOP_R = 1.0;
 const samples = (from, path) => { const out = []; let p = from; for (const q of path) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.ceil(L / STEP)); for (let i = 1; i <= n; i++) out.push([p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n]); p = q; } return out; };
 // lad: a ladder (universal equipment, 3.25" tall) stands against the climbed building within control range, so the vertical distance counts as 1" (up: 1", down: free); only for a climb of up to 3.5".
 // The cheaper of the ladder and the plain climb is taken by the searches (a plain climb costs the height, at least 2", rounded up).
 const stepCost = (a, b, lad) => { const dy = (b.yCm - a.yCm) / INCH_CM; if (lad && Math.abs(dy) > 1e-6 && Math.abs(dy) <= LAD_MAX) return dy > 0 ? 1 : 0; return dy > 1e-6 ? Math.ceil(Math.max(2, dy) - 1e-9) : dy < -1e-6 ? Math.ceil(Math.max(0, -dy - 2) - 1e-9) || 0 : 0; };
 // Climbing over a low obstacle (wall up to 3" high) and down again: up costs the height (at least 2", rounded up), the way down the part beyond 2".
 const vaultCost = (hMM) => (hMM > 0 ? stepCost({ yCm: 0 }, { yCm: hMM / 10 }) + stepCost({ yCm: hMM / 10 }, { yCm: 0 }) : 0);
-// Ladders (universal equipment, markers {x,y,against}): a hop between the table and an upper floor of the piece the ladder leans on, over the wall that has no floor cells.
-// Up: the base starts within 1" of the ladder and lands within 2.4" of it; down the other way round. rr = base radius in inches.
+// The landing of a ladder on its upper floor f at the point pt: a ladder with a TOP (marker.top = [x,y] and marker.topLevel, set by the ladder spots of the piece editor, client/demo-ui-93.js) lands on the level of the spot within 1" of the top;
+// a ladder without a top (old markers) within 2.4" of the marker.
+const landsOn = (m, pt, f) => (m.top ? (m.topLevel === undefined || f.level === m.topLevel) && Math.hypot(pt[0] - m.top[0], pt[1] - m.top[1]) <= TOP_R : Math.hypot(pt[0] - m.x, pt[1] - m.y) <= 2.4);
+// Ladders (universal equipment, markers {x,y,against,top?,topLevel?}): a hop between the table and an upper floor of the piece the ladder leans on, over the wall that has no floor cells.
+// Up: the base starts within 1" of the ladder and lands at the top of the ladder; down the other way round. rr = base radius in inches.
 const ladderHop = (L, rr, a, b, p, q) => {
   if (!L || !L.length) return false;
-  if (p.piece === null && q.piece !== null) return L.some((m) => m.against === q.piece && Math.hypot(a[0] - m.x, a[1] - m.y) - rr - LAD_R <= 1 && Math.hypot(b[0] - m.x, b[1] - m.y) <= 2.4);
-  if (q.piece === null && p.piece !== null) return L.some((m) => m.against === p.piece && Math.hypot(b[0] - m.x, b[1] - m.y) - rr - LAD_R <= 1 && Math.hypot(a[0] - m.x, a[1] - m.y) <= 2.4);
+  if (p.piece === null && q.piece !== null) return L.some((m) => m.against === q.piece && Math.hypot(a[0] - m.x, a[1] - m.y) - rr - LAD_R <= 1 && landsOn(m, b, q));
+  if (q.piece === null && p.piece !== null) return L.some((m) => m.against === p.piece && Math.hypot(b[0] - m.x, b[1] - m.y) - rr - LAD_R <= 1 && landsOn(m, a, p));
   return false;
 };
 // start: the floor the operative stands on ({piece,level,yCm}; null = table). Returns {ok, extra, end} or {ok:false, reason, at}.
@@ -1184,7 +1187,7 @@ function createWalkGeo(terrain, opts, walk, layout, vis) {
 
 // Grid navigation over floors (used when buildings are enterable): Dijkstra on a 0.25" grid per standing option (table / floor of a piece),
 // then straight-line simplification so the path has few segments. W = world of pfWorld (bounds, start, r, rt, polys, circles) without the walkable pieces.
-// ladders (universal equipment, markers {x,y,against}) add climbs from the table to the floor of the piece they lean on (a floor up to 3.5" high) and back down (see ladderHop in walkmove.js);
+// ladders (universal equipment, markers {x,y,against,top?,topLevel?}) add climbs from the table to the floor of the piece they lean on (a floor up to 3.5" high) and back down (see ladderHop in walkmove.js);
 // the search takes the cheaper of the ladder and the plain climb.
 const G = 0.25, EPS = 1e-6, LR = 20 / 25.4 / 2, okey = (o) => (o.piece || '') + '#' + o.level;
 const segPt = (p, q, c) => { const dx = q[0] - p[0], dy = q[1] - p[1], L = dx * dx + dy * dy; let t = L ? ((c[0] - p[0]) * dx + (c[1] - p[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] + dx * t - c[0], p[1] + dy * t - c[1]); };
@@ -1202,13 +1205,13 @@ function createWalkNav(walk, places, W, baseMM, heightMM, start, cap, ladders = 
   const LADS = ladders || [], rr = baseMM / 2 / 25.4;
   const pos = (i, j) => [W.start[0] + i * G, W.start[1] + j * G], ncache = new Map();
   const optsAt = (i, j) => { const k = i + ',' + j; let v = ncache.get(k); if (v === undefined) { const p = pos(i, j); v = okPoint(W, p) ? standOptions(walk, places, p[0], p[1], baseMM, heightMM) : null; ncache.set(k, v); } return v; };
-  // per ladder: the landing cell on an upper floor of its piece (within 2.4", a floor up to 3.5" high) and the foot cell on the table (within control range)
+  // per ladder: the landing cell on an upper floor of its piece (a floor up to 3.5" high; with a top of the ladder spot: on the level of the spot within 1" of the top, otherwise the cell nearest to the marker within 2.4") and the foot cell on the table (within control range)
   const lcache = new Map();
   const ladderCells = (m) => { let v = lcache.get(m); if (v) return v; v = { top: null, foot: null };
     const I0 = Math.round((m.x - W.start[0]) / G), J0 = Math.round((m.y - W.start[1]) / G), R = Math.ceil(2.4 / G);
     for (let di = -R; di <= R; di++) for (let dj = -R; dj <= R; dj++) { const i = I0 + di, j = J0 + dj, p = pos(i, j), d = Math.hypot(p[0] - m.x, p[1] - m.y); if (d > 2.4) continue; const oo = optsAt(i, j); if (!oo) continue;
-      const up = oo.options.filter((o) => o.piece === m.against && o.yCm >= 1.5 && o.yCm <= 3.5 * 2.54 + 1e-6), tb = oo.options.filter((o) => o.piece === null);
-      if (up.length && (!v.top || d < v.top.d)) v.top = { i, j, d, opts: up };
+      const up = oo.options.filter((o) => o.piece === m.against && o.yCm >= 1.5 && o.yCm <= 3.5 * 2.54 + 1e-6 && (m.topLevel === undefined || o.level === m.topLevel)), tb = oo.options.filter((o) => o.piece === null), dt = m.top ? Math.hypot(p[0] - m.top[0], p[1] - m.top[1]) : d;
+      if (up.length && (!m.top || dt <= 1.0) && (!v.top || dt < v.top.d)) v.top = { i, j, d: dt, opts: up };
       if (tb.length && d - rr - LR <= 1 && (!v.foot || d < v.foot.d)) v.foot = { i, j, d, opts: tb }; }
     lcache.set(m, v); return v; };
   const states = new Map(), byCell = new Map(), heap = new Heap();
@@ -8061,18 +8064,18 @@ eqCheck=function(s,p,type,x,y,rot,geo){
  catch(e){return _e(s,p,type,x,y,rot,geo);}};
 })();
 
-// LADDER SPOTS IN THE GAME (build 121; build 122: new export of 20 Dec 2026, 22:08: stronghold A 8 spots, stronghold B 8 spots, large ruins unchanged). The ranges drawn in the tool "Pieces" (demo-ui-77, export volkus-ladder-spots.json) are kept here as SPOTS: per piece [level of the top, top line a, top line b, foot line a, foot line b], cm in the frame of the piece.
+// LADDER SPOTS IN THE GAME (build 121; build 122: new export of 20 Dec 2026, 22:08: stronghold A 8 spots, stronghold B 8 spots, large ruins unchanged; build 123: climbing moved into the engine). The ranges drawn in the tool "Pieces" (demo-ui-77, export volkus-ladder-spots.json) are kept here as SPOTS: per piece [level of the top, top line a, top line b, foot line a, foot line b], cm in the frame of the piece.
 // Meaning (as drawn): the FOOT line is the range of places where the standing ladder (its marker) may be, the TOP line is where its top rests, point for point (the same fraction along both lines). Pieces without spots (small ruins) keep the model rules of demo-ui-92.
 // 1) PLACING (eqCheck): near a piece that has spots (within 4 cm of its grid) a ladder may only stand ON a foot line (within 0.15 inch, the marker is shown snapped to the line when you place it, see eqGhost below), not anywhere along a wall;
 //    the other rules of the book stay: wholly in the territory, more than 2 inches from other ladders and from equipment terrain, and (new here, it was missing) MORE THAN 1 INCH FROM DOORS: the centre of the marker at least 1.26 inch (1 inch + half the width of the ladder, about 0.26 inch) from a door cell of the ground floor of the piece
 //    (doors only; what else counts as an "access point" is not decided). Access points other than doors are not checked.
 // 2) The marker remembers its TOP: after eqPlace (wrapped) the marker has top = [x, y] (the point of the top line that belongs to the place on the foot line) and topLevel = the level of the spot.
-// 3) CLIMBING (ladderHop, wrapped; it is used by routeWalk and by the navigation of the movement preview): a ladder with a top only lets a base climb up when it starts within 1 inch of the ladder (as before) and lands on the level of the spot within 1 inch of the top, down the other way round;
-//    a ladder without a top (old markers, the test scenario of demo-ui-79) works as before (within 2.4 inches of the marker).
+// 3) CLIMBING is in the engine (packages/engine/walkmove.js ladderHop and walknav.js ladderCells, build 123): a ladder with a top lets a base climb up when it starts within 1 inch of the ladder and lands on the level of the spot within 1 inch of the top, down the other way round;
+//    a ladder without a top (old markers, the test scenario of demo-ui-79) works as before (within 2.4 inches of the marker). It could not be wrapped here: the walk engine is one closure (WALKENG in tools/build-demo.mjs), only createWalkGeo, createWalkNav, obstacleHeight, vaultCost, standOptions, inDoor and canStep leave it.
 // 4) window.__ktLadSnap(q, state) (used by the test of demo-ui-78) gives the nearest allowed place on a foot line; window.__ktLadAttach(marker) puts the top into a marker placed by the test.
 (()=>{
 const WK=typeof VOLKUS_WALK!=='undefined'?VOLKUS_WALK:null;if(!WK)return;
-const CELL=WK.cellCm||0.2032,IN=2.54,EQ_MR=20/25.4/2,LAD_R=EQ_MR,TOL=0.15,DOOR=1.26,TOP_R=1.0;
+const CELL=WK.cellCm||0.2032,IN=2.54,EQ_MR=20/25.4/2,TOL=0.15,DOOR=1.26;
 const SPOTS={
 'stronghold-a':[[1,[1.63,5.17],[4.52,7.42],[1.02,5.96],[3.91,8.21]],[1,[4.52,7.45],[6.14,7.15],[4.88,9.42],[6.5,9.12]],[1,[6.14,7.15],[8.41,8.9],[4.92,8.73],[7.19,10.48]],[1,[8.41,8.9],[8.77,10.9],[6.44,9.25],[6.8,11.25]],[1,[8.77,10.9],[10.78,11.84],[7.92,12.71],[9.93,13.65]],[1,[0.93,1.16],[3.3,1.17],[0.94,-0.84],[3.31,-0.83]],[1,[0.88,1.12],[0.93,5.19],[-1.12,1.14],[-1.07,5.21]],[1,[12.46,12.73],[12.43,10.27],[14.46,12.71],[14.43,10.25]]],
 'stronghold-b':[[1,[12.51,1.94],[12.52,7.09],[10.51,1.94],[10.52,7.09]],[1,[12.47,7.17],[14.76,8.48],[11.48,8.91],[13.77,10.22]],[1,[14.76,8.48],[14.91,10.64],[12.76,8.62],[12.91,10.78]],[1,[14.8,10.68],[12.41,12.27],[13.69,9.01],[11.3,10.6]],[1,[12.41,12.27],[12,15.34],[10.43,12.01],[10.02,15.08]],[1,[12.35,18.06],[12.05,15.36],[10.36,18.28],[10.06,15.58]],[1,[19.35,11.17],[19.3,8.33],[21.35,11.13],[21.3,8.29]],[1,[12.51,1.9],[14.76,1.91],[12.52,-0.1],[14.77,-0.09]]],
@@ -8110,10 +8113,6 @@ eqCheck=function(s,p,type,x,y,rot,geo){
 function attach(m){const n=nearestFoot([m.x,m.y]);if(n&&n.d<=TOL){const t=topAt(n.sp,n.s);m.top=[+t[0].toFixed(3),+t[1].toFixed(3)];m.topLevel=n.sp.lv;}}
 window.__ktLadAttach=m=>{try{attach(m);}catch(e){}};
 const _ep=eqPlace;eqPlace=function(s,ev,a,geo){const n0=s.eq.markers.length,r=_ep(s,ev,a,geo);try{if(a.type==='placeItem')for(let i=n0;i<s.eq.markers.length;i++){const m=s.eq.markers[i];if(m.type==='ladder'&&!m.top)attach(m);}}catch(e){}return r;};
-const _lh=ladderHop;
-ladderHop=function(L,rr,a,b,p,q){if(!L||!L.length)return false;const wt=L.filter(m=>m.top),wo=L.filter(m=>!m.top);if(wo.length&&_lh(wo,rr,a,b,p,q))return true;if(!wt.length)return false;
- const up=p.piece===null&&q.piece!==null,dn=q.piece===null&&p.piece!==null;if(!up&&!dn)return false;const piece=up?q.piece:p.piece,fl=up?q:p,foot=up?a:b,tp=up?b:a;
- return wt.some(m=>m.against===piece&&Math.hypot(foot[0]-m.x,foot[1]-m.y)-rr-LAD_R<=1&&(m.topLevel===undefined||fl.level===m.topLevel)&&Math.hypot(tp[0]-m.top[0],tp[1]-m.top[1])<=TOP_R);};
 window.__ktLadSnap=function(q,s){const n=nearestFoot(q);if(!n||n.d>3)return null;const sp=n.sp,top=topAt(sp,n.s),x=Math.round(n.P[0]*100)/100,y=Math.round(n.P[1]*100)/100,tx=sp.F[1][0]-sp.F[0][0],ty=sp.F[1][1]-sp.F[0][1],Lt=Math.hypot(tx,ty)||1,ox=n.P[0]-top[0],oy=n.P[1]-top[1],Lo=Math.hypot(ox,oy)||1;
  let r;try{r=eqCheck(s,x<15?'A':'B','ladder',x,y,0,geo);}catch(e){r={ok:false,reason:String(e&&e.message||e)};}
  return{ok:!!r.ok,reason:r.reason,x,y,t:[tx/Lt,ty/Lt],n:[ox/Lo,oy/Lo],against:r.against,snapped:true};};
