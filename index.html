@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=125;
+const KT_BUILD=126;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -7003,9 +7003,10 @@ function close() { ov.style.display = 'none'; drag = null; pdrag = null; gdrag =
 const _rm = renderModels; renderModels = function (P, add, hd) { _rm(P, add, hd); try { if (typeof opMode !== 'undefined' && opMode) return; hd(T2('Díly (žebříky)', 'Pieces (ladders)')); add(btn(T2('Díly', 'Pieces'), open)); } catch (e) {} };
 })();
 
-// LADDER PLACING IN THE TEST SCENARIO (build 112, changed in build 113, 121 and 124; works only with ?test=ladders in the address, see demo-ui-79). The button "Place ladder" in the top bar switches a mode in which the mouse cursor is replaced by a MODEL OF A LADDER
-// (since build 124 the library model lesenka-niz drawn by demo-ui-94: 3.25 inches tall, leaning 12 degrees to the wall; the ring and the reason stay here). The ladder snaps to the nearest place on a foot line of the ladder spots drawn in the tool "Pieces" (window.__ktLadSnap of demo-ui-93; the rule is eqCheck: on the line, more than 1 inch from doors, more than 2 inches from other ladders, in the territory of the side,
-// left = player A, right = player B). Green ring = a click builds it there (the marker remembers the top that belongs to that place of the line); red ring = it cannot be built here and the reason is written, a click does nothing. A click on an existing ladder (within 0.7 inch) removes it, a right click ends the mode.
+// LADDER PLACING IN THE TEST SCENARIO (build 112, changed in build 113, 121, 124 and 126; works only with ?test=ladders in the address, see demo-ui-79). The button "Place ladder" in the top bar switches a mode in which the mouse cursor is replaced by a MODEL OF A LADDER
+// (the library model lesenka-niz drawn by demo-ui-94: 3.25 inches tall, leaning 12 degrees to the wall; the ring and the reason stay here). Whenever the model was not drawn in the last half second (the library is still loading, the model was not found, the texture is not ready)
+// the simple lines of a ladder are drawn here instead and the state of the library is written above the cursor (window.__ktLadInfo of demo-ui-94). The ladder snaps to the nearest place on a foot line of the ladder spots drawn in the tool "Pieces" (window.__ktLadSnap of demo-ui-93; the rule is eqCheck:
+// on the line, more than 1 inch from doors, more than 2 inches from other ladders, in the territory of the side, left = player A, right = player B). Green ring = a click builds it there; red ring = it cannot be built here and the reason is written. A click on an existing ladder (within 0.7 inch) removes it, a right click ends the mode.
 // Dragging still turns the camera (a click without moving only). Pieces without spots keep the model rule of demo-ui-92 / demo-ui-91, without a snap to a line.
 (()=>{
 let isT=false;try{isT=new URLSearchParams(location.search).get('test')==='ladders';}catch(e){}
@@ -7019,7 +7020,7 @@ setTimeout(()=>{
  const owner=x=>x<15?'A':'B';
  const fnd=q=>S&&S.eq?S.eq.markers.find(m=>m.type==='ladder'&&Math.hypot(m.x-q[0],m.y-q[1])<=0.7):null;
  const chk=q=>{const x=Math.round(q[0]*100)/100,y=Math.round(q[1]*100)/100;let r;try{r=eqCheck(S,owner(x),'ladder',x,y,0,geo);}catch(e){r={ok:false,reason:String(e&&e.message||e)};}return{...r,x,y};};
- const comp=q=>{const old=fnd(q);if(old)return{ok:true,rm:true,x:old.x,y:old.y,t:[1,0],n:[0,-1]};let sn=null;try{sn=window.__ktLadSnap&&window.__ktLadSnap(q,S);}catch(e){sn=null;}if(sn&&sn.ok)return sn;const r=chk(q);if(r.ok)return{...r,t:[1,0],n:[0,-1]};return{ok:false,reason:(sn&&sn.reason)||r.reason,x:q[0],y:q[1],t:(sn&&sn.t)||[1,0],n:(sn&&sn.n)||[0,-1]};};
+ const comp=q=>{const old=fnd(q);if(old){let n=[0,-1];try{n=(window.__ktLadDir&&window.__ktLadDir(old.x,old.y))||n;}catch(e){}return{ok:true,rm:true,x:old.x,y:old.y,t:[1,0],n};}let sn=null;try{sn=window.__ktLadSnap&&window.__ktLadSnap(q,S);}catch(e){sn=null;}if(sn&&sn.ok)return sn;const r=chk(q);if(r.ok)return{...r,t:[1,0],n:[0,-1]};return{ok:false,reason:(sn&&sn.reason)||r.reason,x:q[0],y:q[1],t:(sn&&sn.t)||[1,0],n:(sn&&sn.n)||[0,-1]};};
  cv.addEventListener('pointermove',e=>{if(!on||!S||!S.eq)return;res=comp(ground(e));setG();dirty=true;},true);
  cv.addEventListener('pointerdown',e=>{if(!on||e.button!==0)return;down=[e.clientX,e.clientY];},true);
  cv.addEventListener('pointerup',e=>{if(!on||!down||e.button!==0)return;const moved=Math.abs(e.clientX-down[0])+Math.abs(e.clientY-down[1])>6;down=null;if(moved||!S||!S.eq)return;
@@ -7033,8 +7034,15 @@ setTimeout(()=>{
   cx.save();cx.lineCap='round';
   const ring=[];for(let i=0;i<20;i++){const a=i/20*Math.PI*2;ring.push(proj([x+Math.cos(a)*0.39,y+Math.sin(a)*0.39,0.03],B));}
   if(ring.every(q=>q[2]>0.4)){cx.beginPath();ring.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.closePath();cx.fillStyle=res.ok?'rgba(110,255,110,0.28)':'rgba(255,90,90,0.28)';cx.fill();cx.strokeStyle=col;cx.lineWidth=2;cx.stroke();}
+  const drawn=performance.now()-(window.__ktLadOkT||0)<500;let info='';
+  if(!drawn){const n=res.n||[0,-1],t=[-n[1],n[0]],L=Math.tan(12*Math.PI/180),w=0.28,P=(s,h)=>proj([x+t[0]*s-n[0]*L*h,y+t[1]*s-n[1]*L*h,h+0.03],B);
+   cx.strokeStyle=col;cx.lineWidth=3;for(const s of[-w,w]){const p0=P(s,0),p1=P(s,H);if(p0[2]>0.4&&p1[2]>0.4){cx.beginPath();cx.moveTo(p0[0],p0[1]);cx.lineTo(p1[0],p1[1]);cx.stroke();}}
+   cx.lineWidth=2;for(let i=1;i<=6;i++){const h=H*i/7,p0=P(-w,h),p1=P(w,h);if(p0[2]>0.4&&p1[2]>0.4){cx.beginPath();cx.moveTo(p0[0],p0[1]);cx.lineTo(p1[0],p1[1]);cx.stroke();}}
+   try{info=window.__ktLadInfo?window.__ktLadInfo():'';if(window.__ktLadErr)info+=' | error: '+window.__ktLadErr;}catch(e){}}
   const txt=res.rm?T2('odstranit','remove'):res.ok?'':(typeof locErr==='function'?locErr(res.reason):res.reason),q=proj([x,y,H+0.25],B);
-  if(txt&&q[2]>0.4){cx.font='bold 13px sans-serif';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(txt,q[0],q[1]);cx.fillStyle=res.ok?'#fff':'#faa';cx.fillText(txt,q[0],q[1]);}
+  if(q[2]>0.4){cx.font='bold 13px sans-serif';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='#000';let yy=q[1];
+   if(txt){cx.strokeText(txt,q[0],yy);cx.fillStyle=res.ok?'#fff':'#faa';cx.fillText(txt,q[0],yy);yy-=16;}
+   if(info){cx.font='bold 12px sans-serif';cx.strokeText(info,q[0],yy);cx.fillStyle='#ffd24a';cx.fillText(info,q[0],yy);}}
   cx.restore();}catch(e){}};
 },0);
 })();
@@ -8121,24 +8129,27 @@ try{if(typeof eqGhost==='function'){const _g=eqGhost;eqGhost=function(q){try{if(
 try{for(const L of['cs','en']){LOCA[L]=LOCA[L]||{};}Object.assign(LOCA.cs,{'err.door':'\u017deb\u0159\u00edk mus\u00ed b\u00fdt d\u00e1l ne\u017e 1\u2033 od dve\u0159\u00ed','err.ladderSpot':'\u017deb\u0159\u00edk lze postavit jen na vyzna\u010den\u00e9 \u010d\u00e1\u0159e'});Object.assign(LOCA.en,{'err.door':'A ladder must be more than 1\u2033 from doors','err.ladderSpot':'A ladder can only stand on a marked line'});}catch(e){}
 })();
 
-// LADDER MODEL (build 124, direction changed in build 125). Ladders are drawn with the model "lesenka-niz" of the equipment library (client/models-team-equip.js, slug 'equip').
+// LADDER MODEL (build 124, direction changed in build 125, diagnostics in build 126). Ladders are drawn with the model "lesenka-niz" of the equipment library (client/models-team-equip.js, slug 'equip').
 // Properties: height 3.25 inch (82.55 mm), a lean of 12 degrees from the vertical towards the wall, the foot at the marker, the FRONT (+X of the model, the orange arrow of the operative models editor) turned to the outward direction n.
-// DIRECTION (build 125): always from the spots of the export (volkus-ladder-spots.json, demo-ui-93): n is perpendicular to the foot line and points from the top line to the foot line (window.__ktLadDir(x,y) of demo-ui-93, the nearest foot line within 0.6 inch of the marker).
-// Only when the marker is not on any foot line (old markers) the stored marker.top is used, and without it the ladder faces -Y of the board.
+// DIRECTION: always from the spots of the export (window.__ktLadDir(x,y) of demo-ui-93: perpendicular to the foot line, from the top line to the foot line); only a marker that is not on any foot line uses its stored marker.top, and without it the ladder faces -Y of the board.
 // The orientation of the mesh itself is the calibration of the object eq-ladder in Menu > Settings > Operative models > Equipment (OPCAL['eq-ladder']).
+// DIAGNOSTICS (build 126): window.__ktLadInfo() says in words what state the library is in (not requested / loading / error / ready, model found or not, the first names); window.__ktLadOkT is the time of the last successful drawing of a ladder model;
+// the test of demo-ui-78 draws the simple lines of a ladder and writes the info above the cursor whenever the model was not drawn in the last half second.
 (()=>{
 const SL='equip',NAME='lesenka-niz',LEAN=Math.tan(12*Math.PI/180),H_IN=3.25;
 let mdl=null;
 function model(){try{if(!LIB[SL])libLoad(SL);const L=LIB[SL];if(!L||L.state!=='ready')return null;if(mdl)return mdl;const sg=s=>slugify(s||'');
  mdl=L.list.find(m=>m.id===NAME||sg(m.name)===NAME||(m.names||[]).some(n=>sg(n)===NAME))||L.list.find(m=>(sg(m.name)+' '+sg(m.id)+' '+(m.names||[]).map(sg).join(' ')).indexOf('lesenka')>=0)||null;if(mdl)texStart(mdl);return mdl;}catch(e){return null;}}
+window.__ktLadInfo=()=>{try{const L=LIB[SL];if(!L)return'equip library: not requested';if(L.state!=='ready')return'equip library: '+L.state;const f=model();if(f)return'model '+(f.name||f.id)+(f.txh&&f.txh.mips?'':' (texture loading)');return'no lesenka among '+L.list.length+' models: '+L.list.slice(0,14).map(m=>m.name||m.id).join(', ');}catch(e){return'error: '+(e&&e.message||e);}};
+window.__ktLadOkT=0;
 function put(x,y,n,B,dim){const m0=model();if(!m0)return false;const cal=opCal('eq-ladder',0),m=oriented(m0,cal),k=H_IN/m.ext[1],th=Math.atan2(n[1],n[0]),c=Math.cos(th),s=Math.sin(th),vs=new Array(m.v.length/3);
  for(let i=0,j=0;i<m.v.length;i+=3,j++){const vx=m.v[i]*k,vy=m.v[i+1]*k,vz=m.v[i+2]*k,bx=vx*c-vz*s,by=vx*s+vz*c;vs[j]=[x+bx-n[0]*vy*LEAN,y+by-n[1]*vy*LEAN,vy+0.03];}
- if(m.uv&&m.txh&&m.txh.mips){drawTexMesh(m,vs,B,dim);return true;}if(m.uv){texStart(m);return false;}
- for(let i=0;i<m.t.length;i+=3)face([vs[m.t[i]],vs[m.t[i+1]],vs[m.t[i+2]]],[205,190,165].map(v=>v*dim),B);return true;}
+ if(m.uv&&m.txh&&m.txh.mips){drawTexMesh(m,vs,B,dim);window.__ktLadOkT=performance.now();return true;}if(m.uv){texStart(m);return false;}
+ for(let i=0;i<m.t.length;i+=3)face([vs[m.t[i]],vs[m.t[i+1]],vs[m.t[i+2]]],[205,190,165].map(v=>v*dim),B);window.__ktLadOkT=performance.now();return true;}
 const dirOf=m=>{try{const d=window.__ktLadDir&&window.__ktLadDir(m.x,m.y);if(d)return d;}catch(e){}if(m.top){const dx=m.x-m.top[0],dy=m.y-m.top[1],L=Math.hypot(dx,dy);if(L>1e-6)return[dx/L,dy/L];}return[0,-1];};
 const _de=drawEq;
 drawEq=function(B){_de(B);try{if(!S||!S.eq)return;for(const m of S.eq.markers)if(m.type==='ladder')put(m.x,m.y,dirOf(m),B,1);
- const g=window.__ktLadGhost;if(g&&!g.rm)put(g.x,g.y,g.n||[0,-1],B,g.ok?1:0.55);}catch(e){}};
+ const g=window.__ktLadGhost;if(g&&!g.rm)put(g.x,g.y,g.n||[0,-1],B,g.ok?1:0.55);}catch(e){window.__ktLadErr=String(e&&e.message||e);}};
 })();
 
 </script></html>
