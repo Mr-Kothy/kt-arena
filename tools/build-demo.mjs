@@ -18,7 +18,8 @@ const css=R('client/shell.css'),body=R('client/shell.html');
 const langs=fs.readdirSync(new URL('../client/loca/',import.meta.url)).filter(f=>f.endsWith('.js')).sort((x,y)=>(x.split('.').length-y.split('.').length)||(x<y?-1:1)).map(f=>`registerLang('${f.split('.')[0]}',(()=>{\n${strip(R('client/loca/'+f)).replace('export default','const __D=')}\nreturn __D;})());`).join('\n');
 const head='<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#0c0d0f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="KT Arena"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">';
 // Text patches applied to older UI files while bundling (warns when a pattern is not found)
-// demo-ui-1: operatives standing on an upper floor are drawn at the height of that floor (opLift() is set by demo-ui-51); the third team is registered in TEAMDEFS.
+// demo-ui-1: operatives standing on an upper floor are drawn at the height of that floor (opLift() is set by demo-ui-51); the third team is registered in TEAMDEFS;
+//   no names above the models and no health bar while an operative has full wounds.
 // demo-ui-9: the operative model editor lists the factions (Sanctifiers, Canoptek Circle, Battleclade and the Equip objects) under a dropdown; Equip objects have their own default height and no eyes.
 // demo-ui-49: the operative model defaults look the team up in a list; the library shows every model of the Equip set (also the small and untextured ones); Equip objects are not sized from a base.
 // demo-ui-42/43/53: distances of SUPPORT actions get the +3 inch of a controlled Comms Device marker (eqCommsBonus in equip.js).
@@ -38,7 +39,9 @@ const PATCH={
 ["prism(circ(x,y,r),0,0.18,c.map(v=>v*0.7),B);prism(circ(x,y,r*0.6),0.18,h,c,B);prism(circ(x,y,r*0.42),h,h+0.32,c.map(v=>Math.min(255,v*1.15)),B);","prism(circ(x,y,r),zl,0.18+zl,c.map(v=>v*0.7),B);prism(circ(x,y,r*0.6),0.18+zl,h+zl,c,B);prism(circ(x,y,r*0.42),h+zl,h+0.32+zl,c.map(v=>Math.min(255,v*1.15)),B);"],
 ["const ring=(x,y,r,col,w)=>{cx.beginPath();circ(x,y,r,28).forEach((p,i)=>{const q=proj([p[0],p[1],0.05],B);","const ring=(x,y,r,col,w,zz=0)=>{cx.beginPath();circ(x,y,r,28).forEach((p,i)=>{const q=proj([p[0],p[1],0.05+zz],B);"],
 ["ring(x,y,r+0.15,'#e33',2);if(o.id===S.current)ring(x,y,r+0.4,'#fff',3);","ring(x,y,r+0.15,'#e33',2,opLift(o));if(o.id===S.current)ring(x,y,r+0.4,'#fff',3,opLift(o));"],
-["const TEAMDEFS={sanctifiers:SANCT,'canoptek-circle':CANOP};","const TEAMDEFS={sanctifiers:SANCT,'canoptek-circle':CANOP,battleclade:BCLADE};"]],
+["const TEAMDEFS={sanctifiers:SANCT,'canoptek-circle':CANOP};","const TEAMDEFS={sanctifiers:SANCT,'canoptek-circle':CANOP,battleclade:BCLADE};"],
+["cx.fillStyle='#000';cx.fillRect(q[0]-16,q[1]-4,32,5);","if(f<1){cx.fillStyle='#000';cx.fillRect(q[0]-16,q[1]-4,32,5);"],
+["cx.fillRect(q[0]-15,q[1]-3,Math.max(0,30*f),3);cx.fillStyle='#fff';cx.fillText(o.name.slice(0,9)+' '+o.id,q[0],q[1]-8);}","cx.fillRect(q[0]-15,q[1]-3,Math.max(0,30*f),3);}}"]],
 'demo-ui-9':[
 ["const opTypes=()=>[[SANCT,'sanctifiers'],[CANOP,'canoptek-circle']].flatMap(([T,tid])=>T.operatives.map(o=>({id:o.id,name:o.name,baseMm:o.baseMm,team:tid})));",EQUIP_OBJ],
 ["for(const t of[SANCT,CANOP])for(const o of t.operatives){","opFacSelect(add);for(const o of opFacOps()){"],
