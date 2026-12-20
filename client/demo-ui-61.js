@@ -3,9 +3,10 @@
 {
 EQC.ladder=[200,165,90];EQC.comms=[70,200,210];
 const _sh=eqDrawShape;eqDrawShape=function(B,type,x,y,rot){return(type==='comms'||type==='ladder')?ringPts(x,y,0.39,B,0.12):_sh(B,type,x,y,rot);};
+// the ladder is 3.25" (83 mm) tall
 const _dm=drawEqModels;drawEqModels=function(B){_dm(B);if(!S.eq)return;
  for(const m of S.eq.markers){if(m.gone)continue;const oc=hex((OWN[m.owner]||{}).c||'#888');
-  if(m.type==='ladder'){prism(boxPoly(m.x,m.y,0.25,0.6,m.rot),0,1.9,[196,160,92],B);prism(boxPoly(m.x,m.y,0.3,0.7,m.rot),1.9,2.05,oc,B);}
+  if(m.type==='ladder'){prism(boxPoly(m.x,m.y,0.25,0.6,m.rot),0,3.1,[196,160,92],B);prism(boxPoly(m.x,m.y,0.3,0.7,m.rot),3.1,3.25,oc,B);}
   else if(m.type==='comms'){prism(boxPoly(m.x,m.y,0.7,0.5,m.rot),0.12,0.45,[60,70,80],B);prism(circ(m.x,m.y,0.05,6),0.45,1.1,[150,150,160],B);prism(circ(m.x,m.y,0.12,8),1.1,1.2,oc,B);}}};
 const seen=new Set();
 const guard=(name,f)=>function(...a){try{return f.apply(this,a);}catch(e){const k=name+':'+(e&&e.message);if(!seen.has(k)){seen.add(k);try{console.error(name,e);msg=T2('Chyba kreslení: ','Draw error: ')+name+' \u2013 '+(e&&e.message||e);toast(msg);}catch(x){}}}};

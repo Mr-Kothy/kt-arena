@@ -19,13 +19,13 @@ const langs=fs.readdirSync(new URL('../client/loca/',import.meta.url)).filter(f=
 const head='<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#0c0d0f"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="KT Arena"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">';
 // Text patches applied to older UI files while bundling (warns when a pattern is not found)
 // demo-ui-1: operatives standing on an upper floor are drawn at the height of that floor (opLift() is set by demo-ui-51); the third team is registered in TEAMDEFS.
-// demo-ui-9: the operative model editor lists the factions (Sanctifiers, Canoptek Circle, Battleclade and the Equip objects) under a dropdown.
-// demo-ui-49: the operative model defaults look the team up in a list; the library shows every model of the Equip set (also the small and untextured ones).
+// demo-ui-9: the operative model editor lists the factions (Sanctifiers, Canoptek Circle, Battleclade and the Equip objects) under a dropdown; Equip objects have their own default height and no eyes.
+// demo-ui-49: the operative model defaults look the team up in a list; the library shows every model of the Equip set (also the small and untextured ones); Equip objects are not sized from a base.
 // demo-ui-42/43/53: distances of SUPPORT actions get the +3 inch of a controlled Comms Device marker (eqCommsBonus in equip.js).
 const CB='+eqCommsBonus(s,o,g)';
-const EQUIP_OBJ="const EQUIP_OBJ={id:'equip',operatives:[{id:'eq-ammo',name:'Ammo Cache',baseMm:40},{id:'eq-mine',name:'Mine',baseMm:40},{id:'eq-comms',name:'Comms Device',baseMm:40},{id:'eq-razor-wire',name:'Razor Wire',baseMm:50},{id:'eq-light-barricade',name:'Light Barricade',baseMm:50},{id:'eq-heavy-barricade',name:'Heavy Barricade',baseMm:70},{id:'eq-portable-barricade',name:'Portable Barricade',baseMm:50},{id:'eq-ladder',name:'Ladder',baseMm:50},{id:'eq-token-smoke',name:'Smoke grenade token',baseMm:25},{id:'eq-token-stun',name:'Stun grenade token',baseMm:25},{id:'eq-token-frag',name:'Frag grenade token',baseMm:25},{id:'eq-token-krak',name:'Krak grenade token',baseMm:25}]};\n"
+const EQUIP_OBJ="const EQUIP_OBJ={id:'equip',operatives:[{id:'eq-ammo',name:'Ammo Cache',baseMm:40},{id:'eq-mine',name:'Mine',baseMm:40},{id:'eq-comms',name:'Comms Device',baseMm:40},{id:'eq-razor-wire',name:'Razor Wire',baseMm:50},{id:'eq-light-barricade',name:'Light Barricade',baseMm:50},{id:'eq-heavy-barricade',name:'Heavy Barricade',baseMm:70},{id:'eq-portable-barricade',name:'Portable Barricade',baseMm:50},{id:'eq-ladder',name:'Ladder',baseMm:50,hMm:83},{id:'eq-token-smoke',name:'Smoke grenade token',baseMm:25},{id:'eq-token-stun',name:'Stun grenade token',baseMm:25},{id:'eq-token-frag',name:'Frag grenade token',baseMm:25},{id:'eq-token-krak',name:'Krak grenade token',baseMm:25}]};\n"
 +"const OPFAC=()=>[[SANCT,'sanctifiers'],[CANOP,'canoptek-circle'],[BCLADE,'battleclade'],[EQUIP_OBJ,'equip']];\n"
-+"const opTypes=()=>OPFAC().flatMap(([T,tid])=>T.operatives.map(o=>({id:o.id,name:o.name,baseMm:o.baseMm,team:tid})));\n"
++"const opTypes=()=>OPFAC().flatMap(([T,tid])=>T.operatives.map(o=>({id:o.id,name:o.name,baseMm:o.baseMm,hMm:o.hMm,team:tid})));\n"
 +"let opFac='sanctifiers';const opFacOps=()=>(OPFAC().find(f=>f[1]===opFac)||OPFAC()[0])[0].operatives;\n"
 +"function opFacSelect(add){const cur=opSel&&opInfo(opSel);if(cur&&cur.team!==opFac)opFac=cur.team;const w=E('div','row'),s=document.createElement('select');s.style.cssText='background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:6px;font-family:var(--body);width:100%';\n"
 +"for(const[T,id]of OPFAC()){const o=document.createElement('option');o.value=id;o.textContent=id==='equip'?T2('Vybaven\u00ed (Equip)','Equipment (Equip)'):loc('team.'+id);if(id===opFac)o.selected=true;s.appendChild(o);}\n"
@@ -41,10 +41,13 @@ const PATCH={
 ["const TEAMDEFS={sanctifiers:SANCT,'canoptek-circle':CANOP};","const TEAMDEFS={sanctifiers:SANCT,'canoptek-circle':CANOP,battleclade:BCLADE};"]],
 'demo-ui-9':[
 ["const opTypes=()=>[[SANCT,'sanctifiers'],[CANOP,'canoptek-circle']].flatMap(([T,tid])=>T.operatives.map(o=>({id:o.id,name:o.name,baseMm:o.baseMm,team:tid})));",EQUIP_OBJ],
-["for(const t of[SANCT,CANOP])for(const o of t.operatives){","opFacSelect(add);for(const o of opFacOps()){"]],
+["for(const t of[SANCT,CANOP])for(const o of t.operatives){","opFacSelect(add);for(const o of opFacOps()){"],
+["hMm:Math.max(25,o.baseMm),ox:0","hMm:o.hMm||Math.max(25,o.baseMm),ox:0"],
+["const e=w(c.ex,c.ez,c.eh),f=w(c.ex,c.ez,0.1);cx.strokeStyle='#ff4040';","const noEye=String(id).startsWith('eq-'),e=noEye?[-99,-99]:w(c.ex,c.ez,c.eh),f=noEye?[-99,-99]:w(c.ex,c.ez,0.1);cx.strokeStyle='#ff4040';"]],
 'demo-ui-49':[["[SANCT,CANOP].find(t=>t.id===slug)","[SANCT,CANOP,BCLADE].find(t=>t.id===slug)"],
 ["qu=b64a(r.uv,Uint16Array)","qu=r.uv?b64a(r.uv,Uint16Array):new Uint16Array(0)"],
 ["uv[i]=qu[i]/65535;","uv[i]=(qu[i]||0)/65535;"],
+["if(!m||!o||!m.baseDia)return;","if(!m||!o||!m.baseDia||String(typeId).startsWith('eq-'))return;"],
 ["if(!m.txh||!m.txh.mips){texStart(m);return null;}","if(m.texUrl&&(!m.txh||!m.txh.mips)){texStart(m);return null;}"],
 ["drawTexMesh(m,vs,B,1);cx.putImageData(img,0,0);","if(!drawTexMesh(m,vs,B,1))for(let i=0;i<m.t.length;i+=3)face([vs[m.t[i]],vs[m.t[i+1]],vs[m.t[i+2]]],[205,190,165],B);cx.putImageData(img,0,0);"],
 ["for(const m of L.list.filter(m=>m.tris>400))grid.appendChild(mk(m));","for(const m of L.list.filter(m=>slug==='equip'||m.tris>400))grid.appendChild(mk(m));"]],
