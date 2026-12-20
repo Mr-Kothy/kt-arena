@@ -74,6 +74,7 @@ export function createWalkNav(walk, places, W, baseMM, heightMM, start, cap, lad
   return {
     states,
     // want = {piece,level}: end on that floor when it can be stood on at q (otherwise on any)
+    // When q cannot be reached, the path goes as far as possible: on the wanted floor when any cell of it is reachable (wantMissed: not even that), never on the floor below just because it is nearer.
     query(q, want) {
       const qi = Math.round((q[0] - W.start[0]) / G), qj = Math.round((q[1] - W.start[1]) / G); let oq = okPoint(W, q) ? standOptions(walk, places, q[0], q[1], baseMM, heightMM).options : [];
       if (want) { const f = oq.filter((o) => o.piece === want.piece && o.level === want.level); if (f.length) oq = f; }
@@ -83,9 +84,11 @@ export function createWalkNav(walk, places, W, baseMM, heightMM, start, cap, lad
         for (const o of oq) { if (!canStep(walk, s.o, o)) continue; const fs = fineScan(walk, places, p, q, s.o, o); if (!fs.ok) continue; const d = inDoor(walk, places, q[0], q[1], o), extra = stepCost(s.o, o) + (d && !s.d ? 1 : 0) + vaultCost(fs.vault), c = s.c + dist + extra; if (!best || c < best.c) best = { c, s, tail: { p: q, o, ex: s.ex + extra } }; }
       }
       if (best) return { path: simplify(chainOf(best.s, best.tail)), cost: best.c };
+      let pool = [...states.values()], wantMissed = false;
+      if (want) { const w = pool.filter((s) => s.o.piece === want.piece && s.o.level === want.level); if (w.length) pool = w; else wantMissed = true; }
       let bs = null, bv = Infinity;
-      for (const s of states.values()) { const p = pos(s.i, s.j), v = Math.hypot(p[0] - q[0], p[1] - q[1]) + s.c * 0.1; if (v < bv && (s.i || s.j)) { bv = v; bs = s; } }
-      return bs ? { path: simplify(chainOf(bs)), cost: bs.c, partial: true } : null;
+      for (const s of pool) { const p = pos(s.i, s.j), v = Math.hypot(p[0] - q[0], p[1] - q[1]) + s.c * 0.1; if (v < bv && (s.i || s.j)) { bv = v; bs = s; } }
+      return bs ? { path: simplify(chainOf(bs)), cost: bs.c, partial: true, ...(wantMissed ? { wantMissed: true } : {}) } : null;
     },
   };
 }
