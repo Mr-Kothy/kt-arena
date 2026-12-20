@@ -8,6 +8,7 @@
 // Build 110: (a) the cut slider starts exactly at the height of the picked floor (the button says 7.5 cm, the slider 75 mm; before there was an extra 15 mm); the plan itself is cut 2.5 mm above the stated height
 // so the slab of the floor is not what is shown. (b) The placement of the piece for the 3D preview is built here (layout entry + footprint, the same piece frame as walkgeo.js) instead of calling the engine function walkPlacements,
 // which was not reachable from the client and made the preview say that the piece is not in the layout.
+// Build 111: in the 3D preview the layers Ladder and Window show the cursor too: the point under the mouse (at the height of the floor / the window), the segment being drawn and the ladder edges already drawn on that floor.
 (() => {
 const WK = typeof VOLKUS_WALK !== 'undefined' ? VOLKUS_WALK : null, VS = typeof VOLKUS_VIS !== 'undefined' ? VOLKUS_VIS : null;
 if (!WK) return;
@@ -85,7 +86,7 @@ function lists() {
   row.appendChild(h('div', 'color:#9aa;font-size:11px', 'x ' + w.x.map(v => v.toFixed(1)).join('–') + ' · z ' + w.z.map(v => v.toFixed(1)).join('–') + ' cm')); right.appendChild(row); });
  right.appendChild(h('div', 'font-weight:bold;margin:10px 0 4px', T2('Žebříky (tento díl)', 'Ladders (this piece)')));
  if (!E.ladders.length) right.appendChild(h('div', 'color:#9aa', T2('Zatím žádné.', 'None yet.')));
- E.ladders.forEach((l, i) => { const row = h('div', 'border:1px solid #333;padding:4px;margin:3px 0'); row.append(h('span', '', (i + 1) + '. ' + T2('z patra ', 'from ') + l.from + ' → ' + l.to + ' '), Bt('✖', () => { E.ladders.splice(i, 1); save(); lists(); need = true; })); right.appendChild(row); });
+ E.ladders.forEach((l, i) => { const row = h('div', 'border:1px solid #333;padding:4px;margin:3px 0'); row.append(h('span', '', (i + 1) + '. ' + T2('z patra ', 'from ') + l.from + ' → ' + l.to + ' '), Bt('✖', () => { E.ladders.splice(i, 1); save(); lists(); need = true; pneed = true; })); right.appendChild(row); });
  right.appendChild(h('div', 'font-weight:bold;margin:10px 0 4px', T2('Vršky žebříků (tento díl)', 'Ladder tops (this piece)')));
  { let any = false; WK.pieces[pid].levels.forEach((Lv, k) => { const m = E.ladderTop[k] || {}; let n = 0; for (const i in m) if (m[i] === 1) n++; if (!n) return; any = true; right.appendChild(h('div', 'border:1px solid #333;padding:4px;margin:3px 0', lvName(k) + ': ' + n + ' ' + T2('buněk', 'cells'))); }); if (!any) right.appendChild(h('div', 'color:#9aa', T2('Zatím žádné.', 'None yet.'))); }
  right.appendChild(h('div', 'font-weight:bold;margin:12px 0 4px', T2('Uložení', 'Saving')));
@@ -162,6 +163,23 @@ function renderPrev(t) { if (!pneed || !showPrev || t - lastP < 120) return; pne
  for (const key in m) { if (m[key] !== 1) continue; const i = +key, ix = i % p.nx, iz = (i / p.nx) | 0, q = quad(ix, iz, 1); if (q.some(a => a[2] < 0.4)) continue; const cx0 = (q[0][0] + q[2][0]) / 2, cy0 = (q[0][1] + q[2][1]) / 2, cz0 = (q[0][2] + q[2][2]) / 2; if (!vis([cx0, cy0, cz0])) continue; q.forEach((a, j) => { j ? pctx.lineTo(ox + a[0] * k, oy + a[1] * k) : pctx.moveTo(ox + a[0] * k, oy + a[1] * k); }); pctx.closePath(); if (++nCells > 40000) break; }
  pctx.fill();
  if (hover && isP() && tool !== 'hand') { const r0 = Math.floor((bs - 1) / 2), ix = Math.floor(hover[0]) - r0, iz = Math.floor(hover[1]) - r0; if (ix + bs > 0 && iz + bs > 0 && ix < p.nx && iz < p.nz) { const q = quad(ix, iz, bs); if (!q.some(a => a[2] < 0.4)) { pctx.strokeStyle = erase ? '#ef6b5b' : '#ffffff'; pctx.lineWidth = 2; pctx.beginPath(); q.forEach((a, j) => { j ? pctx.lineTo(ox + a[0] * k, oy + a[1] * k) : pctx.moveTo(ox + a[0] * k, oy + a[1] * k); }); pctx.closePath(); pctx.stroke(); } } }
+ // ladder and window layers: the ladder edges of this piece, the segment being drawn and the cursor
+ if (layer === 'ladder' || layer === 'window') {
+  const P3 = (xc, zc, y) => { const b = fromCm(pl, xc, zc); return proj([b[0], b[1], y], B); };
+  const seg = (a, b2, y, colr, lw) => { const p1 = P3(a[0], a[1], y), p2 = P3(b2[0], b2[1], y); if (p1[2] < 0.4 || p2[2] < 0.4) return; pctx.strokeStyle = colr; pctx.lineWidth = lw; pctx.beginPath(); pctx.moveTo(ox + p1[0] * k, oy + p1[1] * k); pctx.lineTo(ox + p2[0] * k, oy + p2[1] * k); pctx.stroke(); };
+  const dot = (xc, zc, y, colr) => { const q = P3(xc, zc, y); if (q[2] < 0.4) return; const X = ox + q[0] * k, Y = oy + q[1] * k; pctx.strokeStyle = colr; pctx.fillStyle = colr; pctx.lineWidth = 2; pctx.beginPath(); pctx.arc(X, Y, 5, 0, 7); pctx.fill(); pctx.beginPath(); pctx.moveTo(X - 14, Y); pctx.lineTo(X + 14, Y); pctx.moveTo(X, Y - 14); pctx.lineTo(X, Y + 14); pctx.stroke(); };
+  if (layer === 'ladder') {
+   for (const l of PE(pid).ladders) seg(l.a, l.b, p.levels[l.from].yCm / IN + 0.05, l.from === lv ? '#b58cf0' : 'rgba(181,140,240,0.45)', 4);
+   const yL = Lv.yCm / IN + 0.05;
+   if (drag && drag.kind === 'line') { seg([drag.a[0] * CELL, drag.a[1] * CELL], [drag.b[0] * CELL, drag.b[1] * CELL], yL, '#ffffff', 3); dot(drag.a[0] * CELL, drag.a[1] * CELL, yL, '#ffffff'); }
+   if (hover) dot(hover[0] * CELL, hover[1] * CELL, yL, '#ffd23f');
+  } else {
+   const yw = ((wY0 + wY1) / 2) / MMIN;
+   for (const wn of PE(pid).windows) { const y0w = wn.y[0] / MMIN, y1w = wn.y[1] / MMIN; seg([wn.x[0], wn.z[0]], [wn.x[1], wn.z[0]], y1w, '#62b8f0', 2); seg([wn.x[1], wn.z[0]], [wn.x[1], wn.z[1]], y1w, '#62b8f0', 2); seg([wn.x[1], wn.z[1]], [wn.x[0], wn.z[1]], y1w, '#62b8f0', 2); seg([wn.x[0], wn.z[1]], [wn.x[0], wn.z[0]], y1w, '#62b8f0', 2); }
+   if (drag && drag.kind === 'rect') { const x0 = Math.min(drag.a[0], drag.b[0]) * CELL, x1 = Math.max(drag.a[0], drag.b[0]) * CELL, z0 = Math.min(drag.a[1], drag.b[1]) * CELL, z1 = Math.max(drag.a[1], drag.b[1]) * CELL; for (const y of [wY0 / MMIN, wY1 / MMIN]) { seg([x0, z0], [x1, z0], y, '#ffffff', 2); seg([x1, z0], [x1, z1], y, '#ffffff', 2); seg([x1, z1], [x0, z1], y, '#ffffff', 2); seg([x0, z1], [x0, z0], y, '#ffffff', 2); } }
+   if (hover) dot(hover[0] * CELL, hover[1] * CELL, yw, '#ffd23f');
+  }
+ }
  pctx.fillStyle = 'rgba(255,255,255,0.75)'; pctx.fillText(pid + ' · ' + lvName(lv), 10, hh - 10); }
 function loop() { if (ov.style.display === 'none') return; if (need) { need = false; try { draw(); } catch (e) {} } try { renderPrev(performance.now()); } catch (e) {} requestAnimationFrame(loop); }
 // ---- editing ----
@@ -176,17 +194,17 @@ cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); con
  if (e.button === 1 || e.button === 2 || space || (isP() && tool === 'hand')) { drag = { kind: 'pan', x: e.clientX, y: e.clientY, ox: V.ox, oy: V.oy }; return; }
  if (layer === 'window' || (isP() && tool === 'rect')) drag = { kind: 'rect', a: q, b: q };
  else if (layer === 'ladder' || tool === 'line') drag = { kind: 'line', a: q, b: q };
- else { drag = { kind: 'paint', ch: [], seen: new Set() }; stamp(q, drag.ch, drag.seen); } need = true; });
+ else { drag = { kind: 'paint', ch: [], seen: new Set() }; stamp(q, drag.ch, drag.seen); } need = true; pneed = true; });
 cv.addEventListener('pointermove', e => { const q = pt(e); hover = q; const p = WK.pieces[pid], x = Math.floor(q[0]), z = Math.floor(q[1]);
  stat.textContent = x >= 0 && z >= 0 && x < p.nx && z < p.nz ? 'x ' + (q[0] * CELL).toFixed(2) + ' cm · z ' + (q[1] * CELL).toFixed(2) + ' cm · ' + T2('buňka ', 'cell ') + x + ',' + z : '';
- if (drag) { if (drag.kind === 'pan') { V.ox = drag.ox + e.clientX - drag.x; V.oy = drag.oy + e.clientY - drag.y; } else if (drag.kind === 'paint') stamp(q, drag.ch, drag.seen); else drag.b = q; } need = true; if (isP()) pneed = true; });
+ if (drag) { if (drag.kind === 'pan') { V.ox = drag.ox + e.clientX - drag.x; V.oy = drag.oy + e.clientY - drag.y; } else if (drag.kind === 'paint') stamp(q, drag.ch, drag.seen); else drag.b = q; } need = true; if (isP() || layer === 'ladder' || layer === 'window') pneed = true; });
 cv.addEventListener('pointerup', e => { if (!drag) return; const d = drag; drag = null; const q = pt(e), p = WK.pieces[pid], E = PE(pid);
  if (d.kind === 'paint') pushCells(d.ch);
  else if (d.kind === 'rect') { const x0 = Math.min(d.a[0], q[0]), x1 = Math.max(d.a[0], q[0]), z0 = Math.min(d.a[1], q[1]), z1 = Math.max(d.a[1], q[1]);
   if (layer === 'window') { if (x1 - x0 > 0.3 && z1 - z0 > 0.3) { const o = { t: wType, x: [+(x0 * CELL).toFixed(2), +(x1 * CELL).toFixed(2)], z: [+(z0 * CELL).toFixed(2), +(z1 * CELL).toFixed(2)], y: [wY0, wY1] }; E.windows.push(o); undo.push({ k: 'win', pid, o }); selWin = E.windows.length - 1; save(); lists(); } }
   else { const ch = [], seen = new Set(); for (let z = Math.max(0, Math.floor(z0)); z <= Math.min(p.nz - 1, Math.floor(z1)); z++) for (let x = Math.max(0, Math.floor(x0)); x <= Math.min(p.nx - 1, Math.floor(x1)); x++) setCell(z * p.nx + x, erase ? 0 : 1, ch, seen); pushCells(ch); } }
  else if (d.kind === 'line') { if (layer === 'ladder') { if (Math.hypot(q[0] - d.a[0], q[1] - d.a[1]) > 1) { const o = { from: lv, to: ladTo, a: [+(d.a[0] * CELL).toFixed(2), +(d.a[1] * CELL).toFixed(2)], b: [+(q[0] * CELL).toFixed(2), +(q[1] * CELL).toFixed(2)] }; E.ladders.push(o); undo.push({ k: 'lad', pid, o }); save(); lists(); } } else { const ch = [], seen = new Set(); lineStamp(d.a, q, ch, seen); pushCells(ch); } }
- need = true; });
+ need = true; pneed = true; });
 cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k = Math.exp(-e.deltaY * 0.0015), s2 = Math.max(1.5, Math.min(60, V.s * k)), f = s2 / V.s; V.ox = mx - (mx - V.ox) * f; V.oy = my - (my - V.oy) * f; V.s = s2; need = true; }, { passive: false });
 addEventListener('keydown', e => { if (ov.style.display === 'none') return; const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); return; } const k = e.key.toLowerCase();
  if (k === 'escape') close(); else if (k === ' ') { space = true; e.preventDefault(); } else if (k === 'z' && !e.metaKey && !e.ctrlKey || (k === 'z' && (e.metaKey || e.ctrlKey))) { doUndo(); e.preventDefault(); } else if (k === 'b') { tool = 'brush'; ui(); } else if (k === 'r') { tool = 'rect'; ui(); } else if (k === 'l') { tool = 'line'; ui(); } else if (k === 'h') { tool = 'hand'; ui(); } else if (k === 'e') { erase = !erase; ui(); } });
