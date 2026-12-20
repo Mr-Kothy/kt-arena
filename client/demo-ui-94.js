@@ -1,6 +1,7 @@
-// LADDER MODEL (build 124; rewritten for the new placing in build 132). Ladders are drawn with the model "lesenka-niz" of the equipment library (client/models-team-equip.js, slug 'equip').
+// LADDER MODEL (build 124; rewritten for the new placing in build 132; build 133: ghost in the real equipment step). Ladders are drawn with the model "lesenka-niz" of the equipment library (client/models-team-equip.js, slug 'equip').
 // FIT: the foot of the model stands at the marker (on the foot line of its spot), it leans towards the TOP point of the spot (marker.top) by the angle given by the distance foot-top and the height of the upper floor (marker.topZ - marker.footZ), and its FRONT faces away from the wall (marker.dir).
 // Height of the model 3.25 inch (82.55 mm). All numbers come from the marker that demo-ui-93 made when the ladder was placed (x, y, dir, top, topZ, footZ); a marker without them (old, not on a foot line) is looked up on the spots (window.__ktLadFrame) or drawn with 12 degrees, facing -Y of the board.
+// GHOST: in the test (?test=ladders) the ghost of demo-ui-78 (window.__ktLadGhost); in the real game the ghost of the equipment step of the deployment (edrag / egh of demo-ui-2, snapped to the foot line by demo-ui-93) is drawn with the same function, green = dimmer when it cannot stand there.
 // MESH TURN: the front of the mesh is assumed to be +X of the model (the orange arrow of the editor of operative models); a fixed turn (0, 90, 180, 270 degrees; localStorage 'kt-arena-ladder-yaw') is added to every ladder, the button "Model turn" in the test changes it by 90 degrees.
 // The orientation of the mesh itself is also the calibration of eq-ladder in Menu > Settings > Operative models > Equipment (OPCAL['eq-ladder']); both turns are added.
 // TEST (?test=ladders): every spot of the export is drawn: FOOT line blue, TOP line green (at the height of the upper floor), the two ends joined by thin lines, the number of the spot on the foot line; a yellow arrow on the table shows the front (dir) of every ladder and of the ghost, with a label (source, angle, mesh turn, lean).
@@ -24,7 +25,8 @@ const frameOf=m=>{let n=null,lean=null,src='none';
  if(!n){n=[0,-1];src='none';}if(lean===null)lean=LEAN0;return{n,lean,src};};
 const _de=drawEq;
 drawEq=function(B){_de(B);try{if(!S||!S.eq)return;for(const m of S.eq.markers)if(m.type==='ladder'){const f=frameOf(m);put(m.x,m.y,f.n,f.lean,B,1);}
- const g=window.__ktLadGhost;if(g&&!g.rm)put(g.x,g.y,g.n||[0,-1],g.lean===undefined?LEAN0:g.lean,B,g.ok?1:0.55);}catch(e){window.__ktLadErr=String(e&&e.message||e);}};
+ const g=window.__ktLadGhost;if(g&&!g.rm)put(g.x,g.y,g.n||[0,-1],g.lean===undefined?LEAN0:g.lean,B,g.ok?1:0.55);
+ if(typeof edrag!=='undefined'&&edrag&&typeof egh!=='undefined'&&egh&&egh.type==='ladder'){const f=frameOf({x:egh.x,y:egh.y});put(egh.x,egh.y,f.n,f.lean,B,egh.ok?1:0.55);}}catch(e){window.__ktLadErr=String(e&&e.message||e);}};
 if(!TEST)return;
 const _dl=drawEqLabels;
 drawEqLabels=function(B){_dl(B);try{if(mode==='models'||!S||!S.eq)return;cx.save();cx.font='bold 11px sans-serif';cx.textAlign='center';
