@@ -1,4 +1,4 @@
-// LATE PLOYS (build 106). Everything here is installed with setTimeout(0), i.e. AFTER every other demo-ui file has run, so these wrappers are the outermost ones and the "todo" flags set by the earlier files are overridden.
+// LATE PLOYS (build 106, ploy button labels in build 107). Everything here is installed with setTimeout(0), i.e. AFTER every other demo-ui file has run, so these wrappers are the outermost ones and the "todo" flags set by the earlier files are overridden.
 // 1) XV26 Vectored Retro-Thrusters (firefight, 1 CP). Rule: use it when an enemy operative ends the Charge action within control range of a friendly XV26 (not a drone). Interrupt that action: that friendly operative can immediately perform
 //    a free Fall Back of up to 3 inches; then the enemy operative can immediately perform a free Reposition with any remaining move distance it had from the Charge, even if it has performed an action that prevents Reposition.
 //    Done as a small decision state s.retro: stage 'offer' (the XV26 player picks an operative or passes), 'fall' (click the board for the Fall Back, or skip), 'repo' (the enemy player clicks the board for the Reposition, or skips).
@@ -8,6 +8,7 @@
 //    Second feature: an operative with a Conceal order at least 2 lower cannot use Light terrain for cover when valid targets are selected (so it can be targeted, but keeps its cover save, and the defender may retain it as a critical success
 //    instead, or retain one additional cover save: the better of the two for the defender is taken). Done as a button that arms it (before the Shoot), extra Shoot actions for such targets, an Accurate rule in plShootFx and the improved cover
 //    in the damage step. The armed flag goes after the Shoot action or at End activation. Heights come from the floor of the walkable pieces (geo.walk), 0 on the table.
+// 3) ployButtons (demo-ui-2): the old code writes "name: <use> · 2 CP" for every firefight ploy, which only fits the Sanctifier ploys with a `use`/`replace` field. For all other ploy actions (XV26, Vespids) the button now reads "name · operative · cost".
 // Not done: Engage Jet Pack (the climb and drop cost sits in the searches of the move preview and in createGeo/walknav, a change there needs testing in the game).
 (()=>{
 const XV='xv26-stealth-battlesuits',VP='vespids-stingwing';
@@ -36,7 +37,7 @@ legalActions=function(s,geo){
   return out;}
  let base=_la(s,geo);
  try{if(!s||s.phase!=='firefight'||!s.current||busy(s)||s.mode||!s.gam)return base;
-  const o=s.operatives[s.current];if(!o||!live(o)||!isV(s,o.owner)||o.typeId==='oversight-drone'&&false)return base;
+  const o=s.operatives[s.current];if(!o||!live(o)||!isV(s,o.owner))return base;
   const p=o.owner,g=GG(geo),out=[];
   const ranged=o.weapons.some(w=>w.type==='ranged');
   if(!o.ocelli&&moved(o)&&ranged&&o.order==='engage'&&s.cp[p]>=1&&!(s.gam.used[p]||[]).includes('ocelli')&&aplEff(o)-o.spent>=1&&!g.inEnemyControlRange(s,o.id)&&!(o.done||[]).includes('shoot'))out.push({type:'ploy',player:p,ploy:'ocelli',operativeId:o.id});
@@ -110,6 +111,15 @@ unitCard=function(add,h,L2){
    if(!smokeMode||smokeMode.type!=='retroRepo')smokeMode={type:'retroRepo',player:e.owner,operativeId:e.id};add(btn(T2('Přeskočit Reposition','Skip the Reposition'),()=>{smokeMode=null;doApply({type:'retroRepoSkip',player:e.owner});},'ghost'));}
   return;}
  return _uc(add,h,L2);};
+// ---- ploy buttons (build 107) ----
+const _pb=ployButtons;
+ployButtons=function(add,h,L2){
+ const mine=L2.filter(a=>a.type==='ploy'&&a.use===undefined&&a.replace===undefined&&a.ploy!=='animate-obelisk-nodes');
+ if(!mine.length)return _pb(add,h,L2);
+ const rest=L2.filter(a=>!mine.includes(a));
+ if(rest.some(a=>a.type==='ploy'))_pb(add,h,rest);else h(loc('ff.title'));
+ for(const a of mine){const o=S.operatives[a.operativeId];let c=1;try{c=ffCost(S,a.player,a.ploy);}catch(e){}
+  add(btn(rxName(a.ploy)+(o?' · '+o.name:'')+' · '+loc('gm.cost',{n:c}),()=>doApply(a)));}};
 const _fmt=fmt;
 fmt=function(e){if(e&&e.t==='retro')return e.msg;return _fmt(e);};
 }catch(e){try{window.__ktReport&&window.__ktReport('ui-81',e);}catch(x){}console.error(e);}
