@@ -139,7 +139,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=62;
+const KT_BUILD=63;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -6545,7 +6545,7 @@ window.__fly={has:defFly,range:mvOf};
 
 // Visibility view with rays. The operative you click (own or enemy) is the viewer. Rays are cast around it (720 at rest, 180 while moving) and each ray is searched for the farthest point that is still visible
 // (bisection on the game's own visibility test, so walls, windows, floors and the 3D line of sight count, accuracy about 0.5 mm). The reach of the rays is drawn as a visibility area (green; the rest of the board red)
-// with thin rays. Every other operative gets a label: seen or not, distance, cover, obscured, valid target (and why not).
+// with thin rays, cut at the camera's near plane (window.__ktClip from demo-ui-72). Every other operative gets a label: seen or not, distance, cover, obscured, valid target (and why not).
 // While an operative is dragged, and after the target place has been picked (second click to confirm), everything is shown from the new place, recomputed about 7 times a second.
 {
 let on=true,vid=null,pOp=null,pFoe=null,cur=null,done=null,info=null,lastCalc=0;
@@ -6561,20 +6561,19 @@ function track(){const act=mode==='game'&&!PG&&S&&S.operatives;if(!act){vid=null
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{track();}catch(e){}return r;};
 function endLv(g,id){try{if(typeof KT_WANT!=='undefined'&&KT_WANT)return{piece:KT_WANT.piece,level:KT_WANT.level};}catch(e){}
  try{const st=g.plan&&g.plan.steps;if(st&&st.length){const v=geo.validateMove(S,id,st[0].kind,st[0].path);if(v&&v.ok&&v.lv)return v.lv;}}catch(e){}return null;}
-// the viewer: the operative itself, or its preview from the dragged / picked target place
 function viewer(){let id=vid,pos=null,lv,pre=false;
  if(mdrag&&mdrag.ghost&&mdrag.ghost.end&&S.operatives[mdrag.id]){id=mdrag.id;pre=true;pos=mdrag.ghost.end;lv=endLv(mdrag.ghost,mdrag.id);}
  else if(typeof clickPrev!=='undefined'&&clickPrev&&clickPrev.ghost&&clickPrev.ghost.end&&S.operatives[clickPrev.id]){id=clickPrev.id;pre=true;pos=clickPrev.ghost.end;lv=endLv(clickPrev.ghost,clickPrev.id);}
  if(!id)return null;const o=S.operatives[id];if(!o||o.removed||o.placed===false)return null;
  const vo=pre?{...o,pos:{x:pos[0],y:pos[1]},lv:lv===undefined?o.lv:lv}:o;
  return{o,vo,pre,key:id+'|'+vo.pos.x.toFixed(pre?1:2)+'|'+vo.pos.y.toFixed(pre?1:2)+'|'+JSON.stringify(vo.lv||null)+'|'+(((S.eq&&S.eq.terrain)||[]).length)};}
-function start(V,n){cur={k:V.key,id:V.o.id,n,d:new Float32Array(n),i:0,vo:V.vo,t0:performance.now(),pre:V.pre};}
+function start(V,n){cur={k:V.key,id:V.o.id,n,d:new Float32Array(n),m:new Float32Array(n),i:0,vo:V.vo,t0:performance.now(),pre:V.pre};}
 function step(ms){if(!cur||cur.i>=cur.n)return;const t0=performance.now(),vo=cur.vo,px=vo.pos.x,py=vo.pos.y;
  while(cur.i<cur.n&&performance.now()-t0<ms){const th=cur.i*2*Math.PI/cur.n,c=Math.cos(th),s=Math.sin(th);let mx=1e9;
   if(c>1e-9)mx=Math.min(mx,(30-px)/c);else if(c<-1e-9)mx=Math.min(mx,-px/c);if(s>1e-9)mx=Math.min(mx,(22-py)/s);else if(s<-1e-9)mx=Math.min(mx,-py/s);mx=Math.max(0,mx);
   const vis=d=>{try{return geo.visible(vo,{...vo,id:'__r',pos:{x:px+c*d,y:py+s*d},lv:null,baseMm:1});}catch(e){return false;}};
   let d;if(mx<0.03)d=0;else if(vis(mx))d=mx;else{let lo=0,hi=mx;for(let k=0;k<13&&hi-lo>0.012;k++){const m=(lo+hi)/2;if(vis(m))lo=m;else hi=m;}d=lo;}
-  cur.d[cur.i++]=d;}
+  cur.m[cur.i]=mx;cur.d[cur.i++]=d;}
  if(cur.i>=cur.n){done=cur;}dirty=true;}
 function drive(){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)return;const t=performance.now();
  if(!cur||cur.k!==V.key){if(V.pre){if(t-lastCalc<140)return;lastCalc=t;start(V,FAST);step(14);return;}start(V,FULL);}
@@ -6596,17 +6595,19 @@ function labels(V){const t=performance.now();if(info&&info.id===V.o.id&&(info.k=
   list.push({t:tg,vis,lines});}
  info={id:V.o.id,k:V.key,t,list};return list;}
 function text(s,x,y,col){cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(s,x,y);cx.fillStyle=col;cx.fillText(s,x,y);}
-function draw(B){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)return;const vo=V.vo,lift=q=>(typeof opLift==='function'?opLift(q):0);
- if(done&&done.id===V.o.id){const n=done.n,P=[];for(let i=0;i<n;i++){const th=i*2*Math.PI/n;P.push(proj([done.vo.pos.x+Math.cos(th)*done.d[i],done.vo.pos.y+Math.sin(th)*done.d[i],0.03],B));}
-  const o0=proj([done.vo.pos.x,done.vo.pos.y,0.03],B);cx.save();
-  cx.beginPath();[[0,0],[30,0],[30,22],[0,22]].forEach((p,i)=>{const q=proj([p[0],p[1],0.03],B);i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);});cx.closePath();P.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.closePath();cx.fillStyle='rgba(255,70,70,0.16)';cx.fill('evenodd');
-  cx.beginPath();P.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.closePath();cx.fillStyle='rgba(110,255,150,0.12)';cx.fill();cx.strokeStyle='rgba(150,255,190,0.55)';cx.lineWidth=1.5;cx.stroke();
-  const k=Math.max(1,Math.round(n/120));cx.strokeStyle='rgba(190,255,210,0.18)';cx.lineWidth=1;cx.beginPath();for(let i=0;i<n;i+=k){cx.moveTo(o0[0],o0[1]);cx.lineTo(P[i][0],P[i][1]);}cx.stroke();cx.restore();}
+function draw(B){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)return;const vo=V.vo,lift=q=>(typeof opLift==='function'?opLift(q):0),K=window.__ktClip;
+ if(done&&done.id===V.o.id&&K){const n=done.n,ox=done.vo.pos.x,oy=done.vo.pos.y,z0=0.03,O=[ox,oy,z0],Pp=[],Ep=[];
+  for(let i=0;i<n;i++){const th=i*2*Math.PI/n,c=Math.cos(th),s=Math.sin(th);Pp.push([ox+c*done.d[i],oy+s*done.d[i],z0]);Ep.push([ox+c*done.m[i],oy+s*done.m[i],z0]);}
+  cx.save();
+  cx.beginPath();for(let i=0;i<n;i++){const j=(i+1)%n;K.addPoly([Pp[i],Ep[i],Ep[j],Pp[j]],B);}cx.fillStyle='rgba(255,70,70,0.16)';cx.fill();
+  cx.beginPath();for(let i=0;i<n;i++){const j=(i+1)%n;K.addPoly([O,Pp[i],Pp[j]],B);}cx.fillStyle='rgba(110,255,150,0.12)';cx.fill();
+  cx.beginPath();for(let i=0;i<n;i++){const j=(i+1)%n;K.addSeg(Pp[i],Pp[j],B);}cx.strokeStyle='rgba(150,255,190,0.55)';cx.lineWidth=1.5;cx.stroke();
+  const k=Math.max(1,Math.round(n/120));cx.beginPath();for(let i=0;i<n;i+=k)K.addSeg(O,Pp[i],B);cx.strokeStyle='rgba(190,255,210,0.18)';cx.lineWidth=1;cx.stroke();cx.restore();}
  cx.save();cx.textAlign='center';cx.font='bold 12px sans-serif';
  {const z=lift(V.o),pr=V.o.baseMm/2/25.4+0.25;if(V.pre){const p0=ringPts(V.o.pos.x,V.o.pos.y,pr,B,0.06+z);cx.beginPath();p0.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.setLineDash([5,5]);cx.strokeStyle='rgba(127,209,255,0.5)';cx.lineWidth=2;cx.stroke();cx.setLineDash([]);}
   const pts=ringPts(vo.pos.x,vo.pos.y,pr,B,0.06+(V.pre?(vo.lv&&geo.walk&&geo.walk.pieces[vo.lv.piece]&&geo.walk.pieces[vo.lv.piece].levels[vo.lv.level]?geo.walk.pieces[vo.lv.piece].levels[vo.lv.level].yCm/2.54:0):z));cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.strokeStyle='#7fd1ff';cx.lineWidth=3;cx.stroke();}
  for(const it of labels(V)){const tg=it.t,z=lift(tg),pr=tg.baseMm/2/25.4,pts=ringPts(tg.pos.x,tg.pos.y,pr+0.12,B,0.06+z);cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.strokeStyle=it.vis?'#6f6':'#f66';cx.lineWidth=2;cx.stroke();
-  const base=proj([tg.pos.x,tg.pos.y,opH(tg)+z+0.5],B);let y=base[1]-it.lines.length*14+8;for(const[s,c]of it.lines){text(s,base[0],y,c);y+=14;}}
+  const base=proj([tg.pos.x,tg.pos.y,opH(tg)+z+0.5],B);if(base[2]<0.4)continue;let y=base[1]-it.lines.length*14+8;for(const[s,c]of it.lines){text(s,base[0],y,c);y+=14;}}
  cx.restore();}
 const _del=drawEqLabels;drawEqLabels=function(B){_del(B);try{draw(B);}catch(e){}};
 }
@@ -6618,6 +6619,35 @@ const VK='kt-arena-opdef-ver';
 try{const v=OPDEF&&+OPDEF.ver||0;let have=0;try{have=+localStorage.getItem(VK)||0;}catch(e){}
  if(v>have){for(const k in(OPDEF.cal||{}))OPCAL[k]=JSON.parse(JSON.stringify(OPDEF.cal[k]));for(const k in(OPDEF.lib||{}))OPLIB[k]=OPDEF.lib[k].slice();
   saveOpCal();saveOpLib();try{localStorage.setItem(VK,String(v));}catch(e){}try{omCache.clear();}catch(e){}dirty=true;}}catch(e){console.error('opdef',e);}
+}
+
+// Drawing close to the camera. (1) The projection no longer divides by a tiny or negative depth (points behind the camera used to land mirrored on the screen). (2) A textured triangle that is partly behind the near plane
+// is cut at the plane instead of being dropped (the dropped triangles were the holes through which the sky - blue and orange stripes - showed). (3) Helpers for 2D overlays: window.__ktClip.addPoly / addSeg cut polygons and
+// segments at the near plane before they are projected.
+{
+const NZ=0.32;
+proj=function(P,B){const v=V3.sub(P,B.eye),z=V3.dot(v,B.f),zz=z<0.2?0.2:z;return[W/2+FOC*V3.dot(v,B.r)/zz,H/2-FOC*V3.dot(v,B.u)/zz,z];};
+const dep=(p,B)=>(p[0]-B.eye[0])*B.f[0]+(p[1]-B.eye[1])*B.f[1]+(p[2]-B.eye[2])*B.f[2];
+function clipP(P,B){const n=P.length,d=P.map(q=>dep(q,B));let any=false,all=true;for(const x of d){if(x<NZ)any=true;else all=false;}if(!any)return P;if(all)return[];const out=[];
+ for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n],da=d[i],db=d[(i+1)%n];if(da>=NZ)out.push(a);if((da>=NZ)!==(db>=NZ)){const t=(NZ-da)/(db-da);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]);}}return out;}
+function addPoly(P,B){const c=clipP(P,B);if(c.length<3)return;c.forEach((p,i)=>{const q=proj(p,B);i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);});cx.closePath();}
+function addSeg(a,b,B){const da=dep(a,B),db=dep(b,B);if(da<NZ&&db<NZ)return;let p=a,q=b;
+ if(da<NZ){const t=(NZ-da)/(db-da);p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];}else if(db<NZ){const t=(NZ-da)/(db-da);q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];}
+ const u=proj(p,B),w=proj(q,B);cx.moveTo(u[0],u[1]);cx.lineTo(w[0],w[1]);}
+window.__ktClip={addPoly,addSeg,clipP};
+drawTexMesh=function(m,V,B,dim){const h=m.txh;if(!TEXON||!h)return false;if(!h.mips){texStart(m);return false;}
+ const mips=h.mips,n=V.length,P=new Array(n),D=new Float32Array(n),t=m.t,uv=m.uv,e=B.eye,f=B.f,L=LIGHT,dm=dim==null?1:dim,NT=0.3;
+ for(let i=0;i<n;i++){const v=V[i];D[i]=(v[0]-e[0])*f[0]+(v[1]-e[1])*f[1]+(v[2]-e[2])*f[2];P[i]=D[i]>=NT?proj(v,B):null;}
+ for(let k=0;k<t.length;k+=3){const i0=t[k],i1=t[k+1],i2=t[k+2];if(D[i0]<NT&&D[i1]<NT&&D[i2]<NT)continue;
+  const p0=V[i0],p1=V[i1],p2=V[i2],ax=p1[0]-p0[0],ay=p1[1]-p0[1],az=p1[2]-p0[2],bx=p2[0]-p0[0],by=p2[1]-p0[1],bz=p2[2]-p0[2];let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;const nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
+  if(nx*(e[0]-p0[0])+ny*(e[1]-p0[1])+nz*(e[2]-p0[2])<0){nx=-nx;ny=-ny;nz=-nz;}
+  const lt=0.5+0.5*Math.max(0,nx*L[0]+ny*L[1]+nz*L[2]),sh=Math.min(300,Math.round(256*lt*dm*1.15));
+  if(D[i0]>=NT&&D[i1]>=NT&&D[i2]>=NT){ttri(P[i0],P[i1],P[i2],uv,i0,i1,i2,mips,sh);continue;}
+  const ix=[i0,i1,i2],poly=[];
+  for(let a=0;a<3;a++){const ia=ix[a],ib=ix[(a+1)%3],da=D[ia],db=D[ib];if(da>=NT)poly.push({u:uv[ia*2],w:uv[ia*2+1],p:P[ia]});
+   if((da>=NT)!==(db>=NT)){const s=(NT-da)/(db-da),va=V[ia],vb=V[ib],nv=[va[0]+(vb[0]-va[0])*s,va[1]+(vb[1]-va[1])*s,va[2]+(vb[2]-va[2])*s];poly.push({u:uv[ia*2]+(uv[ib*2]-uv[ia*2])*s,w:uv[ia*2+1]+(uv[ib*2+1]-uv[ia*2+1])*s,p:proj(nv,B)});}}
+  for(let j=1;j<poly.length-1;j++){const A=poly[0],Bq=poly[j],C=poly[j+1];ttri(A.p,Bq.p,C.p,[A.u,A.w,Bq.u,Bq.w,C.u,C.w],0,1,2,mips,sh);}}
+ return true;};
 }
 
 </script></html>
