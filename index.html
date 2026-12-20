@@ -139,7 +139,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=66;
+const KT_BUILD=67;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -1139,15 +1139,19 @@ function createVis(vis, places) {
 const MM = 25.4;
 // vis (optional): voxel data of the pieces (walkvis.js). With it, visibility between operatives is a 3D line of sight: from the head of the
 // active operative to points of the target (centre and ring of its body at several heights, never the base), through the pieces' surfaces.
+// The head is the eye point of the model (a.eye = {x,y,h} in inches: offset from the centre of the base and the height above the floor, set by the client from the calibration of the model);
+// without it the centre of the base at the height of the model is used.
 function createWalkGeo(terrain, opts, walk, layout, vis) {
   const places = walkPlacements(walk, layout), ids = new Set(places.map((p) => p.id)), vv = vis && vis.pieces ? createVis(vis, places) : null;
   const floorIn = (a) => { const lv = a.lv, L = lv && walk.pieces[lv.piece] && walk.pieces[lv.piece].levels[lv.level]; return L ? L.yCm / 2.54 : 0; };
   const heightIn = (a) => (a.heightMm > 0 ? a.heightMm : a.baseMm <= 25 ? 28 : a.baseMm <= 28 ? 30 : a.baseMm <= 32 ? 33 : a.baseMm <= 40 ? 45 : a.baseMm <= 50 ? 55 : 90) / MM;
+  const eyeOf = (a) => (a.eye && Number.isFinite(a.eye.h) ? a.eye : null);
   const vis3d = (a, b, blocked2) => {
-    const A = { c: [a.pos.x, a.pos.y], r: a.baseMm / 2 / MM }, B = { c: [b.pos.x, b.pos.y], r: b.baseMm / 2 / MM }, from = [A.c[0], A.c[1], floorIn(a) + heightIn(a)], zb = floorIn(b), hb = heightIn(b), pts = [];
+    const A = { c: [a.pos.x, a.pos.y], r: a.baseMm / 2 / MM }, B = { c: [b.pos.x, b.pos.y], r: b.baseMm / 2 / MM }, E = eyeOf(a), ec = [A.c[0] + (E ? E.x : 0), A.c[1] + (E ? E.y : 0)];
+    const from = [ec[0], ec[1], floorIn(a) + (E ? E.h : heightIn(a))], zb = floorIn(b), hb = heightIn(b), pts = [];
     for (const f of [1, 0.75, 0.5, 0.25]) pts.push([B.c[0], B.c[1], zb + hb * f]);
     for (const f of [1, 0.5]) for (let k = 0; k < 8; k++) { const g = k * Math.PI / 4; pts.push([B.c[0] + B.r * 0.75 * Math.cos(g), B.c[1] + B.r * 0.75 * Math.sin(g), zb + hb * f]); }
-    for (const q of pts) if (!blocked2(A.c, [q[0], q[1]]) && !vv.blocked(from, q, A, B)) return true;
+    for (const q of pts) if (!blocked2(ec, [q[0], q[1]]) && !vv.blocked(from, q, A, B)) return true;
     return false;
   };
   const geo = createGeo(terrain.map((t) => (ids.has(t.id) ? { ...t, standable: true, ...(vv && vis.pieces[t.id] ? { v3: true } : {}) } : t)), vv ? { ...opts, vis3d } : opts);
@@ -6534,10 +6538,11 @@ const _del=drawEqLabels;drawEqLabels=function(B){_del(B);
 window.__fly={has:defFly,range:mvOf,check:flyCheck,FK,LB};
 }
 
-// Visibility view with rays. The operative you click (own or enemy) is the viewer. Rays are cast around it (720 at rest, 180 while moving) and each ray is searched for the farthest point that is still visible
-// (bisection on the game's own visibility test, so walls, windows, floors and the 3D line of sight count, accuracy about 0.5 mm). The reach of the rays is drawn as a visibility area (green; the rest of the board red)
-// with thin rays, cut at the camera's near plane (window.__ktClip from demo-ui-72). Every other operative gets a label: seen or not, distance, cover, obscured, valid target (and why not).
-// While an operative is dragged, and after the target place has been picked (second click to confirm), everything is shown from the new place, recomputed about 7 times a second.
+// Visibility view with rays. The operative you click (own or enemy) is the viewer. Rays are cast from the eyes of the model (o.eye, see demo-ui-75; the base centre when there are none) around it (720 at rest, 180 while moving)
+// and each ray is searched for the farthest point that is still visible (bisection on the game's own visibility test, so walls, windows, floors and the 3D line of sight count, accuracy about 0.5 mm).
+// The reach of the rays is drawn as a visibility area (green; the rest of the board red) with thin rays, cut at the camera's near plane (window.__ktClip from demo-ui-72). Every other operative gets a label:
+// seen or not, distance, cover, obscured, valid target (and why not). While the move reach of the active operative is shown (demo-ui-73) only the labels are drawn; once a place is picked (drag or click) everything
+// is shown from the new place, recomputed about 7 times a second.
 {
 let on=true,vid=null,pOp=null,pFoe=null,cur=null,done=null,info=null,lastCalc=0;
 const FULL=720,FAST=180;
@@ -6550,7 +6555,7 @@ function track(){const act=mode==='game'&&!PG&&S&&S.operatives;if(!act){vid=null
  pOp=selOp;pFoe=selFoe;if(!selOp&&!selFoe)vid=null;
  if(vid&&(!S.operatives[vid]||S.operatives[vid].removed||S.operatives[vid].placed===false))vid=null;dirty=true;}
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{track();}catch(e){}return r;};
-function endLv(g,id){try{if(typeof KT_WANT!=='undefined'&&KT_WANT)return{piece:KT_WANT.piece,level:KT_WANT.level};}catch(e){}
+function endLv(g,id){try{if(g.lv!==undefined)return g.lv;}catch(e){}try{if(typeof KT_WANT!=='undefined'&&KT_WANT)return{piece:KT_WANT.piece,level:KT_WANT.level};}catch(e){}
  try{const st=g.plan&&g.plan.steps;if(st&&st.length){const v=geo.validateMove(S,id,st[0].kind,st[0].path);if(v&&v.ok&&v.lv)return v.lv;}}catch(e){}return null;}
 function viewer(){let id=vid,pos=null,lv,pre=false;
  if(mdrag&&mdrag.ghost&&mdrag.ghost.end&&S.operatives[mdrag.id]){id=mdrag.id;pre=true;pos=mdrag.ghost.end;lv=endLv(mdrag.ghost,mdrag.id);}
@@ -6558,15 +6563,15 @@ function viewer(){let id=vid,pos=null,lv,pre=false;
  if(!id)return null;const o=S.operatives[id];if(!o||o.removed||o.placed===false)return null;
  const vo=pre?{...o,pos:{x:pos[0],y:pos[1]},lv:lv===undefined?o.lv:lv}:o;
  return{o,vo,pre,key:id+'|'+vo.pos.x.toFixed(pre?1:2)+'|'+vo.pos.y.toFixed(pre?1:2)+'|'+JSON.stringify(vo.lv||null)+'|'+(((S.eq&&S.eq.terrain)||[]).length)};}
-function start(V,n){cur={k:V.key,id:V.o.id,n,d:new Float32Array(n),m:new Float32Array(n),i:0,vo:V.vo,t0:performance.now(),pre:V.pre};}
-function step(ms){if(!cur||cur.i>=cur.n)return;const t0=performance.now(),vo=cur.vo,px=vo.pos.x,py=vo.pos.y;
+function start(V,n){const E=V.vo.eye;cur={k:V.key,id:V.o.id,n,d:new Float32Array(n),m:new Float32Array(n),i:0,vo:V.vo,ox:V.vo.pos.x+(E?E.x:0),oy:V.vo.pos.y+(E?E.y:0),t0:performance.now(),pre:V.pre};}
+function step(ms){if(!cur||cur.i>=cur.n)return;const t0=performance.now(),vo=cur.vo,px=cur.ox,py=cur.oy;
  while(cur.i<cur.n&&performance.now()-t0<ms){const th=cur.i*2*Math.PI/cur.n,c=Math.cos(th),s=Math.sin(th);let mx=1e9;
   if(c>1e-9)mx=Math.min(mx,(30-px)/c);else if(c<-1e-9)mx=Math.min(mx,-px/c);if(s>1e-9)mx=Math.min(mx,(22-py)/s);else if(s<-1e-9)mx=Math.min(mx,-py/s);mx=Math.max(0,mx);
   const vis=d=>{try{return geo.visible(vo,{...vo,id:'__r',pos:{x:px+c*d,y:py+s*d},lv:null,baseMm:1});}catch(e){return false;}};
   let d;if(mx<0.03)d=0;else if(vis(mx))d=mx;else{let lo=0,hi=mx;for(let k=0;k<13&&hi-lo>0.012;k++){const m=(lo+hi)/2;if(vis(m))lo=m;else hi=m;}d=lo;}
   cur.m[cur.i]=mx;cur.d[cur.i++]=d;}
  if(cur.i>=cur.n){done=cur;}dirty=true;}
-function drive(){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)return;const t=performance.now();
+function drive(){if(!on||mode!=='game'||PG||window.__ktReachShown)return;const V=viewer();if(!V)return;const t=performance.now();
  if(!cur||cur.k!==V.key){if(V.pre){if(t-lastCalc<140)return;lastCalc=t;start(V,FAST);step(14);return;}start(V,FULL);}
  else if(cur.pre&&cur.n===FAST&&cur.i>=cur.n&&t-cur.t0>350){start(V,FULL);}
  step(8);}
@@ -6587,7 +6592,7 @@ function labels(V){const t=performance.now();if(info&&info.id===V.o.id&&(info.k=
  info={id:V.o.id,k:V.key,t,list};return list;}
 function text(s,x,y,col){cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(s,x,y);cx.fillStyle=col;cx.fillText(s,x,y);}
 function draw(B){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)return;const vo=V.vo,lift=q=>(typeof opLift==='function'?opLift(q):0),K=window.__ktClip;
- if(done&&done.id===V.o.id&&K){const n=done.n,ox=done.vo.pos.x,oy=done.vo.pos.y,z0=0.03,O=[ox,oy,z0],Pp=[],Ep=[];
+ if(done&&done.id===V.o.id&&K&&!window.__ktReachShown){const n=done.n,ox=done.ox,oy=done.oy,z0=0.03,O=[ox,oy,z0],Pp=[],Ep=[];
   for(let i=0;i<n;i++){const th=i*2*Math.PI/n,c=Math.cos(th),s=Math.sin(th);Pp.push([ox+c*done.d[i],oy+s*done.d[i],z0]);Ep.push([ox+c*done.m[i],oy+s*done.m[i],z0]);}
   cx.save();
   cx.beginPath();for(let i=0;i<n;i++){const j=(i+1)%n;K.addPoly([Pp[i],Ep[i],Ep[j],Pp[j]],B);}cx.fillStyle='rgba(255,70,70,0.16)';cx.fill();
@@ -6644,9 +6649,9 @@ drawTexMesh=function(m,V,B,dim){const h=m.txh;if(!TEXON||!h)return false;
  return true;};
 }
 
-// 1) Reach of a move for every operative: the active operative you have selected (and the one you drag) shows where it can get, as tiles on the ground AND on the floors of buildings, in bands:
-//    Dash (up to 3 inch, blue), Reposition (up to Move, green) and Charge (up to Move + 2, orange); the highest floor of a stronghold in purple shades. The bands come from the same search as the move preview.
-//    A flier shows one disc of its Move instead. Button "Reach" switches it off.
+// 1) Reach of a move for every operative: the active operative you have selected (and the one you drag) shows where it can get, on the ground AND on the floors of buildings, as contours with a faint fill,
+//    like the disc of a flier: Dash (up to 3 inch, blue), Reposition (up to Move, green) and Charge (up to Move + 2, orange); the highest floor of a stronghold in purple. The bands come from the same search as the move preview.
+//    A flier shows one disc of its Move instead. When a place has been picked (click preview) the reach disappears and the visibility from that place is shown instead (demo-ui-70). Button "Reach" switches it off.
 // 2) An operative with the fly rule always flies: dragging it (or clicking the target place and confirming with a second click) uses Fly Reposition / Fall Back / Charge, picked from the situation
 //    (it ends in an enemy's control range: Charge; it starts in one: Fall Back; otherwise Reposition). The preview is an arc with the ring of the landing place; floors are chosen as in the normal move.
 {
@@ -6660,33 +6665,38 @@ if(window.__kt63)window.__kt63.tiles=()=>{};
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{rb.style.display=(mode==='game'&&!PG&&S&&S.operatives)?'block':'none';}catch(e){}return r;};
 const lvZ=lv=>{try{const L=lv&&geo.walk&&geo.walk.pieces[lv.piece]&&geo.walk.pieces[lv.piece].levels[lv.level];return L?L.yCm/2.54:0;}catch(e){return 0;}};
 const activeSel=()=>{if(mode!=='game'||PG||!S||!S.operatives||S.phase!=='firefight'||!selOp||S.current!==selOp||S.fight||S.react||S.rally||S.blazePend||pend)return null;const o=S.operatives[selOp];return o&&!o.removed&&o.placed!==false?o:null;};
-// ---- reach tiles ----
+const picked=()=>typeof clickPrev!=='undefined'&&clickPrev&&clickPrev.ghost;
+// ---- reach contours ----
 function reachCells(nav,W,o){if(nav.__rc)return nav.__rc;const out=[];nav.__rc=out;const w=geo.walk;if(!nav.states||!W||!W.start)return out;
  const lim=F.range(o)+2,best=new Map(),info={};
- for(const s of nav.states.values()){if((s.i&1)||(s.j&1)||s.c>lim+1e-9)continue;const op=s.o;let z=0,top=false,key=s.i+','+s.j+',';
-  if(op&&op.piece!==null&&op.piece!==undefined){const pc=w&&w.pieces[op.piece],L=pc&&pc.levels[op.level];if(!L)continue;z=L.yCm/2.54;key+=op.piece+'#'+op.level;
+ for(const s of nav.states.values()){if(s.c>lim+1e-9)continue;const op=s.o;let z=0,top=false,fk='T';
+  if(op&&op.piece!==null&&op.piece!==undefined){const pc=w&&w.pieces[op.piece],L=pc&&pc.levels[op.level];if(!L)continue;z=L.yCm/2.54;fk=op.piece+'#'+op.level;
    let f=info[op.piece];if(!f){let mx=0,n=0;pc.levels.forEach(l=>{if(l.yCm>=1.5){n++;if(l.yCm>mx)mx=l.yCm;}});const t=TERRAIN.find(x=>x.id===op.piece);f=info[op.piece]={mx,n,ok:!t||t.featureType==='stronghold'};}
-   top=f.ok&&f.n>=2&&L.yCm>=f.mx-1e-6;}else key+='T';
-  const e=best.get(key);if(e&&e.c<=s.c)continue;best.set(key,{x:W.start[0]+s.i*0.25,y:W.start[1]+s.j*0.25,z,c:s.c,top});}
+   top=f.ok&&f.n>=2&&L.yCm>=f.mx-1e-6;}
+  const key=fk+'|'+s.i+'|'+s.j,e=best.get(key);if(e&&e.c<=s.c)continue;best.set(key,{i:s.i,j:s.j,fk,x:W.start[0]+s.i*0.25,y:W.start[1]+s.j*0.25,z,c:s.c,top});}
  for(const v of best.values())out.push(v);return out;}
 function source(o){if(mdrag&&mdrag.id===o.id&&mdrag.nav&&!mdrag.fly)return{nav:mdrag.nav,W:mdrag.W};
  const key=[o.id,o.pos.x,o.pos.y,JSON.stringify(o.lv||null),o.spent,o.done.join(','),o.wounds<o.maxWounds/2,((S.eq&&S.eq.terrain)||[]).length,((S.eq&&S.eq.markers)||[]).length].join('|');
  if(!rc||rc.k!==key){rc={k:key,nav:null,W:null};try{if(pfMaxBudget(S,geo,o.id)>0){const W=pfWorld(S,geo,o.id,{escape:gameKind==='joint'&&JM===3&&o.owner==='A'});rc.W=W;rc.nav=pfNav(W,Math.min(16,F.range(o)+3));}}catch(e){rc.nav=null;}}
  return rc.nav?{nav:rc.nav,W:rc.W}:null;}
-function tiles(B,o,src){const c=reachCells(src.nav,src.W,o),k=K();if(!c.length||!k)return;const mv=F.range(o);
- const bands=[[mv+2,mv,'rgba(255,170,60,0.22)','rgba(225,150,255,0.30)'],[mv,3,'rgba(90,255,140,0.26)','rgba(190,110,255,0.36)'],[3,-1,'rgba(110,200,255,0.34)','rgba(205,160,255,0.42)']];
- cx.save();
- for(const[up,low,cn,ct]of bands)for(const top of[false,true]){cx.beginPath();let n=0;
-  for(const t of c){if(t.top!==top||t.c>up+1e-9||t.c<=low+1e-9)continue;n++;const h=0.25;k.addPoly([[t.x-h,t.y-h,t.z+0.03],[t.x+h,t.y-h,t.z+0.03],[t.x+h,t.y+h,t.z+0.03],[t.x-h,t.y+h,t.z+0.03]],B);}
-  if(n){cx.fillStyle=top?ct:cn;cx.fill();}}
+const EDG=[[1,0,1,-1,1,1],[-1,0,-1,-1,-1,1],[0,1,-1,1,1,1],[0,-1,-1,-1,1,-1]];
+function tiles(B,o,src){const c=reachCells(src.nav,src.W,o),k=K();if(!c.length||!k)return;const mv=F.range(o),idx=new Map();for(const t of c)idx.set(t.fk+'|'+t.i+'|'+t.j,t);
+ const bands=[[mv+2,'rgba(244,125,68,'],[mv,'rgba(111,208,140,'],[3,'rgba(98,184,240,']];
+ cx.save();cx.lineJoin='round';
+ for(const[up,col]of bands)for(const top of[false,true]){
+  cx.beginPath();let n=0;for(const t of c){if(t.top!==top||t.c>up+1e-9||(t.i&1)||(t.j&1))continue;n++;const h=0.25;k.addPoly([[t.x-h,t.y-h,t.z+0.03],[t.x+h,t.y-h,t.z+0.03],[t.x+h,t.y+h,t.z+0.03],[t.x-h,t.y+h,t.z+0.03]],B);}
+  if(n){cx.fillStyle=top?'rgba(181,140,240,0.10)':col+'0.10)';cx.fill();}
+  cx.beginPath();n=0;const h=0.125;
+  for(const t of c){if(t.top!==top||t.c>up+1e-9)continue;for(const[di,dj,ax,ay,bx,by]of EDG){const nb=idx.get(t.fk+'|'+(t.i+di)+'|'+(t.j+dj));if(nb&&nb.c<=up+1e-9)continue;n++;k.addSeg([t.x+ax*h,t.y+ay*h,t.z+0.04],[t.x+bx*h,t.y+by*h,t.z+0.04],B);}}
+  if(n){cx.strokeStyle=top?'rgba(181,140,240,0.95)':col+'0.95)';cx.lineWidth=2;cx.stroke();}}
  cx.restore();}
-function legend(o,fly){const mv=F.range(o),rows=fly?[['rgba(120,220,255,0.7)','Fly ≤ '+mv+'″']]:[['rgba(110,200,255,0.9)','Dash ≤ 3″'],['rgba(90,255,140,0.9)','Reposition ≤ '+mv+'″'],['rgba(255,170,60,0.9)','Charge ≤ '+(mv+2)+'″'],['rgba(190,110,255,0.9)',T2('nejvyšší patro','top floor')]];
+function legend(o,fly){const mv=F.range(o),rows=fly?[['rgb(98,184,240)','Fly ≤ '+mv+'″']]:[['rgb(98,184,240)','Dash ≤ 3″'],['rgb(111,208,140)','Reposition ≤ '+mv+'″'],['rgb(244,125,68)','Charge ≤ '+(mv+2)+'″'],['rgb(181,140,240)',T2('nejvyšší patro','top floor')]];
  cx.save();cx.font='bold 12px sans-serif';cx.textAlign='left';let y=232;for(const[c,t]of rows){cx.fillStyle=c;cx.fillRect(12,y-10,12,12);cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(t,30,y);cx.fillStyle='#fff';cx.fillText(t,30,y);y+=17;}cx.restore();}
-function flyDisc(B,o){const z=(typeof opLift==='function'?opLift(o):0),pts=ringPts(o.pos.x,o.pos.y,F.range(o),B,0.07+z);cx.save();cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.fillStyle='rgba(120,220,255,0.10)';cx.fill();cx.setLineDash([8,6]);cx.strokeStyle='#7fd1ff';cx.lineWidth=2;cx.stroke();cx.restore();}
-function reachDraw(B){if(!reachOn)return;const o=activeSel();if(!o)return;
- if(F.has(S,o)){flyDisc(B,o);legend(o,true);return;}
- const src=source(o);if(!src)return;tiles(B,o,src);legend(o,false);}
-const _del=drawEqLabels;drawEqLabels=function(B){try{reachDraw(B);}catch(e){}_del(B);};
+function flyDisc(B,o){const z=(typeof opLift==='function'?opLift(o):0),pts=ringPts(o.pos.x,o.pos.y,F.range(o),B,0.07+z);cx.save();cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.fillStyle='rgba(98,184,240,0.10)';cx.fill();cx.setLineDash([8,6]);cx.strokeStyle='rgb(98,184,240)';cx.lineWidth=2;cx.stroke();cx.restore();}
+function reachDraw(B){window.__ktReachShown=false;if(!reachOn||picked())return;const o=activeSel();if(!o)return;
+ if(F.has(S,o)){flyDisc(B,o);legend(o,true);window.__ktReachShown=true;return;}
+ const src=source(o);if(!src)return;tiles(B,o,src);legend(o,false);window.__ktReachShown=true;}
+const _del=drawEqLabels;drawEqLabels=function(B){try{reachDraw(B);}catch(e){window.__ktReachShown=false;}_del(B);};
 // ---- fliers always fly ----
 function flyKinds(o){try{return legalActions(S,geo).filter(a=>a.type==='opAct'&&F.FK[a.kind]&&a.operativeId===o.id).map(a=>a.kind);}catch(e){return[];}}
 function flyGhost(o,q){const mv=F.range(o);let x=q[0],y=q[1],clipped=false;const d=Math.hypot(x-o.pos.x,y-o.pos.y);
@@ -6758,6 +6768,20 @@ function remap(s){if(typeof s!=='string')return s;let v=cache.get(s);if(v!==unde
 for(const k of['strokeStyle','fillStyle']){const d=Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype,k);if(d&&d.set)Object.defineProperty(CanvasRenderingContext2D.prototype,k,{get(){return d.get.call(this);},set(v){d.set.call(this,remap(v));},configurable:true});}
 const rs=document.documentElement.style;rs.setProperty('--ok','rgb('+PAL.ok+')');rs.setProperty('--bad','rgb('+PAL.bad+')');rs.setProperty('--warn','rgb('+PAL.warn+')');rs.setProperty('--info','rgb('+PAL.info+')');
 window.__ktPal=PAL;
+}
+
+// 1) Eyes: every operative whose model has confirmed eyes in the model editor gets o.eye = {x, y, h} (inches: offset from the centre of the base and height above its floor), so the 3D line of sight of the engine
+//    (walkworld.js) starts at the head of the model. 2) An emergency "End activation" button, shown only when the normal one is missing during an activation: it tries the action and, when the game refuses it, writes why.
+{
+const eyeOf=o=>{try{const nv=(OPLIB[o.typeId]||[]).length,v=nv?opVariant(o)%nv:0,c=OPCAL[v?o.typeId+'#'+v:o.typeId]||(v&&OPCAL[o.typeId])||null;return c&&c.eyeOk&&isFinite(c.eh)?{x:(c.ex||0)/25.4,y:(c.ez||0)/25.4,h:c.eh/25.4}:null;}catch(e){return null;}};
+function eyes(s){if(!s||!s.operatives)return;for(const o of Object.values(s.operatives)){const e=eyeOf(o);if(e){if(!o.eye||o.eye.x!==e.x||o.eye.y!==e.y||o.eye.h!==e.h)o.eye=e;}else if(o.eye)delete o.eye;}}
+const css=document.createElement('style');css.textContent='#endAct2{position:fixed;top:122px;left:50%;transform:translateX(-50%);z-index:36;width:auto!important;padding:7px 18px;display:none;font-size:14px}';document.head.appendChild(css);
+const eb=document.createElement('button');eb.id='endAct2';eb.textContent=T2('Ukončit aktivaci (nouzově)','End activation (fallback)');document.body.appendChild(eb);
+eb.onclick=()=>{let types=[];try{types=legalActions(S,geo).map(a=>a.type+(a.kind?':'+a.kind:''));console.log('legal actions',types);}catch(e){console.error('legalActions threw',e);toast('legalActions: '+(e&&e.message||e));return;}
+ if(!types.some(t=>t.startsWith('endActivation')))toast(T2('Chybí endActivation. Možné akce: ','endActivation is missing. Possible: ')+types.join(', '));
+ doApply({type:'endActivation',player:S.active||(S.operatives[S.current]||{}).owner});};
+const _r=render;render=function(){try{eyes(S);}catch(e){}const r=_r.apply(this,arguments);
+ try{const need=mode==='game'&&!PG&&S&&S.phase==='firefight'&&S.current&&!S.fight&&!S.react&&!pend,main=document.getElementById('endAct');eb.style.display=(need&&!(main&&main.style.display==='block'))?'block':'none';}catch(e){}return r;};
 }
 
 </script></html>
