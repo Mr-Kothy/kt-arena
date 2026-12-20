@@ -139,7 +139,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=48;
+const KT_BUILD=49;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -3848,7 +3848,13 @@ const OPK='kt-arena-opcal-v1',OPZ=6;
 let opMode=false,opSel=null,opVar=0,OPM={},OPCAL={},opMsg='';
 try{OPCAL=JSON.parse(localStorage.getItem(OPK))||{};}catch(e){OPCAL={};}
 const saveOpCal=()=>{try{localStorage.setItem(OPK,JSON.stringify(OPCAL));}catch(e){}};
-const opTypes=()=>[[SANCT,'sanctifiers'],[CANOP,'canoptek-circle']].flatMap(([T,tid])=>T.operatives.map(o=>({id:o.id,name:o.name,baseMm:o.baseMm,team:tid})));
+const EQUIP_OBJ={id:'equip',operatives:[{id:'eq-ammo',name:'Ammo Cache',baseMm:40},{id:'eq-mine',name:'Mine',baseMm:40},{id:'eq-comms',name:'Comms Device',baseMm:40},{id:'eq-razor-wire',name:'Razor Wire',baseMm:50},{id:'eq-light-barricade',name:'Light Barricade',baseMm:50},{id:'eq-heavy-barricade',name:'Heavy Barricade',baseMm:70},{id:'eq-portable-barricade',name:'Portable Barricade',baseMm:50},{id:'eq-ladder',name:'Ladder',baseMm:50},{id:'eq-token-smoke',name:'Smoke grenade token',baseMm:25},{id:'eq-token-stun',name:'Stun grenade token',baseMm:25},{id:'eq-token-frag',name:'Frag grenade token',baseMm:25},{id:'eq-token-krak',name:'Krak grenade token',baseMm:25}]};
+const OPFAC=()=>[[SANCT,'sanctifiers'],[CANOP,'canoptek-circle'],[BCLADE,'battleclade'],[EQUIP_OBJ,'equip']];
+const opTypes=()=>OPFAC().flatMap(([T,tid])=>T.operatives.map(o=>({id:o.id,name:o.name,baseMm:o.baseMm,team:tid})));
+let opFac='sanctifiers';const opFacOps=()=>(OPFAC().find(f=>f[1]===opFac)||OPFAC()[0])[0].operatives;
+function opFacSelect(add){const cur=opSel&&opInfo(opSel);if(cur&&cur.team!==opFac)opFac=cur.team;const w=E('div','row'),s=document.createElement('select');s.style.cssText='background:var(--panel2);color:var(--text);border:1px solid var(--line);padding:6px;font-family:var(--body);width:100%';
+for(const[T,id]of OPFAC()){const o=document.createElement('option');o.value=id;o.textContent=id==='equip'?T2('Vybavení (Equip)','Equipment (Equip)'):loc('team.'+id);if(id===opFac)o.selected=true;s.appendChild(o);}
+s.onchange=()=>{opFac=s.value;const f=opFacOps()[0];opSel=f&&f.id;opVar=0;opCam();render();};w.appendChild(s);add(E('div','msec',T2('Frakce','Faction')));add(w);}
 const opInfo=id=>opTypes().find(o=>o.id===id);
 function opCal(id,v){if(v===undefined)v=(id===opSel?opVar:0);const key=v?id+'#'+v:id;const o=opInfo(id)||{baseMm:32};const d={y:0,p:0,q:0,hMm:Math.max(25,o.baseMm),ox:0,oz:0,ex:0,ez:0,eh:Math.round(Math.max(25,o.baseMm)*0.93*2)/2,eyeOk:false},c=OPCAL[key]||(OPCAL[key]=(v&&OPCAL[id])?{y:OPCAL[id].y,p:OPCAL[id].p,q:OPCAL[id].q,ox:OPCAL[id].ox,oz:OPCAL[id].oz}:{});for(const k in d)if(c[k]===undefined)c[k]=d[k];return c;}
 const idbOpen=()=>new Promise((res,rej)=>{if(typeof indexedDB==='undefined')return rej(new Error('no idb'));const r=indexedDB.open('kt-arena-opmesh',1);r.onupgradeneeded=()=>r.result.createObjectStore('m');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});
@@ -3890,7 +3896,7 @@ function opSlider(add,label,key,mn,mx,st,unit){const c=opCal(opSel),w=E('div',''
 i.oninput=()=>{c[key]=+i.value;v.textContent=' '+(+c[key]).toFixed(1)+unit;dirty=true;};i.onchange=()=>{saveOpCal();render();};w.appendChild(sp);w.appendChild(i);w.appendChild(v);add(w);}
 function renderOpModels(P,add,h){h(T2('Modely operativců','Operative models'));
 add(E('p','hint',T2('Nahraj OBJ modelu, nastav natočení a velikost a umísti oči. Oči jsou bod, ze kterého pravidla počítají viditelnost („od hlavy“).','Import an OBJ, set orientation and size, and place the eyes. The eyes are the point visibility is measured from (“from its head”).')));
-const row=E('div','row');for(const t of[SANCT,CANOP])for(const o of t.operatives){const done=!!OPM[o.id]||!!opLibFor(o.id,0),ok=opCal(o.id,0).eyeOk;add(btn((ok?'✔ ':done?'◐ ':'○ ')+o.name+' ('+o.baseMm+')',()=>{opSel=o.id;opVar=0;opCam();render();},o.id===opSel?'ok':''));}
+const row=E('div','row');opFacSelect(add);for(const o of opFacOps()){const done=!!OPM[o.id]||!!opLibFor(o.id,0),ok=opCal(o.id,0).eyeOk;add(btn((ok?'✔ ':done?'◐ ':'○ ')+o.name+' ('+o.baseMm+')',()=>{opSel=o.id;opVar=0;opCam();render();},o.id===opSel?'ok':''));}
 if(!opSel){return;}const c=opCal(opSel),o=opInfo(opSel);h(o.name);if(typeof opVariantRow==='function')opVariantRow(add);
 const fi=document.createElement('input');fi.type='file';fi.accept='.obj';fi.onchange=()=>{const f=fi.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const P=parseObj(String(r.result));if(!P.V.length||!P.T.length)throw new Error('empty');const m=decimateMesh(P,8000);OPM[opSel]=m;await idbPut(opSel,m);opMsg=T2('Model nahrán: ','Model loaded: ')+(m.t.length/3)+' '+T2('trojúhelníků','triangles');}catch(err){opMsg=T2('Import selhal: ','Import failed: ')+err.message;}dirty=true;render();};r.readAsText(f);};add(fi);
 if(opMsg)add(E('p','hint',opMsg));
@@ -5862,9 +5868,9 @@ let OPLIB={};try{OPLIB=JSON.parse(localStorage.getItem(OLK))||{};}catch(e){OPLIB
 const saveOpLib=()=>{try{localStorage.setItem(OLK,JSON.stringify(OPLIB));}catch(e){}};
 const LIB={};// slug -> {state, models:{id:model}, list:[model]}
 const b64a=(s,T)=>{const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new T(u.buffer);};
-function libDecode(r){const q=b64a(r.p,Int16Array),qu=b64a(r.uv,Uint16Array),t=b64a(r.t,Uint16Array),n=q.length/3,mn=r.bbox.min,ex=r.bbox.ext,v=new Float32Array(n*3),uv=new Float32Array(n*2);
+function libDecode(r){const q=b64a(r.p,Int16Array),qu=r.uv?b64a(r.uv,Uint16Array):new Uint16Array(0),t=b64a(r.t,Uint16Array),n=q.length/3,mn=r.bbox.min,ex=r.bbox.ext,v=new Float32Array(n*3),uv=new Float32Array(n*2);
 for(let i=0;i<n;i++)for(let a=0;a<3;a++){const raw=(q[i*3+a]+32768)/65535*ex[a]+mn[a];v[i*3+a]=a===1?raw-mn[1]:raw-(mn[a]+ex[a]/2);}
-for(let i=0;i<n*2;i++)uv[i]=qu[i]/65535;
+for(let i=0;i<n*2;i++)uv[i]=(qu[i]||0)/65535;
 return{id:r.id,name:r.name,names:r.names||[],ext:ex.slice(),v,uv,t,src:r.id,baseDia:r.baseDia||0,tris:r.tris,texUrl:r.tex,txh:{mips:null,started:false}};}
 function texStart(m){const h=m.txh;if(!h||h.started||!m.texUrl)return;h.started=true;const im=new Image();im.onload=()=>{try{let w=im.width,hh=im.height,cur=document.createElement('canvas');cur.width=w;cur.height=hh;cur.getContext('2d').drawImage(im,0,0);const mips=[];
 for(;;){const d=cur.getContext('2d').getImageData(0,0,w,hh);mips.push({w,h:hh,d:new Uint32Array(d.data.buffer)});if(w<=16||hh<=16)break;const nx=document.createElement('canvas');w>>=1;hh>>=1;nx.width=w;nx.height=hh;const g=nx.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(cur,0,0,w,hh);cur=nx;}
@@ -5916,8 +5922,8 @@ for(let i=0;i<m.t.length;i+=3)face([vs[m.t[i]],vs[m.t[i+1]],vs[m.t[i+2]]],c.map(
 const _p49=paint;paint=function(now){try{if(mode==='game'||mode==='models'||mode==='editor'){if(!LIB.volkus)libLoad('volkus');if(mode==='game'&&S&&S.teams)for(const p of Object.keys(S.teams)){const t=S.teams[p];if(t&&!LIB[t])libLoad(t);}}}catch(e){}_p49(now);};
 // ---- library picker in the operative model editor ----
 let libThumbs={};
-function libThumb(m){if(libThumbs[m.id])return libThumbs[m.id];if(!m.txh||!m.txh.mips){texStart(m);return null;}
-const saved={...CAM},B0=basis;try{Object.assign(CAM,{yaw:0.7,pitch:0.4,dist:14});CAM.T=[15,11,3.2];const B=basis();buf32.fill(0xff1c1812);zb.fill(0);const k=6.4/m.ext[1],vs=[];for(let i=0;i<m.v.length;i+=3)vs.push([15+m.v[i]*k,11+m.v[i+2]*k,m.v[i+1]*k]);drawTexMesh(m,vs,B,1);cx.putImageData(img,0,0);
+function libThumb(m){if(libThumbs[m.id])return libThumbs[m.id];if(m.texUrl&&(!m.txh||!m.txh.mips)){texStart(m);return null;}
+const saved={...CAM},B0=basis;try{Object.assign(CAM,{yaw:0.7,pitch:0.4,dist:14});CAM.T=[15,11,3.2];const B=basis();buf32.fill(0xff1c1812);zb.fill(0);const k=6.4/m.ext[1],vs=[];for(let i=0;i<m.v.length;i+=3)vs.push([15+m.v[i]*k,11+m.v[i+2]*k,m.v[i+1]*k]);if(!drawTexMesh(m,vs,B,1))for(let i=0;i<m.t.length;i+=3)face([vs[m.t[i]],vs[m.t[i+1]],vs[m.t[i+2]]],[205,190,165],B);cx.putImageData(img,0,0);
 const c=document.createElement('canvas');c.width=120;c.height=104;{const ch=H*0.62,cw=ch*120/104;c.getContext('2d').drawImage(cv,W/2-cw/2,H/2-ch/2,cw,ch,0,0,120,104);};libThumbs[m.id]=c.toDataURL();}catch(e){}Object.assign(CAM,saved);dirty=true;return libThumbs[m.id]||null;}
 const _ro49=renderOpModels;renderOpModels=function(P,add,h){_ro49(P,add,h);if(!opSel)return;const o=opInfo(opSel),slug=o.team,L=libLoad(slug);
 h(T2('Knihovna modelů (s texturou)','Model library (textured)'));
@@ -5928,7 +5934,7 @@ const grid=E('div','');grid.style.cssText='display:flex;flex-wrap:wrap;gap:4px';
 const mk=(m)=>{const c=E('div','');const on=asg.includes(m.id);c.style.cssText='width:120px;cursor:pointer;border:2px solid '+(on?'#f47d44':'#444')+';font-size:11px;text-align:center;background:#1c1812';const t=libThumb(m);if(t){const im=document.createElement('img');im.src=t;im.style.width='100%';c.appendChild(im);}else{const ph=E('div','','…');ph.style.height='80px';c.appendChild(ph);}
 const used=Object.keys(OPLIB).filter(q=>OPLIB[q].some(k=>k.split(':')[1]===m.id&&k.startsWith(slug+':')));const lb=E('div','',(m.name||m.id)+(used.length?' → '+used.join(','):'')+' · '+Math.round(m.baseDia/ (m.baseDia?0.0348:1))+'mm');c.appendChild(lb);
 c.onclick=ev=>{const key=slug+':'+m.id,cur=OPLIB[opSel]||[];if(ev.shiftKey||ev.metaKey||ev.ctrlKey){OPLIB[opSel]=cur.includes(key)?cur.filter(k=>k!==key):[...cur,key];}else OPLIB[opSel]=[key];const ix=Math.max(0,(OPLIB[opSel]||[]).indexOf(key));opVar=ix;const cal=opCal(opSel,ix);cal.hSet=false;opAutoSize(opSel,slug,m.id,ix);saveOpLib();opCam();dirty=true;render();};return c;};
-for(const m of L.list.filter(m=>m.tris>400))grid.appendChild(mk(m));add(grid);
+for(const m of L.list.filter(m=>slug==='equip'||m.tris>400))grid.appendChild(mk(m));add(grid);
 add(E('p','hint',T2('Shift/Ctrl+klik přidá nebo odebere variantu. Velikost se nastaví podle podstavy, pak ji můžeš upravit výše.','Shift/Ctrl+click adds or removes a variant. Size is set from the base; adjust it above if needed.')));
 add(btn(T2('Odebrat model z knihovny','Remove library model'),()=>{OPLIB[opSel]=[];saveOpLib();dirty=true;render();},'ghost'));};
 // settings toggle
@@ -6382,5 +6388,8 @@ function buildSolo(){const sec=document.querySelector('.sec[data-sec=solo]'),sel
 const _ss=showSec;showSec=function(id){_ss(id);try{if(id==='hot')buildHot();else if(id==='solo')buildSolo();}catch(e){}};
 try{buildHot();buildSolo();}catch(e){}
 }
+
+// Movement test: the game is a real game for the camera and the input handlers (inGame, no background spin), so the camera can be turned.
+{const b=document.getElementById('kmove');if(b)b.addEventListener('click',()=>{try{inGame=true;bgSpin=false;dirty=true;}catch(e){}});}
 
 </script></html>
