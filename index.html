@@ -4562,8 +4562,6 @@ const _s24=showSec;showSec=function(id){_s24(id);const mr=document.getElementByI
 window.__ui24={hl,G,TABS,team};
 }
 
-// Merged into demo-ui-22.js (build 83). This file is empty on purpose and can be deleted.
-
 // RULES MENU (merged from the old demo-ui-26, 28 and 29): navigation of the rules, layout and scrollbars, operative cards in the rules.
 
 // ---- block 1: navigation of the rules (old 26) ----
@@ -4630,10 +4628,6 @@ window.__ui29={opCard,conv};
 try{if(body){let obs;const run=()=>{obs.disconnect();try{conv();}finally{obs.observe(body,{childList:true,subtree:true});}};obs=new MutationObserver(run);obs.observe(body,{childList:true,subtree:true});run();}}catch(e){}
 }
 
-// Merged into demo-ui-22.js (build 83). This file is empty on purpose and can be deleted.
-
-// Merged into demo-ui-26.js (build 84). Empty on purpose; can be deleted.
-
 // Merged into demo-ui-26.js (build 84). Empty on purpose; can be deleted.
 
 // CARD TABS AND DRAWER (merged from the old demo-ui-30 and 31): position of the target card next to the open Ploys drawer, names on the card tabs, no close button on the card windows, colour of the drawer by the active player.
@@ -4667,8 +4661,6 @@ document.head.appendChild(st);
 const stop=e=>{if(e.target&&e.target.closest&&e.target.closest('.wh'))e.stopImmediatePropagation();};
 for(const id of['cardL','cardR']){const c=document.getElementById(id);if(!c)continue;for(const ev of['pointerdown','mousedown','touchstart'])c.addEventListener(ev,stop,true);}
 }
-
-// Merged into demo-ui-30.js (build 84). Empty on purpose; can be deleted.
 
 
 {
@@ -5068,10 +5060,6 @@ for(const k of Object.keys(L38))LOCA[k]=Object.assign(LOCA[k]||{},L38[k]);
 window.__ao38={plcStart};
 }
 }
-
-// Merged into demo-ui-36.js (build 85). Empty on purpose; can be deleted.
-
-// Merged into demo-ui-36.js (build 85). Empty on purpose; can be deleted.
 
 
 {
@@ -5667,8 +5655,6 @@ st.textContent=
 +'body.mob #ployDr.bs .pcs{grid-template-columns:1fr 1fr}body.mob #ployDr.bs .ph .sw button{min-width:0;padding:5px 10px}';
 document.head.appendChild(st);
 }
-
-// Merged into demo-ui-46.js (build 84). Empty on purpose; can be deleted.
 
 
 {
@@ -6955,10 +6941,6 @@ const host = document.getElementById('tools'), ob = h('button', 'width:auto;disp
 const _r = render; render = function () { const r = _r.apply(this, arguments); try { ob.style.display = mode === 'editor' ? '' : 'none'; } catch (e) {} return r; };
 })();
 
-// Merged into demo-ui-90.js (build 86). Empty on purpose; can be deleted.
-
-// Merged into demo-ui-90.js (build 86). Empty on purpose; can be deleted.
-
 // Teams 4 and 5 (Vespid Stingwings, XV26 Stealth Battlesuits): rule texts on the cards and the rules that can be done without touching the engine.
 // - Vespids: neutron weapons get Piercing 1 when the shooter moved (or flew) in the same activation (the real rule lasts until the end of the turning point). Fly comes from the 'fly' rule (demo-ui-69).
 // - Vespids, Communion points (s.comm[player]): each Ready step the old points are removed and the player gains D3, +1 with a living Oversight Drone. A Vespid (not the drone) may shoot only the closest enemy within 8 inches
@@ -7095,8 +7077,6 @@ initMission = function (s, a) {
 const _oi = onIncapacitated;
 onIncapacitated = function (s, ev, o) { if (isXvDrone(s, o)) return; return _oi(s, ev, o); };
 }
-
-// Merged into demo-ui-90.js (build 86). Empty on purpose; can be deleted.
 
 // XV26 Stealth Battlesuits, ploys part 2 (build 101). Written against packages/engine/game.js (runShoot, doShoot, reaction windows).
 // - Holowave Countermeasures (strategy): when someone shoots an XV26 from more than 6 inches, one unresolved normal success is discarded in the Roll Attack Dice step (a critical one if there is no normal), not on top of Obscured.
