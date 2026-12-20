@@ -139,7 +139,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=108;
+const KT_BUILD=109;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -6828,15 +6828,19 @@ const _f=face;face=function(P,col,B){if(drawn&&P.length===4&&P[0][2]===0&&P[1][2
 
 // Terrain piece annotation editor (button "Dily" in the terrain editor). A top-down plan of one piece (stronghold, large / small ruin) with its walkable floors per level, doors,
 // the model cut at a chosen height (walls, windows) and the existing Barred windows already drawn. You paint corrections and additions: floors (edges of the model), doors, windows (open / barred / solid with a
-// height range) and ladder spots (a segment on an edge from one level to another). Everything is kept in this browser and exported as volkus-notes.json (cells in the grid of volkus-walk.js, cm in the frame of the piece).
+// height range), ladder spots (a segment on an edge from one level to another) and, since build 109, LADDER TOPS: the layer "Ladder top" paints (same brush / rectangle / line tools as floors) the places of a floor where the top of a ladder may rest.
+// Everything is kept in this browser and exported as volkus-notes.json (cells in the grid of volkus-walk.js, cm in the frame of the piece).
+// Build 109: the right half of the plan is a live 3D view of the piece with the game's own textured rendering: the game picture is painted with the camera aimed at the piece (the editor covers the game, so nothing is seen there)
+// and copied into the preview; the painted ladder-top cells (and the brush under the mouse) are projected into it and only drawn where they are not hidden by the model. Drag = turn, wheel = zoom. The camera of the game is put back when the editor closes.
+// Where a ladder stands is NOT painted: it is upright against the terrain, so the game derives it from the painted top (outward normal of the nearest outer edge of the piece).
 (() => {
 const WK = typeof VOLKUS_WALK !== 'undefined' ? VOLKUS_WALK : null, VS = typeof VOLKUS_VIS !== 'undefined' ? VOLKUS_VIS : null;
 if (!WK) return;
-const LSK = 'kt-arena-terrain-notes-v1', CELL = WK.cellCm || 0.2032, IN = 2.54, MMIN = 25.4;
+const LSK = 'kt-arena-terrain-notes-v1', CELL = WK.cellCm || 0.2032, IN = 2.54, MMIN = 25.4, LAD_MAX_CM = 3.5 * 2.54;
 const BARRED = { 'large-ruin-1': [{ x: [3.9, 9.9], z: [9.2, 10.5], y: [23, 76] }, { x: [14.7, 15.6], z: [3.3, 8.5], y: [50, 86] }], 'large-ruin-2': [{ x: [8.2, 9.5], z: [9.2, 13.0], y: [46, 86] }, { x: [0.3, 6.7], z: [12.9, 13.6], y: [44, 85] }] };
 let N = { version: 1, pieces: {} }; try { N = JSON.parse(localStorage.getItem(LSK)) || N; } catch (e) {}
 if (!N.pieces) N.pieces = {};
-const PE = id => { const p = N.pieces[id] || (N.pieces[id] = {}); p.floor = p.floor || {}; p.door = p.door || {}; p.windows = p.windows || []; p.ladders = p.ladders || []; return p; };
+const PE = id => { const p = N.pieces[id] || (N.pieces[id] = {}); p.floor = p.floor || {}; p.door = p.door || {}; p.windows = p.windows || []; p.ladders = p.ladders || []; p.ladderTop = p.ladderTop || {}; return p; };
 const save = () => { try { localStorage.setItem(LSK, JSON.stringify(N)); } catch (e) {} };
 const d64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; };
 function unrle(s, total) { const src = d64(s), out = new Uint8Array(total); let i = 0, o = 0; while (i < src.length) { const v = src[i++]; if (v) { out[o++] = v; continue; } let n = 0, sh = 0, b; do { b = src[i++]; n += (b & 127) * 2 ** sh; sh += 7; } while (b & 128); o += n; } return out; }
@@ -6845,35 +6849,42 @@ function info(id) { if (cache[id]) return cache[id]; const p = WK.pieces[id], I 
  const v = VS && VS.pieces && VS.pieces[id]; if (v && v.solid) I.vis = { nx: v.nx, ny: v.ny, nz: v.nz, solid: unrle(v.solid, Math.ceil(v.nx * v.ny * v.nz / 8)), cell: VS.cellIn || 0.08 }; return cache[id] = I; }
 const ids = Object.keys(WK.pieces);
 let pid = ids.find(i => WK.pieces[i].levels.length > 1) || ids[0], lv = 0, layer = 'floor', tool = 'brush', erase = false, bs = 3, sliceOn = true, sliceMm = 30, showOther = true, wType = 'open', wY0 = 20, wY1 = 80, ladTo = 1, selWin = -1, V = { s: 6, ox: 20, oy: 20 }, need = true, drag = null, hover = null, space = false, undo = [];
+const isP = () => layer === 'floor' || layer === 'door' || layer === 'ladderTop';
 const h = (tag, css, txt) => { const e = document.createElement(tag); if (css) e.style.cssText = css; if (txt != null) e.textContent = txt; return e; };
 const Bt = (txt, fn, on) => { const b = h('button', 'width:auto;padding:5px 9px;margin:2px;font-size:13px', txt); b.onclick = fn; if (on) b.className = 'pri'; return b; };
-const ov = h('div', 'position:fixed;inset:0;z-index:1000;background:#0d0e10;display:none;flex-direction:column;color:#ddd;font-family:sans-serif'), top = h('div', 'display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #333'), mid = h('div', 'flex:1;display:flex;min-height:0'), left = h('div', 'width:250px;overflow:auto;padding:8px;border-right:1px solid #333;font-size:13px'), cvw = h('div', 'flex:1;position:relative;min-width:0'), cv = h('canvas', 'position:absolute;inset:0;width:100%;height:100%;touch-action:none'), right = h('div', 'width:290px;overflow:auto;padding:8px;border-left:1px solid #333;font-size:13px'), stat = h('div', 'font-size:12px;color:#9aa;margin-left:auto');
-cvw.appendChild(cv); mid.append(left, cvw, right); ov.append(top, mid); document.body.appendChild(ov);
+const ov = h('div', 'position:fixed;inset:0;z-index:1000;background:#0d0e10;display:none;flex-direction:column;color:#ddd;font-family:sans-serif'), top = h('div', 'display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid #333'), mid = h('div', 'flex:1;display:flex;min-height:0'), left = h('div', 'width:250px;overflow:auto;padding:8px;border-right:1px solid #333;font-size:13px'), cvw = h('div', 'flex:1;display:flex;min-width:0'), planW = h('div', 'flex:1;position:relative;min-width:0'), cv = h('canvas', 'position:absolute;inset:0;width:100%;height:100%;touch-action:none'), right = h('div', 'width:290px;overflow:auto;padding:8px;border-left:1px solid #333;font-size:13px'), stat = h('div', 'font-size:12px;color:#9aa;margin-left:auto');
+const pw = h('div', 'flex:0 0 46%;position:relative;min-width:0;border-left:1px solid #333;background:#111'), pcv = h('canvas', 'position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab'), pctx = pcv.getContext('2d');
+planW.appendChild(cv); pw.appendChild(pcv); cvw.append(planW, pw); mid.append(left, cvw, right); ov.append(top, mid); document.body.appendChild(ov);
 const ctx = cv.getContext('2d'), off = document.createElement('canvas'), octx = off.getContext('2d');
 // persistent slice controls
 const slCb = h('input'); slCb.type = 'checkbox'; slCb.checked = true; const slR = h('input'); slR.type = 'range'; slR.min = 0; slR.max = 200; slR.step = 1; slR.value = sliceMm; slR.style.width = '100%'; const slL = h('div', '');
 const otCb = h('input'); otCb.type = 'checkbox'; otCb.checked = true; const bsR = h('input'); bsR.type = 'range'; bsR.min = 1; bsR.max = 15; bsR.value = bs; bsR.style.width = '100%'; const bsL = h('span', '');
+let showPrev = true; const pvCb = h('input'); pvCb.type = 'checkbox'; pvCb.checked = true; pvCb.onchange = () => { showPrev = pvCb.checked; pw.style.display = showPrev ? '' : 'none'; fit(); pneed = true; };
 slCb.onchange = () => { sliceOn = slCb.checked; need = true; }; slR.oninput = () => { sliceMm = +slR.value; slLab(); need = true; }; otCb.onchange = () => { showOther = otCb.checked; need = true; }; bsR.oninput = () => { bs = +bsR.value; bsL.textContent = bs + ' ' + T2('bunk', 'cells') + ' (' + (bs * 2.03).toFixed(1) + ' mm)'; };
 const slLab = () => { slL.textContent = T2('Řez modelu ve výšce: ', 'Model cut at height: ') + sliceMm + ' mm (' + (sliceMm / MMIN).toFixed(2) + '″)'; };
 const lvName = k => { const L = WK.pieces[pid].levels[k]; return (L.yCm < 1.5 ? T2('Země', 'Ground') : T2('Patro ', 'Floor ') + k) + ' · ' + L.yCm.toFixed(1) + ' cm'; };
 function fit() { const p = WK.pieces[pid], w = cv.clientWidth || 800, hh = cv.clientHeight || 600; V.s = Math.max(2, Math.min((w - 40) / p.nx, (hh - 40) / p.nz)); V.ox = (w - p.nx * V.s) / 2; V.oy = (hh - p.nz * V.s) / 2; need = true; }
 function setSlice() { const I = info(pid); slR.max = I.vis ? Math.round(I.vis.ny * I.vis.cell * MMIN) : 200; sliceMm = Math.min(+slR.max, Math.round(WK.pieces[pid].levels[lv].yCm * 10) + 15); slR.value = sliceMm; slLab(); }
 function ui() {
- top.innerHTML = ''; const sel = h('select', 'padding:5px;background:#1b1d20;color:#ddd;border:1px solid #444'); ids.forEach(i => { const o = h('option', '', i); o.value = i; if (i === pid) o.selected = true; sel.appendChild(o); }); sel.onchange = () => { pid = sel.value; lv = 0; selWin = -1; ladTo = Math.min(1, WK.pieces[pid].levels.length - 1); setSlice(); fit(); ui(); };
+ top.innerHTML = ''; const sel = h('select', 'padding:5px;background:#1b1d20;color:#ddd;border:1px solid #444'); ids.forEach(i => { const o = h('option', '', i); o.value = i; if (i === pid) o.selected = true; sel.appendChild(o); }); sel.onchange = () => { pid = sel.value; lv = 0; selWin = -1; ladTo = Math.min(1, WK.pieces[pid].levels.length - 1); setSlice(); fit(); ui(); pneed = true; };
  top.append(h('b', '', T2('Díl terénu', 'Terrain piece')), sel);
- [['floor', T2('Podlaha / okraje', 'Floor / edges')], ['door', T2('Dveře', 'Doors')], ['window', T2('Okna', 'Windows')], ['ladder', T2('Žebřík', 'Ladder')]].forEach(([k, t]) => top.appendChild(Bt(t, () => { layer = k; if (k === 'window') tool = 'rect'; if (k === 'ladder') tool = 'line'; if ((k === 'floor' || k === 'door') && (tool === 'rect' && false)) tool = 'brush'; ui(); need = true; }, layer === k)));
+ [['floor', T2('Podlaha / okraje', 'Floor / edges')], ['door', T2('Dveře', 'Doors')], ['window', T2('Okna', 'Windows')], ['ladder', T2('Žebřík', 'Ladder')], ['ladderTop', T2('Vršek žebříku', 'Ladder top')]].forEach(([k, t]) => top.appendChild(Bt(t, () => { layer = k; if (k === 'window') tool = 'rect'; if (k === 'ladder') tool = 'line'; if (k === 'ladderTop' && !['brush', 'rect', 'line', 'hand'].includes(tool)) tool = 'brush'; ui(); need = true; pneed = true; }, layer === k)));
  top.appendChild(Bt(T2('Zpět (Z)', 'Undo (Z)'), doUndo)); top.appendChild(Bt(T2('Zavřít (Esc)', 'Close (Esc)'), close)); top.appendChild(stat);
  left.innerHTML = '';
- const L = WK.pieces[pid].levels; left.appendChild(h('div', 'font-weight:bold;margin:4px 0', layer === 'ladder' ? T2('Žebřík vede Z patra:', 'Ladder from floor:') : T2('Patro', 'Level')));
- L.forEach((x, k) => left.appendChild(Bt(lvName(k), () => { lv = k; if (ladTo === lv) ladTo = k === 0 ? Math.min(1, L.length - 1) : 0; setSlice(); ui(); need = true; }, lv === k)));
+ const L = WK.pieces[pid].levels; left.appendChild(h('div', 'font-weight:bold;margin:4px 0', layer === 'ladder' ? T2('Žebřík vede Z patra:', 'Ladder from floor:') : layer === 'ladderTop' ? T2('Patro, kam žebřík dosáhne (vršek):', 'Floor the ladder top reaches:') : T2('Patro', 'Level')));
+ L.forEach((x, k) => left.appendChild(Bt(lvName(k), () => { lv = k; if (ladTo === lv) ladTo = k === 0 ? Math.min(1, L.length - 1) : 0; setSlice(); ui(); need = true; pneed = true; }, lv === k)));
  if (layer === 'ladder') { left.appendChild(h('div', 'font-weight:bold;margin:8px 0 4px', T2('Do patra:', 'To floor:'))); const s2 = h('select', 'padding:5px;background:#1b1d20;color:#ddd;border:1px solid #444;width:100%'); L.forEach((x, k) => { const o = h('option', '', lvName(k)); o.value = k; if (k === ladTo) o.selected = true; s2.appendChild(o); }); s2.onchange = () => { ladTo = +s2.value; }; left.appendChild(s2); left.appendChild(h('div', 'color:#9aa;margin-top:6px', T2('Tažením nakresli úsečku podél hrany, kde může žebřík přisednout (spodní i horní konec).', 'Drag a segment along the edge where a ladder may attach.'))); }
- if (layer === 'floor' || layer === 'door') {
+ if (isP()) {
   left.appendChild(h('div', 'font-weight:bold;margin:8px 0 4px', T2('Nástroj', 'Tool')));
   [['brush', T2('Štětec (B)', 'Brush (B)')], ['rect', T2('Obdélník (R)', 'Rectangle (R)')], ['line', T2('Čára (L)', 'Line (L)')], ['hand', T2('Posun (H)', 'Pan (H)')]].forEach(([k, t]) => left.appendChild(Bt(t, () => { tool = k; ui(); }, tool === k)));
   left.appendChild(h('div', 'margin-top:6px', ''));
   left.appendChild(Bt(T2('Přidávat', 'Add'), () => { erase = false; ui(); }, !erase)); left.appendChild(Bt(T2('Mazat (E)', 'Erase (E)'), () => { erase = true; ui(); }, erase));
   left.appendChild(h('div', 'margin-top:6px', T2('Velikost štětce / čáry:', 'Brush / line size:'))); left.appendChild(bsR); left.appendChild(bsL); bsR.oninput();
-  left.appendChild(h('div', 'color:#9aa;margin-top:6px', layer === 'floor' ? T2('Zeleně je podlaha, na které lze stát. Přidej ji tam, kde chybí, nebo ji smaž tam, kde ji model nemá.', 'Green is floor a base can stand on. Add it where missing, erase where the model has none.') : T2('Oranžově jsou dveře (projdou i přes zeď).', 'Orange cells are doors.')));
+  if (layer === 'ladderTop') {
+   const Lv = L[lv], okLv = Lv.yCm >= 1.5 && Lv.yCm <= LAD_MAX_CM + 0.01;
+   left.appendChild(h('div', 'color:#c9a6ff;margin-top:6px', T2('Fialově namaluj přesně místa, kam smí dosednout vršek žebříku (horní hrana patra, kde se dá vylézt). Žebřík stojí zvenku kolmo ke zdi, jeho směr hra odvodí z nejbližší vnější hrany.', 'Paint in purple exactly where the top of a ladder may rest (the upper edge of the floor where one can climb off). A ladder stands outside, upright against the wall; the game derives its direction from the nearest outer edge.')));
+   left.appendChild(h('div', 'color:' + (okLv ? '#9aa' : '#ef6b5b') + ';margin-top:6px', okLv ? T2('Žebřík (3,25″) dosáhne jen na patra do 3,5″ (8,9 cm). Toto patro vyhovuje.', 'A ladder (3.25″) only reaches floors up to 3.5″ (8.9 cm). This floor qualifies.') : T2('Toto patro je mimo dosah žebříku (jen patra do 3,5″ = 8,9 cm).', 'This floor is out of reach for a ladder (only floors up to 3.5″ = 8.9 cm).')));
+  } else left.appendChild(h('div', 'color:#9aa;margin-top:6px', layer === 'floor' ? T2('Zeleně je podlaha, na které lze stát. Přidej ji tam, kde chybí, nebo ji smaž tam, kde ji model nemá.', 'Green is floor a base can stand on. Add it where missing, erase where the model has none.') : T2('Oranžově jsou dveře (projdou i přes zeď).', 'Orange cells are doors.')));
  }
  if (layer === 'window') {
   left.appendChild(h('div', 'font-weight:bold;margin:8px 0 4px', T2('Nové okno (táhni obdélník)', 'New window (drag a rectangle)')));
@@ -6885,7 +6896,8 @@ function ui() {
  left.appendChild(h('div', 'font-weight:bold;margin:10px 0 4px', T2('Zobrazení', 'View')));
  const r1 = h('label', 'display:block'); r1.append(slCb, h('span', '', ' ' + T2('Ukázat řez modelu (zdi, okna)', 'Show model cut (walls, windows)'))); left.appendChild(r1); left.appendChild(slL); left.appendChild(slR);
  const r2 = h('label', 'display:block;margin-top:4px'); r2.append(otCb, h('span', '', ' ' + T2('Ukázat podlahy ostatních pater', 'Show floors of other levels'))); left.appendChild(r2);
- left.appendChild(h('div', 'color:#9aa;margin-top:8px', T2('Kolečko = zoom, pravé tlačítko nebo mezerník + tah = posun.', 'Wheel = zoom, right button or space + drag = pan.')));
+ const r3 = h('label', 'display:block;margin-top:4px'); r3.append(pvCb, h('span', '', ' ' + T2('3D náhled s texturou', '3D preview with texture'))); left.appendChild(r3);
+ left.appendChild(h('div', 'color:#9aa;margin-top:8px', T2('Plán: kolečko = zoom, pravé tlačítko nebo mezerník + tah = posun. 3D: tah = otáčení, kolečko = zoom.', 'Plan: wheel = zoom, right button or space + drag = pan. 3D: drag = turn, wheel = zoom.')));
  slLab(); lists();
 }
 function lists() {
@@ -6899,29 +6911,32 @@ function lists() {
  right.appendChild(h('div', 'font-weight:bold;margin:10px 0 4px', T2('Žebříky (tento díl)', 'Ladders (this piece)')));
  if (!E.ladders.length) right.appendChild(h('div', 'color:#9aa', T2('Zatím žádné.', 'None yet.')));
  E.ladders.forEach((l, i) => { const row = h('div', 'border:1px solid #333;padding:4px;margin:3px 0'); row.append(h('span', '', (i + 1) + '. ' + T2('z patra ', 'from ') + l.from + ' → ' + l.to + ' '), Bt('✖', () => { E.ladders.splice(i, 1); save(); lists(); need = true; })); right.appendChild(row); });
+ right.appendChild(h('div', 'font-weight:bold;margin:10px 0 4px', T2('Vršky žebříků (tento díl)', 'Ladder tops (this piece)')));
+ { let any = false; WK.pieces[pid].levels.forEach((Lv, k) => { const m = E.ladderTop[k] || {}; let n = 0; for (const i in m) if (m[i] === 1) n++; if (!n) return; any = true; right.appendChild(h('div', 'border:1px solid #333;padding:4px;margin:3px 0', lvName(k) + ': ' + n + ' ' + T2('buněk', 'cells'))); }); if (!any) right.appendChild(h('div', 'color:#9aa', T2('Zatím žádné.', 'None yet.'))); }
  right.appendChild(h('div', 'font-weight:bold;margin:12px 0 4px', T2('Uložení', 'Saving')));
  right.appendChild(h('div', 'color:#9aa;margin-bottom:4px', T2('Změny se ukládají v prohlížeči. Stáhni soubor volkus-notes.json a nahraj ho do content/kt3/killzones/ na GitHubu (nebo mi ho pošli).', 'Changes stay in this browser. Download volkus-notes.json and upload it to content/kt3/killzones/ on GitHub (or send it to me).')));
  right.appendChild(Bt(T2('Stáhnout JSON', 'Download JSON'), download)); right.appendChild(Bt(T2('Kopírovat', 'Copy'), copy));
  const f = h('input'); f.type = 'file'; f.accept = '.json'; f.style.display = 'none'; f.onchange = () => { const r = new FileReader(); r.onload = () => { try { imp(JSON.parse(r.result)); } catch (e) { toast(T2('Neplatný soubor', 'Invalid file')); } }; if (f.files[0]) r.readAsText(f.files[0]); }; right.appendChild(f); right.appendChild(Bt(T2('Načíst soubor', 'Load file'), () => f.click()));
- right.appendChild(Bt(T2('Smazat změny tohoto dílu', 'Clear this piece'), () => { if (confirm(T2('Opravdu smazat všechny změny tohoto dílu?', 'Really clear all changes of this piece?'))) { delete N.pieces[pid]; undo = []; save(); lists(); need = true; } }));
+ right.appendChild(Bt(T2('Smazat změny tohoto dílu', 'Clear this piece'), () => { if (confirm(T2('Opravdu smazat všechny změny tohoto dílu?', 'Really clear all changes of this piece?'))) { delete N.pieces[pid]; undo = []; save(); lists(); need = true; pneed = true; } }));
 }
 // ---- export / import ----
 function rl(arr, nx) { arr.sort((a, b) => a - b); const out = []; let cur = null; for (const i of arr) { const z = (i / nx) | 0, x = i % nx; if (cur && cur[0] === z && cur[2] === x - 1) cur[2] = x; else { cur = [z, x, x]; out.push(cur); } } return out; }
-function expo() { const out = { version: 1, cellCm: CELL, note: 'cells: [z, x0, x1] runs in the grid nx*nz of volkus-walk.js; windows and ladders in cm (frame of the piece), y in mm above the table', pieces: {} };
+const KEYS = ['floor', 'door', 'ladderTop'];
+function expo() { const out = { version: 1, cellCm: CELL, note: 'cells: [z, x0, x1] runs in the grid nx*nz of volkus-walk.js; windows and ladders in cm (frame of the piece), y in mm above the table; ladderTop = cells where the top of a ladder may rest, per level', pieces: {} };
  for (const id of Object.keys(N.pieces)) { const E = N.pieces[id]; if (!WK.pieces[id]) continue; const p = WK.pieces[id], o = { nx: p.nx, nz: p.nz }; let any = false;
-  for (const key of ['floor', 'door']) for (const k of Object.keys(E[key] || {})) { const m = E[key][k], add = [], del = []; for (const i in m) (m[i] === 1 ? add : del).push(+i); if (!add.length && !del.length) continue; (o[key] = o[key] || {})[k] = { yCm: p.levels[k].yCm, add: rl(add, p.nx), del: rl(del, p.nx) }; any = true; }
+  for (const key of KEYS) for (const k of Object.keys(E[key] || {})) { const m = E[key][k], add = [], del = []; for (const i in m) (m[i] === 1 ? add : del).push(+i); if (!add.length && !del.length) continue; (o[key] = o[key] || {})[k] = { yCm: p.levels[k].yCm, add: rl(add, p.nx), del: rl(del, p.nx) }; any = true; }
   if (E.windows && E.windows.length) { o.windows = E.windows; any = true; } if (E.ladders && E.ladders.length) { o.ladders = E.ladders.map(l => ({ ...l, fromYCm: p.levels[l.from].yCm, toYCm: p.levels[l.to].yCm })); any = true; }
   if (any) out.pieces[id] = o; }
  return out; }
 function download() { const b = new Blob([JSON.stringify(expo())], { type: 'application/json' }), a = h('a'); a.href = URL.createObjectURL(b); a.download = 'volkus-notes.json'; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
 function copy() { const s = JSON.stringify(expo()); try { navigator.clipboard.writeText(s).then(() => toast(T2('Zkopírováno', 'Copied')), () => toast(T2('Nelze kopírovat, použij Stáhnout', 'Cannot copy, use Download'))); } catch (e) { toast(T2('Nelze kopírovat, použij Stáhnout', 'Cannot copy, use Download')); } }
-function imp(j) { for (const id of Object.keys(j.pieces || {})) { if (!WK.pieces[id]) continue; const o = j.pieces[id], E = PE(id), nx = WK.pieces[id].nx; E.floor = {}; E.door = {};
-  for (const key of ['floor', 'door']) for (const k of Object.keys(o[key] || {})) { const m = E[key][k] = {}; for (const [z, x0, x1] of o[key][k].add || []) for (let x = x0; x <= x1; x++) m[z * nx + x] = 1; for (const [z, x0, x1] of o[key][k].del || []) for (let x = x0; x <= x1; x++) m[z * nx + x] = 0; }
+function imp(j) { for (const id of Object.keys(j.pieces || {})) { if (!WK.pieces[id]) continue; const o = j.pieces[id], E = PE(id), nx = WK.pieces[id].nx; E.floor = {}; E.door = {}; E.ladderTop = {};
+  for (const key of KEYS) for (const k of Object.keys(o[key] || {})) { const m = E[key][k] = {}; for (const [z, x0, x1] of o[key][k].add || []) for (let x = x0; x <= x1; x++) m[z * nx + x] = 1; for (const [z, x0, x1] of o[key][k].del || []) for (let x = x0; x <= x1; x++) m[z * nx + x] = 0; }
   E.windows = o.windows || []; E.ladders = (o.ladders || []).map(l => ({ from: l.from, to: l.to, a: l.a, b: l.b })); }
- save(); ui(); need = true; toast(T2('Načteno', 'Loaded')); }
+ save(); ui(); need = true; pneed = true; toast(T2('Načteno', 'Loaded')); }
 // ---- drawing ----
 const col = (r, g, b) => 0xff000000 | (b << 16) | (g << 8) | r;
-function paintOff() { const I = info(pid), p = I.p, E = PE(pid), fE = E.floor[lv] || {}, dE = E.door[lv] || {}; if (off.width !== p.nx || off.height !== p.nz) { off.width = p.nx; off.height = p.nz; }
+function paintOff() { const I = info(pid), p = I.p, E = PE(pid), fE = E.floor[lv] || {}, dE = E.door[lv] || {}, tE = E.ladderTop[lv] || {}; if (off.width !== p.nx || off.height !== p.nz) { off.width = p.nx; off.height = p.nz; }
  const id = octx.createImageData(p.nx, p.nz), d = new Uint32Array(id.data.buffer), yMm = Math.round(sliceMm), iy = I.vis ? Math.min(I.vis.ny - 1, Math.floor(yMm / MMIN / I.vis.cell)) : 0, ground = p.levels[lv].yCm < 1.5;
  const effFloor = (k, i) => { const e = (PE(pid).floor[k] || {})[i]; return e !== undefined ? e === 1 : I.base[k][i] !== 255; };
  for (let z = 0; z < p.nz; z++) for (let x = 0; x < p.nx; x++) { const i = z * p.nx + x; let c = col(24, 26, 30);
@@ -6930,6 +6945,7 @@ function paintOff() { const I = info(pid), p = I.p, E = PE(pid), fE = E.floor[lv
   const fv = fE[i], dv = dE[i], fl = fv !== undefined ? fv === 1 : I.base[lv][i] !== 255, dr = dv !== undefined ? dv === 1 : !!(I.door[lv] && I.door[lv][i] === 1);
   if (dr) c = col(224, 140, 50); else if (fl) c = col(52, 124, 82);
   if (sliceOn && I.vis && x < I.vis.nx && z < I.vis.nz) { const k = (iy * I.vis.nz + z) * I.vis.nx + x; if ((I.vis.solid[k >> 3] >> (k & 7)) & 1) c = col(205, 205, 212); }
+  if (tE[i] === 1) c = layer === 'ladderTop' ? col(190, 110, 240) : col(130, 84, 176);
   d[i] = c; }
  octx.putImageData(id, 0, 0); }
 const sx = c => V.ox + c / CELL * V.s, sz = c => V.oy + c / CELL * V.s;
@@ -6943,25 +6959,48 @@ function draw() { const w = cv.width = cv.clientWidth, hh = cv.height = cv.clien
  if (drag && drag.kind === 'rect') { const a = drag.a, b = drag.b; ctx.strokeRect(V.ox + Math.min(a[0], b[0]) * V.s, V.oy + Math.min(a[1], b[1]) * V.s, Math.abs(a[0] - b[0]) * V.s, Math.abs(a[1] - b[1]) * V.s); }
  if (drag && drag.kind === 'line') { ctx.beginPath(); ctx.moveTo(V.ox + drag.a[0] * V.s, V.oy + drag.a[1] * V.s); ctx.lineTo(V.ox + drag.b[0] * V.s, V.oy + drag.b[1] * V.s); ctx.stroke(); }
  ctx.setLineDash([]);
- if (hover && (layer === 'floor' || layer === 'door') && tool !== 'hand' && !drag) { const cxl = Math.floor(hover[0]) - Math.floor((bs - 1) / 2), czl = Math.floor(hover[1]) - Math.floor((bs - 1) / 2); ctx.strokeStyle = erase ? '#ef6b5b' : '#6fd08c'; ctx.strokeRect(V.ox + cxl * V.s, V.oy + czl * V.s, bs * V.s, bs * V.s); }
+ if (hover && isP() && tool !== 'hand' && !drag) { const cxl = Math.floor(hover[0]) - Math.floor((bs - 1) / 2), czl = Math.floor(hover[1]) - Math.floor((bs - 1) / 2); ctx.strokeStyle = erase ? '#ef6b5b' : layer === 'ladderTop' ? '#c9a6ff' : '#6fd08c'; ctx.strokeRect(V.ox + cxl * V.s, V.oy + czl * V.s, bs * V.s, bs * V.s); }
 }
-function loop() { if (ov.style.display === 'none') return; if (need) { need = false; try { draw(); } catch (e) {} } requestAnimationFrame(loop); }
+// ---- live 3D preview: the game's own picture, aimed at the piece ----
+const PV = { yaw: 0.7, pitch: 0.95, dist: 9 }; let pneed = true, lastP = 0, savedCam = null, pdrag = null;
+pcv.addEventListener('pointerdown', e => { pcv.setPointerCapture(e.pointerId); pdrag = { x: e.clientX, y: e.clientY, yaw: PV.yaw, pitch: PV.pitch }; pcv.style.cursor = 'grabbing'; });
+pcv.addEventListener('pointermove', e => { if (!pdrag) return; PV.yaw = pdrag.yaw + (e.clientX - pdrag.x) * 0.008; PV.pitch = Math.min(1.5, Math.max(0.25, pdrag.pitch + (e.clientY - pdrag.y) * 0.006)); pneed = true; });
+const pend2 = () => { pdrag = null; pcv.style.cursor = 'grab'; }; pcv.addEventListener('pointerup', pend2); pcv.addEventListener('pointercancel', pend2);
+pcv.addEventListener('wheel', e => { e.preventDefault(); PV.dist = Math.min(40, Math.max(3, PV.dist * Math.exp(e.deltaY * 0.001))); pneed = true; }, { passive: false });
+function renderPrev(t) { if (!pneed || !showPrev || t - lastP < 120) return; pneed = false; lastP = t;
+ const w = pcv.width = pcv.clientWidth, hh = pcv.height = pcv.clientHeight; if (w < 10 || hh < 10) return; pctx.fillStyle = '#111'; pctx.fillRect(0, 0, w, hh);
+ let pl = null; try { pl = walkPlacements(WK, LAYOUT).find(q => q.id === pid); } catch (e) { pl = null; }
+ const gc = document.getElementById('cv'); pctx.font = '13px sans-serif';
+ if (!pl || !gc) { pctx.fillStyle = '#9aa'; pctx.fillText(T2('3D náhled není k dispozici (díl není v rozložení).', '3D preview not available (piece is not in the layout).'), 14, 24); return; }
+ const p = WK.pieces[pid], Lv = p.levels[lv], c = fromPieceCm(pl, p.nx * CELL / 2, p.nz * CELL / 2);
+ try { Object.assign(CAM, { yaw: PV.yaw, pitch: PV.pitch, dist: PV.dist, T: [c[0], c[1], Lv.yCm / IN] }); paint(performance.now()); } catch (e) { pctx.fillStyle = '#ef6b5b'; pctx.fillText(String(e && e.message || e), 14, 24); return; }
+ const k = Math.min(w / gc.width, hh / gc.height), ox = (w - gc.width * k) / 2, oy = (hh - gc.height * k) / 2; pctx.drawImage(gc, ox, oy, gc.width * k, gc.height * k);
+ const B = basis(), ZB = typeof zb !== 'undefined' ? zb : null, GW = typeof W !== 'undefined' ? W : gc.width, zy = Lv.yCm / IN + 0.03;
+ const pr = (X, Z) => { const b = fromPieceCm(pl, X, Z); return proj([b[0], b[1], zy], B); };
+ const vis = q => { if (q[2] < 0.4) return false; if (!ZB) return true; const px = q[0] | 0, py = q[1] | 0; if (px < 0 || py < 0 || px >= GW) return true; const v = ZB[py * GW + px]; return !(v > 1 / Math.max(0.1, q[2] - 0.2)); };
+ const quad = (ix, iz, n) => [pr(ix * CELL, iz * CELL), pr((ix + n) * CELL, iz * CELL), pr((ix + n) * CELL, (iz + n) * CELL), pr(ix * CELL, (iz + n) * CELL)];
+ const m = PE(pid).ladderTop[lv] || {}; pctx.fillStyle = 'rgba(190,110,240,0.65)'; pctx.beginPath(); let nCells = 0;
+ for (const key in m) { if (m[key] !== 1) continue; const i = +key, ix = i % p.nx, iz = (i / p.nx) | 0, q = quad(ix, iz, 1); if (q.some(a => a[2] < 0.4)) continue; const cx0 = (q[0][0] + q[2][0]) / 2, cy0 = (q[0][1] + q[2][1]) / 2, cz0 = (q[0][2] + q[2][2]) / 2; if (!vis([cx0, cy0, cz0])) continue; q.forEach((a, j) => { j ? pctx.lineTo(ox + a[0] * k, oy + a[1] * k) : pctx.moveTo(ox + a[0] * k, oy + a[1] * k); }); pctx.closePath(); if (++nCells > 40000) break; }
+ pctx.fill();
+ if (hover && isP() && tool !== 'hand') { const r0 = Math.floor((bs - 1) / 2), ix = Math.floor(hover[0]) - r0, iz = Math.floor(hover[1]) - r0; if (ix + bs > 0 && iz + bs > 0 && ix < p.nx && iz < p.nz) { const q = quad(ix, iz, bs); if (!q.some(a => a[2] < 0.4)) { pctx.strokeStyle = erase ? '#ef6b5b' : '#ffffff'; pctx.lineWidth = 2; pctx.beginPath(); q.forEach((a, j) => { j ? pctx.lineTo(ox + a[0] * k, oy + a[1] * k) : pctx.moveTo(ox + a[0] * k, oy + a[1] * k); }); pctx.closePath(); pctx.stroke(); } } }
+ pctx.fillStyle = 'rgba(255,255,255,0.75)'; pctx.fillText(pid + ' · ' + lvName(lv), 10, hh - 10); }
+function loop() { if (ov.style.display === 'none') return; if (need) { need = false; try { draw(); } catch (e) {} } try { renderPrev(performance.now()); } catch (e) {} requestAnimationFrame(loop); }
 // ---- editing ----
 function pt(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left - V.ox) / V.s, (e.clientY - r.top - V.oy) / V.s]; }
-function setCell(i, val, ch, seen) { if (seen.has(i)) return; seen.add(i); const m = PE(pid)[layer][lv] || (PE(pid)[layer][lv] = {}), prev = m[i]; if (prev === val) return; ch.push([i, prev]); m[i] = val; }
+function setCell(i, val, ch, seen) { if (seen.has(i)) return; seen.add(i); const m = PE(pid)[layer][lv] || (PE(pid)[layer][lv] = {}), prev = m[i]; if (prev === val) return; ch.push([i, prev]); m[i] = val; pneed = true; }
 function stamp(q, ch, seen) { const p = WK.pieces[pid], r0 = Math.floor((bs - 1) / 2), cx0 = Math.floor(q[0]) - r0, cz0 = Math.floor(q[1]) - r0; for (let z = cz0; z < cz0 + bs; z++) for (let x = cx0; x < cx0 + bs; x++) if (x >= 0 && z >= 0 && x < p.nx && z < p.nz) setCell(z * p.nx + x, erase ? 0 : 1, ch, seen); }
 function lineStamp(a, b, ch, seen) { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]))); for (let i = 0; i <= n; i++) stamp([a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n], ch, seen); }
-function pushCells(ch) { if (ch.length) { undo.push({ k: 'cells', pid, layer, lv, ch }); save(); } }
-function doUndo() { const u = undo.pop(); if (!u) return; const E = PE(u.pid); if (u.k === 'cells') { const m = E[u.layer][u.lv] || {}; for (let j = u.ch.length - 1; j >= 0; j--) { const [i, prev] = u.ch[j]; if (prev === undefined) delete m[i]; else m[i] = prev; } } else if (u.k === 'win') { const i = E.windows.indexOf(u.o); if (i >= 0) E.windows.splice(i, 1); } else if (u.k === 'lad') { const i = E.ladders.indexOf(u.o); if (i >= 0) E.ladders.splice(i, 1); } save(); lists(); need = true; }
+function pushCells(ch) { if (ch.length) { undo.push({ k: 'cells', pid, layer, lv, ch }); save(); lists(); pneed = true; } }
+function doUndo() { const u = undo.pop(); if (!u) return; const E = PE(u.pid); if (u.k === 'cells') { const m = E[u.layer][u.lv] || {}; for (let j = u.ch.length - 1; j >= 0; j--) { const [i, prev] = u.ch[j]; if (prev === undefined) delete m[i]; else m[i] = prev; } } else if (u.k === 'win') { const i = E.windows.indexOf(u.o); if (i >= 0) E.windows.splice(i, 1); } else if (u.k === 'lad') { const i = E.ladders.indexOf(u.o); if (i >= 0) E.ladders.splice(i, 1); } save(); lists(); need = true; pneed = true; }
 cv.addEventListener('contextmenu', e => e.preventDefault());
 cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); const q = pt(e);
- if (e.button === 1 || e.button === 2 || space || ((layer === 'floor' || layer === 'door') && tool === 'hand')) { drag = { kind: 'pan', x: e.clientX, y: e.clientY, ox: V.ox, oy: V.oy }; return; }
- if (layer === 'window' || ((layer === 'floor' || layer === 'door') && tool === 'rect')) drag = { kind: 'rect', a: q, b: q };
+ if (e.button === 1 || e.button === 2 || space || (isP() && tool === 'hand')) { drag = { kind: 'pan', x: e.clientX, y: e.clientY, ox: V.ox, oy: V.oy }; return; }
+ if (layer === 'window' || (isP() && tool === 'rect')) drag = { kind: 'rect', a: q, b: q };
  else if (layer === 'ladder' || tool === 'line') drag = { kind: 'line', a: q, b: q };
  else { drag = { kind: 'paint', ch: [], seen: new Set() }; stamp(q, drag.ch, drag.seen); } need = true; });
 cv.addEventListener('pointermove', e => { const q = pt(e); hover = q; const p = WK.pieces[pid], x = Math.floor(q[0]), z = Math.floor(q[1]);
  stat.textContent = x >= 0 && z >= 0 && x < p.nx && z < p.nz ? 'x ' + (q[0] * CELL).toFixed(2) + ' cm · z ' + (q[1] * CELL).toFixed(2) + ' cm · ' + T2('buňka ', 'cell ') + x + ',' + z : '';
- if (drag) { if (drag.kind === 'pan') { V.ox = drag.ox + e.clientX - drag.x; V.oy = drag.oy + e.clientY - drag.y; } else if (drag.kind === 'paint') stamp(q, drag.ch, drag.seen); else drag.b = q; } need = true; });
+ if (drag) { if (drag.kind === 'pan') { V.ox = drag.ox + e.clientX - drag.x; V.oy = drag.oy + e.clientY - drag.y; } else if (drag.kind === 'paint') stamp(q, drag.ch, drag.seen); else drag.b = q; } need = true; if (isP()) pneed = true; });
 cv.addEventListener('pointerup', e => { if (!drag) return; const d = drag; drag = null; const q = pt(e), p = WK.pieces[pid], E = PE(pid);
  if (d.kind === 'paint') pushCells(d.ch);
  else if (d.kind === 'rect') { const x0 = Math.min(d.a[0], q[0]), x1 = Math.max(d.a[0], q[0]), z0 = Math.min(d.a[1], q[1]), z1 = Math.max(d.a[1], q[1]);
@@ -6973,9 +7012,9 @@ cv.addEventListener('wheel', e => { e.preventDefault(); const r = cv.getBounding
 addEventListener('keydown', e => { if (ov.style.display === 'none') return; const t = e.target && e.target.tagName; if (t === 'INPUT' || t === 'SELECT' || t === 'TEXTAREA') { if (e.key === 'Escape') e.target.blur(); return; } const k = e.key.toLowerCase();
  if (k === 'escape') close(); else if (k === ' ') { space = true; e.preventDefault(); } else if (k === 'z' && !e.metaKey && !e.ctrlKey || (k === 'z' && (e.metaKey || e.ctrlKey))) { doUndo(); e.preventDefault(); } else if (k === 'b') { tool = 'brush'; ui(); } else if (k === 'r') { tool = 'rect'; ui(); } else if (k === 'l') { tool = 'line'; ui(); } else if (k === 'h') { tool = 'hand'; ui(); } else if (k === 'e') { erase = !erase; ui(); } });
 addEventListener('keyup', e => { if (e.key === ' ') space = false; });
-addEventListener('resize', () => { if (ov.style.display !== 'none') { fit(); } });
-function open() { ov.style.display = 'flex'; setSlice(); ui(); fit(); loop(); }
-function close() { ov.style.display = 'none'; drag = null; }
+addEventListener('resize', () => { if (ov.style.display !== 'none') { fit(); pneed = true; } });
+function open() { try { savedCam = JSON.parse(JSON.stringify(CAM)); } catch (e) { savedCam = null; } ov.style.display = 'flex'; setSlice(); ui(); fit(); pneed = true; loop(); }
+function close() { ov.style.display = 'none'; drag = null; pdrag = null; if (savedCam) { try { Object.assign(CAM, savedCam); } catch (e) {} savedCam = null; } dirty = true; }
 // button in the terrain editor
 const host = document.getElementById('tools'), ob = h('button', 'width:auto;display:none', T2('✎ Díly', '✎ Pieces')); ob.id = 'annBtn'; ob.onclick = open; if (host) host.insertBefore(ob, host.firstChild); else { ob.style.cssText = 'position:fixed;left:12px;bottom:60px;z-index:36;width:auto;display:none'; document.body.appendChild(ob); }
 const _r = render; render = function () { const r = _r.apply(this, arguments); try { ob.style.display = mode === 'editor' ? '' : 'none'; } catch (e) {} return r; };
