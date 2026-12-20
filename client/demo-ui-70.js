@@ -1,9 +1,10 @@
 // Visibility view with rays. The operative you click (own or enemy) is the viewer. Rays are cast from the eyes of the model (o.eye, see demo-ui-75; the base centre when there are none) around it (720 at rest, 180 while moving)
 // and each ray is searched for the farthest point that is still visible (bisection on the game's own visibility test, so walls, windows, floors and the 3D line of sight count, accuracy about 0.5 mm).
-// The reach of the rays is drawn as a visibility area (green; the rest of the board red) with thin rays, cut at the camera's near plane (window.__ktClip from demo-ui-72). Labels: an enemy that is seen gets distance, cover,
-// obscured, valid target (and why not); an enemy that is not seen has only its red ring, no text. A friend gets a label only when the viewer can use an ability or action on it right now (it is the active operative and
-// the game offers an action with that friend as the target); otherwise only the ring is drawn. While the move reach of the active operative is shown (demo-ui-73) only the labels are drawn; once a place is picked (drag or click)
-// everything is shown from the new place, recomputed about 7 times a second.
+// The reach of the rays is drawn as a visibility area (green; the rest of the board red) with thin rays, cut at the camera's near plane (window.__ktClip from demo-ui-72). Info boxes (build 108): an enemy that is seen gets a small box above the model with its name,
+// its stats as on the card (APL, Move, Save, Wounds) and below it, in the same style, how it is seen: distance, cover, obscured, valid target (and why not); an enemy that is not seen has only its red ring, no box. A friend gets a box only when
+// the viewer can use an ability or action on it right now (it is the active operative and the game offers an action with that friend as the target); otherwise only the ring is drawn. While the move reach of the active operative is shown (demo-ui-73)
+// only the boxes are drawn; once a place is picked (drag or click) everything is shown from the new place, recomputed about 7 times a second.
+// The switch is the button "Sight" in the top bar (demo-ui-89); the old button of this file is hidden but still pressed by it.
 // Build 87: the whole file runs in a function scope. Before, it was a plain block, and its function draw(B) was copied into the global name draw (a sloppy-mode rule), which replaced the core draw() that
 // renderMain calls without arguments; render then failed with "undefined is not an object (evaluating 'B.eye')" and the rest of the screen (panels, End activation) was not drawn.
 (()=>{
@@ -54,7 +55,23 @@ function labels(V){const t=performance.now();if(info&&info.id===V.o.id&&(info.k=
   else if(vis&&ints().has(tg.id))lines.push([T2('vidí','visible')+' · '+geo.distance(S2,vo.id,tg.id).toFixed(1)+'″','#9f9']);
   list.push({t:tg,vis,lines});}
  info={id:V.o.id,k:V.key,t,list};return list;}
-function text(s,x,y,col){cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(s,x,y);cx.fillStyle=col;cx.fillText(s,x,y);}
+// stats line as on the card
+function statsOf(o){const inj=o.wounds<o.maxWounds/2,apl=o.apl+(o.aplBonus||0)-(o.stun?1:0),mv=inj?Math.max(4,o.move-2):o.move;
+ return loc('stat.apl')+' '+apl+' · '+loc('stat.move')+' '+mv+'″ · '+loc('stat.save')+' '+o.save+'+ · '+loc('stat.wounds')+' '+o.wounds+'/'+o.maxWounds;}
+// small box above the model: name, stats, then the lines of how it is seen
+function infoBox(tg,lines,B,z){const base=proj([tg.pos.x,tg.pos.y,opH(tg)+z+0.4],B);if(base[2]<0.4)return;
+ const sc=cv.width/(innerWidth||cv.width),f1=Math.max(11,Math.round(13*sc)),f2=Math.max(10,Math.round(11*sc)),pad=6*sc,col=(OWN[tg.owner]||{}).c||'#fff',st=statsOf(tg);
+ cx.save();cx.textAlign='left';
+ cx.font='bold '+f1+'px sans-serif';let w=cx.measureText(tg.name).width;
+ cx.font=f2+'px sans-serif';w=Math.max(w,cx.measureText(st).width);for(const[s]of lines)w=Math.max(w,cx.measureText(s).width);
+ const lh=f2+3*sc,h=pad*2+f1+3*sc+lh+(lines.length?4*sc+lines.length*lh:0),bw=w+pad*2+4*sc;
+ let x0=Math.round(base[0]-bw/2),y0=Math.round(base[1]-h);x0=Math.max(2,Math.min(cv.width-bw-2,x0));y0=Math.max(2,y0);
+ cx.fillStyle='rgba(10,12,14,.9)';cx.fillRect(x0,y0,bw,h);cx.fillStyle=col;cx.fillRect(x0,y0,3*sc,h);cx.strokeStyle='rgba(255,255,255,.22)';cx.lineWidth=Math.max(1,sc);cx.strokeRect(x0,y0,bw,h);
+ let y=y0+pad+f1;cx.font='bold '+f1+'px sans-serif';cx.fillStyle='#fff';cx.fillText(tg.name,x0+pad+3*sc,y);
+ y+=lh;cx.font=f2+'px sans-serif';cx.fillStyle='#aab3bd';cx.fillText(st,x0+pad+3*sc,y);
+ if(lines.length){y+=2*sc;cx.strokeStyle='rgba(255,255,255,.15)';cx.beginPath();cx.moveTo(x0+pad,y);cx.lineTo(x0+bw-pad,y);cx.stroke();y+=2*sc;
+  for(const[s,c]of lines){y+=lh;cx.fillStyle=c;cx.fillText(s,x0+pad+3*sc,y-2*sc);}}
+ cx.restore();}
 function drawVis(B){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)return;const vo=V.vo,lift=q=>(typeof opLift==='function'?opLift(q):0),K=window.__ktClip;
  if(done&&done.id===V.o.id&&K&&!window.__ktReachShown){const n=done.n,ox=done.ox,oy=done.oy,z0=0.03,O=[ox,oy,z0],Pp=[],Ep=[];
   for(let i=0;i<n;i++){const th=i*2*Math.PI/n,c=Math.cos(th),s=Math.sin(th);Pp.push([ox+c*done.d[i],oy+s*done.d[i],z0]);Ep.push([ox+c*done.m[i],oy+s*done.m[i],z0]);}
@@ -66,9 +83,10 @@ function drawVis(B){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)retu
  cx.save();cx.textAlign='center';cx.font='bold 12px sans-serif';
  {const z=lift(V.o),pr=V.o.baseMm/2/25.4+0.25;if(V.pre){const p0=ringPts(V.o.pos.x,V.o.pos.y,pr,B,0.06+z);cx.beginPath();p0.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.setLineDash([5,5]);cx.strokeStyle='rgba(127,209,255,0.5)';cx.lineWidth=2;cx.stroke();cx.setLineDash([]);}
   const pts=ringPts(vo.pos.x,vo.pos.y,pr,B,0.06+(V.pre?(vo.lv&&geo.walk&&geo.walk.pieces[vo.lv.piece]&&geo.walk.pieces[vo.lv.piece].levels[vo.lv.level]?geo.walk.pieces[vo.lv.piece].levels[vo.lv.level].yCm/2.54:0):z));cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.strokeStyle='#7fd1ff';cx.lineWidth=3;cx.stroke();}
+ const boxes=[];
  for(const it of labels(V)){const tg=it.t,z=lift(tg),pr=tg.baseMm/2/25.4,pts=ringPts(tg.pos.x,tg.pos.y,pr+0.12,B,0.06+z);cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.strokeStyle=it.vis?'#6f6':'#f66';cx.lineWidth=2;cx.stroke();
-  if(!it.lines.length)continue;
-  const base=proj([tg.pos.x,tg.pos.y,opH(tg)+z+0.5],B);if(base[2]<0.4)continue;let y=base[1]-it.lines.length*14+8;for(const[s,c]of it.lines){text(s,base[0],y,c);y+=14;}}
- cx.restore();}
+  if(it.lines.length)boxes.push([tg,it.lines,z]);}
+ cx.restore();
+ for(const[tg,lines,z]of boxes)infoBox(tg,lines,B,z);}
 const _del=drawEqLabels;drawEqLabels=function(B){_del(B);try{drawVis(B);}catch(e){}};
 })();
