@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=129;
+const KT_BUILD=130;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -8069,16 +8069,17 @@ eqCheck=function(s,p,type,x,y,rot,geo){
  catch(e){return _e(s,p,type,x,y,rot,geo);}};
 })();
 
-// LADDER SPOTS IN THE GAME (build 121; build 122: new export of 20 Dec 2026, 22:08: stronghold A 8 spots, stronghold B 8 spots, large ruins unchanged; build 123: climbing moved into the engine; build 125: direction of the ladder from the spots). The ranges drawn in the tool "Pieces" (demo-ui-77, export volkus-ladder-spots.json) are kept here as SPOTS: per piece [level of the top, top line a, top line b, foot line a, foot line b], cm in the frame of the piece.
+// LADDER SPOTS IN THE GAME (build 121; build 122: new export of 20 Dec 2026, 22:08: stronghold A 8 spots, stronghold B 8 spots, large ruins unchanged; build 123: climbing moved into the engine; build 125: direction of the ladder from the spots; build 130: window.__ktLadSpots).
+// The ranges drawn in the tool "Pieces" (demo-ui-77, export volkus-ladder-spots.json) are kept here as SPOTS: per piece [level of the top, top line a, top line b, foot line a, foot line b], cm in the frame of the piece.
 // Meaning (as drawn): the FOOT line is the range of places where the standing ladder (its marker) may be, the TOP line is where its top rests, point for point (the same fraction along both lines). Pieces without spots (small ruins) keep the model rules of demo-ui-92.
 // 1) PLACING (eqCheck): near a piece that has spots (within 4 cm of its grid) a ladder may only stand ON a foot line (within 0.15 inch, the marker is shown snapped to the line when you place it, see eqGhost below), not anywhere along a wall;
 //    the other rules of the book stay: wholly in the territory, more than 2 inches from other ladders and from equipment terrain, and (new here, it was missing) MORE THAN 1 INCH FROM DOORS: the centre of the marker at least 1.26 inch (1 inch + half the width of the ladder, about 0.26 inch) from a door cell of the ground floor of the piece
 //    (doors only; what else counts as an "access point" is not decided). Access points other than doors are not checked.
 // 2) The marker remembers its TOP: after eqPlace (wrapped) the marker has top = [x, y] (the point of the top line that belongs to the place on the foot line) and topLevel = the level of the spot.
 // 3) CLIMBING is in the engine (packages/engine/walkmove.js ladderHop and walknav.js ladderCells, build 123): a ladder with a top lets a base climb up when it starts within 1 inch of the ladder and lands on the level of the spot within 1 inch of the top, down the other way round;
-//    a ladder without a top (old markers, the test scenario of demo-ui-79) works as before (within 2.4 inches of the marker). It could not be wrapped here: the walk engine is one closure (WALKENG in tools/build-demo.mjs), only createWalkGeo, createWalkNav, obstacleHeight, vaultCost, standOptions, inDoor and canStep leave it.
-// 4) window.__ktLadSnap(q, state) (used by the test of demo-ui-78) gives the nearest allowed place on a foot line; window.__ktLadAttach(marker) puts the top into a marker placed by the test.
-// 5) DIRECTION (build 125): outN(spot, s) is the direction in which the ladder faces: perpendicular to the foot line, pointing from the top line to the foot line (the part of the vector top->foot that is not along the line). window.__ktLadDir(x, y) gives it for a point on a foot line (within 0.6 inch), used by the model of the ladder (demo-ui-94) and by the ghost.
+//    a ladder without a top (old markers) works as before (within 2.4 inches of the marker). It could not be wrapped here: the walk engine is one closure (WALKENG in tools/build-demo.mjs), only createWalkGeo, createWalkNav, obstacleHeight, vaultCost, standOptions, inDoor and canStep leave it.
+// 4) window.__ktLadSnap(q, state) (used by the test of demo-ui-78) gives the nearest allowed place on a foot line; window.__ktLadAttach(marker) puts the top into a marker placed by the test; window.__ktLadSpots() gives all spots in board coordinates ({id, i, lv, T: top line, F: foot line}), used by the overlay of the test in demo-ui-94.
+// 5) DIRECTION: outN(spot, s) is the direction in which the ladder faces: perpendicular to the foot line, pointing from the top line to the foot line (the part of the vector top->foot that is not along the line). window.__ktLadDir(x, y) gives it for a point on a foot line (within 0.6 inch), used by the model of the ladder (demo-ui-94) and by the ghost.
 (()=>{
 const WK=typeof VOLKUS_WALK!=='undefined'?VOLKUS_WALK:null;if(!WK)return;
 const CELL=WK.cellCm||0.2032,IN=2.54,EQ_MR=20/25.4/2,TOL=0.15,DOOR=1.26;
@@ -8096,6 +8097,7 @@ let sc={k:'',v:[]};
 function all(){let sig='';try{sig=JSON.stringify(LAYOUT.map(e=>[e.id,e.x,e.y,e.rot]));}catch(_){return[];}if(sc.k===sig)return sc.v;const out=[];
  for(const id of Object.keys(SPOTS)){const pl=plOf(id);if(!pl)continue;SPOTS[id].forEach((r,i)=>out.push({id,i,lv:r[0],pl,T:[fromCm(pl,r[1][0],r[1][1]),fromCm(pl,r[2][0],r[2][1])],F:[fromCm(pl,r[3][0],r[3][1]),fromCm(pl,r[4][0],r[4][1])]}));}
  sc={k:sig,v:out};return out;}
+window.__ktLadSpots=()=>{try{return all().map(s=>({id:s.id,i:s.i,lv:s.lv,T:s.T,F:s.F}));}catch(e){return[];}};
 function nearestFoot(q){let best=null;for(const sp of all()){const a=sp.F[0],b=sp.F[1],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1e-9;let t=((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L2;t=Math.max(0,Math.min(1,t));const P=[a[0]+dx*t,a[1]+dy*t],d=Math.hypot(q[0]-P[0],q[1]-P[1]);if(!best||d<best.d)best={d,P,s:t,sp};}return best;}
 const topAt=(sp,s)=>[sp.T[0][0]+(sp.T[1][0]-sp.T[0][0])*s,sp.T[0][1]+(sp.T[1][1]-sp.T[0][1])*s];
 function outN(sp,s){const top=topAt(sp,s),a=sp.F[0],b=sp.F[1],tx=b[0]-a[0],ty=b[1]-a[1],L=Math.hypot(tx,ty)||1,ux=tx/L,uy=ty/L,P=[a[0]+tx*s,a[1]+ty*s];let dx=P[0]-top[0],dy=P[1]-top[1];const dot=dx*ux+dy*uy;dx-=dot*ux;dy-=dot*uy;const l=Math.hypot(dx,dy);return l>1e-6?[dx/l,dy/l]:[uy,-ux];}
@@ -8129,16 +8131,19 @@ try{if(typeof eqGhost==='function'){const _g=eqGhost;eqGhost=function(q){try{if(
 try{for(const L of['cs','en']){LOCA[L]=LOCA[L]||{};}Object.assign(LOCA.cs,{'err.door':'\u017deb\u0159\u00edk mus\u00ed b\u00fdt d\u00e1l ne\u017e 1\u2033 od dve\u0159\u00ed','err.ladderSpot':'\u017deb\u0159\u00edk lze postavit jen na vyzna\u010den\u00e9 \u010d\u00e1\u0159e'});Object.assign(LOCA.en,{'err.door':'A ladder must be more than 1\u2033 from doors','err.ladderSpot':'A ladder can only stand on a marked line'});}catch(e){}
 })();
 
-// LADDER MODEL (build 124, direction in 125, diagnostics in 126, marker.dir in 127, mesh turn and arrows in 129). Ladders are drawn with the model "lesenka-niz" of the equipment library (client/models-team-equip.js, slug 'equip').
+// LADDER MODEL (build 124, direction in 125, diagnostics in 126, marker.dir in 127, mesh turn and arrows in 129, spots overlay and test ladders in 130). Ladders are drawn with the model "lesenka-niz" of the equipment library (client/models-team-equip.js, slug 'equip').
 // Properties: height 3.25 inch (82.55 mm), a lean of 12 degrees from the vertical towards the wall, the foot at the marker, the FRONT of the model turned to the outward direction n.
 // DIRECTION n of a placed ladder, in this order: 1) marker.dir (the direction of the ghost at the moment of the click, demo-ui-78), 2) the spots of the export (window.__ktLadDir of demo-ui-93: perpendicular to the foot line, from the top line to the foot line), 3) the stored marker.top, 4) -Y of the board.
 // The placing code of the engine (equip.js eqPlace) keeps the marker exactly where the ghost was (x, y), so the only thing that can still differ between the ghost and a placed ladder is how the MESH of the model is turned inside its own file.
-// MESH TURN (build 129): the front of the mesh is assumed to be +X of the model (the orange arrow of the editor of operative models); if the OBJ has its front elsewhere, the ladder looks turned by a multiple of 90 degrees against the arrow.
-// Therefore a fixed turn (0, 90, 180, 270 degrees; localStorage 'kt-arena-ladder-yaw') is added to every ladder; in the test (?test=ladders) the button "Model turn" next to "Place ladder" changes it by 90 degrees. The yellow arrow on the table is the intended front (n) of every ladder
-// and of the ghost: the front of the model has to look the same way as the arrow. The orientation of the mesh itself is also the calibration of eq-ladder in Menu > Settings > Operative models > Equipment (OPCAL['eq-ladder']); both turns are added.
+// MESH TURN (build 129): the front of the mesh is assumed to be +X of the model (the orange arrow of the editor of operative models); a fixed turn (0, 90, 180, 270 degrees; localStorage 'kt-arena-ladder-yaw') is added to every ladder, the button "Model turn" in the test changes it by 90 degrees.
+// The yellow arrow on the table is the intended front (n) of every ladder and of the ghost. The orientation of the mesh itself is also the calibration of eq-ladder in Menu > Settings > Operative models > Equipment (OPCAL['eq-ladder']); both turns are added.
+// TEST (?test=ladders, build 130): (a) the old purple edges of demo-ui-79 (build 111, no longer the data) are switched off (window.__ktLadDbg stays false); instead every spot of the export is drawn: FOOT line blue, TOP line green (at the height of the upper floor), the two ends joined by thin lines, the number of the spot on the foot line;
+// (b) the two ladders that the test of demo-ui-79 builds on the old edges are replaced after 1.8 s by two ladders on the longest foot lines of stronghold A (in the middle of the line, or nearby when a rule forbids it), with their direction, and the first two operatives of player A are moved next to their feet.
 // DIAGNOSTICS: window.__ktLadInfo() says what state the library is in; window.__ktLadOkT is the time of the last successful drawing of a ladder model (used by demo-ui-78).
 (()=>{
 const SL='equip',NAME='lesenka-niz',LEAN=Math.tan(12*Math.PI/180),H_IN=3.25,YK='kt-arena-ladder-yaw';
+let TEST=false;try{TEST=new URLSearchParams(location.search).get('test')==='ladders';}catch(e){}
+if(TEST){try{Object.defineProperty(window,'__ktLadDbg',{get:()=>false,set:()=>{},configurable:true});}catch(e){}}
 let yawOff=0;try{yawOff=((parseInt(localStorage.getItem(YK),10)||0)%360+360)%360;}catch(e){}
 let mdl=null;
 function model(){try{if(!LIB[SL])libLoad(SL);const L=LIB[SL];if(!L||L.state!=='ready')return null;if(mdl)return mdl;const sg=s=>slugify(s||'');
@@ -8156,13 +8161,29 @@ const _de=drawEq;
 drawEq=function(B){_de(B);try{if(!S||!S.eq)return;for(const m of S.eq.markers)if(m.type==='ladder')put(m.x,m.y,dirOf(m).n,B,1);
  const g=window.__ktLadGhost;if(g&&!g.rm)put(g.x,g.y,g.n||[0,-1],B,g.ok?1:0.55);}catch(e){window.__ktLadErr=String(e&&e.message||e);}};
 const _dl=drawEqLabels;
-drawEqLabels=function(B){_dl(B);try{if(!window.__ktLadDbg||mode==='models'||!S||!S.eq)return;cx.save();cx.font='bold 11px sans-serif';cx.textAlign='center';
+drawEqLabels=function(B){_dl(B);try{if(!TEST||mode==='models'||!S||!S.eq)return;cx.save();cx.font='bold 11px sans-serif';cx.textAlign='center';
+ const seg=(a,b,za,zb,col,w,dash)=>{const p=proj([a[0],a[1],za],B),q=proj([b[0],b[1],zb],B);if(p[2]<0.4||q[2]<0.4)return;cx.strokeStyle=col;cx.lineWidth=w;cx.setLineDash(dash||[]);cx.beginPath();cx.moveTo(p[0],p[1]);cx.lineTo(q[0],q[1]);cx.stroke();};
+ const sp=window.__ktLadSpots?window.__ktLadSpots():[];
+ for(const s of sp){seg(s.F[0],s.F[1],0.06,0.06,'#35c9ff',3);seg(s.T[0],s.T[1],3.0,3.0,'#5be37a',3);seg(s.F[0],s.T[0],0.06,3.0,'rgba(255,255,255,0.35)',1,[3,4]);seg(s.F[1],s.T[1],0.06,3.0,'rgba(255,255,255,0.35)',1,[3,4]);
+  const mx=(s.F[0][0]+s.F[1][0])/2,my=(s.F[0][1]+s.F[1][1])/2,q=proj([mx,my,0.3],B);if(q[2]>0.4){cx.setLineDash([]);cx.lineWidth=3;cx.strokeStyle='#000';const t=String(s.i+1);cx.strokeText(t,q[0],q[1]);cx.fillStyle='#35c9ff';cx.fillText(t,q[0],q[1]);}}
+ cx.setLineDash([]);
  const arrow=(x,y,n)=>{const a=proj([x,y,0.08],B),b=proj([x+n[0]*1.3,y+n[1]*1.3,0.08],B),l=proj([x+n[0]*1.0-n[1]*0.22,y+n[1]*1.0+n[0]*0.22,0.08],B),r=proj([x+n[0]*1.0+n[1]*0.22,y+n[1]*1.0-n[0]*0.22,0.08],B);if(a[2]<0.4||b[2]<0.4)return;cx.lineWidth=3;cx.strokeStyle='#ffd24a';cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.moveTo(l[0],l[1]);cx.lineTo(b[0],b[1]);cx.lineTo(r[0],r[1]);cx.stroke();};
  for(const m of S.eq.markers){if(m.type!=='ladder')continue;const d=dirOf(m);arrow(m.x,m.y,d.n);const q=proj([m.x,m.y,H_IN+0.6],B);if(q[2]<0.4)continue;const a=Math.round(Math.atan2(d.n[1],d.n[0])*180/Math.PI),t=d.src+' '+a+'\u00b0 +'+yawOff+'\u00b0';cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(t,q[0],q[1]);cx.fillStyle='#ffd24a';cx.fillText(t,q[0],q[1]);}
  const g=window.__ktLadGhost;if(g&&!g.rm)arrow(g.x,g.y,g.n||[0,-1]);
  cx.restore();}catch(e){}};
-if(new URLSearchParams(location.search).get('test')==='ladders')setTimeout(()=>{try{const bar=document.getElementById('vtools');const b=document.createElement('button');b.id='vtYaw';const lab=()=>{b.textContent=T2('Otočení modelu: ','Model turn: ')+yawOff+'\u00b0';};lab();
- b.onclick=()=>{yawOff=(yawOff+90)%360;try{localStorage.setItem(YK,String(yawOff));}catch(e){}lab();dirty=true;};(bar||document.body).appendChild(b);}catch(e){}},50);
+if(TEST){
+ setTimeout(()=>{try{const bar=document.getElementById('vtools');const b=document.createElement('button');b.id='vtYaw';const lab=()=>{b.textContent=T2('Otočení modelu: ','Model turn: ')+yawOff+'\u00b0';};lab();
+  b.onclick=()=>{yawOff=(yawOff+90)%360;try{localStorage.setItem(YK,String(yawOff));}catch(e){}lab();dirty=true;};(bar||document.body).appendChild(b);}catch(e){}},50);
+ setTimeout(()=>{try{if(!S||!S.eq||!window.__ktLadSpots)return;const r2=v=>Math.round(v*100)/100;
+  S.eq.markers=S.eq.markers.filter(m=>!String(m.id).startsWith('eq-A-test-'));
+  const sp=window.__ktLadSpots().filter(s=>s.id==='stronghold-a').map(s=>({s,len:Math.hypot(s.F[1][0]-s.F[0][0],s.F[1][1]-s.F[0][1])})).sort((a,b)=>b.len-a.len),made=[];
+  for(const{s}of sp){if(made.length>=2)break;for(const t of[0.5,0.35,0.65,0.25,0.75]){const x=r2(s.F[0][0]+(s.F[1][0]-s.F[0][0])*t),y=r2(s.F[0][1]+(s.F[1][1]-s.F[0][1])*t);if(made.some(m=>Math.hypot(m.x-x,m.y-y)<2.5))continue;let r;try{r=eqCheck(S,'A','ladder',x,y,0,geo);}catch(e){continue;}
+    if(r.ok){const mk={id:'eq-A-test-'+made.length,type:'ladder',owner:'A',x,y,rot:0,inside:false,against:r.against},d=window.__ktLadDir&&window.__ktLadDir(x,y);if(d)mk.dir=[+d[0].toFixed(4),+d[1].toFixed(4)];try{window.__ktLadAttach(mk);}catch(e){}S.eq.markers.push(mk);made.push(mk);break;}}}
+  const ops=Object.values(S.operatives).filter(o=>o.owner==='A');
+  made.forEach((m,i)=>{const o=ops[i];if(!o||!m.dir)return;const rr=o.baseMm/2/25.4;for(const d of[1.1,1.4,1.8,2.2]){const x=r2(m.x+m.dir[0]*d),y=r2(m.y+m.dir[1]*d);if(x<rr||y<rr||x>30-rr||y>22-rr)continue;if(TERRAIN.some(t=>blocksMove(t)&&ptPoly([x,y],t.poly)<rr+0.3))continue;
+    if(Object.values(S.operatives).some(q=>q!==o&&q.pos&&Math.hypot(q.pos.x-x,q.pos.y-y)<rr+q.baseMm/2/25.4+0.3))continue;o.pos={x,y};break;}});
+  geoSig='';try{syncGeo();}catch(e){}dirty=true;try{render();}catch(e){}}catch(e){console.error(e);}},1800);
+}
 })();
 
 // TWO-FINGER PAN ON TOUCH SCREENS (build 128). With two fingers on the board (phones, tablets) the map follows the middle point between the fingers (CAM.T moves so that the point of the table under the middle point stays under it);
