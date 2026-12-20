@@ -1,6 +1,6 @@
-// FLY (team rule of e.g. the Sanctifier Cherub; every operative whose rules list contains 'fly'): whenever it performs Reposition, Fall Back or Charge it can FLY instead of moving: it is removed and set up again wholly within
+// FLY (team rule of e.g. the Sanctifier Cherub; every operative whose rules list contains 'fly'): whenever it performs Reposition, Fall Back or Charge it flies instead of moving: it is removed and set up again wholly within
 // its Move (horizontally, a straight line, ignoring terrain, walls and enemies on the way; Charge gets no extra distance). The usual limits of the action stay (Charge must end in an enemy's control range, Reposition and Fall Back must not).
-// The operative card gets the rows "Fly - Reposition / Fall Back / Charge"; click the row, then the place on the map.
+// This file holds the rule and the actions (opAct flyRepo / flyFall / flyCharge); demo-ui-73 makes the drag and the click of a flier use them, so a flier always flies.
 {
 const FK={flyRepo:'reposition',flyFall:'fallBack',flyCharge:'charge'};
 const LB={flyRepo:'Reposition',flyFall:'Fall Back',flyCharge:'Charge'};
@@ -40,17 +40,8 @@ const _da=doApply;doApply=function(a,k){if(a&&a.type==='opAct'&&FK[a.kind]&&type
 const _fmt=fmt;fmt=function(e){if(e.t==='opAct'&&e.kind==='flyMove')return nm(e.operativeId)+' přeletěl (Fly: '+(LB[Object.keys(FK).find(k=>FK[k]===e.act)]||e.act)+')';return _fmt(e);};
 const L2={cs:{},en:{}};for(const k of Object.keys(FK)){L2.cs['act.'+k]='Fly – '+LB[k];L2.en['act.'+k]='Fly – '+LB[k];}
 for(const k of Object.keys(L2))LOCA[k]=Object.assign(LOCA[k]||{},L2[k]);
-const _ce=cardEl;cardEl=function(o){const c=_ce(o);try{flyRows(c,o);}catch(e){}return c;};
-function flyRows(card,o){if(!defFly(S,o))return;let L=[];try{if(S.phase==='firefight'&&S.current===o.id&&!S.react&&!S.fight)L=legalActions(S,geo);}catch(e){}
- let blk=card.querySelector('.acts');if(!blk){blk=E('div','acts');blk.appendChild(E('div','ah',T2('Akce operativce','Operative actions')));const tb=card.querySelector('table.wp');if(tb&&tb.nextSibling)card.insertBefore(blk,tb.nextSibling);else card.appendChild(blk);}
- for(const k of Object.keys(FK)){const list=L.filter(a=>a.type==='opAct'&&a.kind===k&&a.operativeId===o.id),row=E('div','ar'+(list.length?' on':' off'));
-  row.appendChild(E('span','az','\u2708'));row.appendChild(E('b','an','Fly \u00b7 '+LB[k]));
-  row.appendChild(E('span','ab',T2('Přelet: operativec se vyjme a postaví znovu do vzdálenosti Move (vzdušnou čarou, bez překážek).','Fly: the operative is removed and set up again within its Move (straight line, ignoring obstacles).')));
-  row.appendChild(E('span','ap',ACTIONS[FK[k]].ap+' AP'));
-  row.onclick=()=>{if(!list.length){toast(S.current!==o.id?T2('Operativec teď není aktivní.','This operative is not active now.'):T2('Teď nelze: AP, dosah nepřítele nebo omezení akce.','Not available now: AP, enemy range or action limit.'));return;}doApply(list[0]);};
-  blk.appendChild(row);}}
 const _del=drawEqLabels;drawEqLabels=function(B){_del(B);
  try{const a=smokeMode;if(a&&a.type==='opAct'&&FK[a.kind]){const o=S.operatives[a.operativeId],z=(typeof opLift==='function'?opLift(o):0),pts=ringPts(o.pos.x,o.pos.y,mvOf(o),B,0.07+z);
   cx.save();cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.fillStyle='rgba(120,220,255,0.10)';cx.fill();cx.setLineDash([8,6]);cx.strokeStyle='#7fd1ff';cx.lineWidth=2;cx.stroke();cx.restore();}}catch(e){}};
-window.__fly={has:defFly,range:mvOf};
+window.__fly={has:defFly,range:mvOf,check:flyCheck,FK,LB};
 }
