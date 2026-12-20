@@ -5,6 +5,9 @@
 // Build 109: the right half of the plan is a live 3D view of the piece with the game's own textured rendering: the game picture is painted with the camera aimed at the piece (the editor covers the game, so nothing is seen there)
 // and copied into the preview; the painted ladder-top cells (and the brush under the mouse) are projected into it and only drawn where they are not hidden by the model. Drag = turn, wheel = zoom. The camera of the game is put back when the editor closes.
 // Where a ladder stands is NOT painted: it is upright against the terrain, so the game derives it from the painted top (outward normal of the nearest outer edge of the piece).
+// Build 110: (a) the cut slider starts exactly at the height of the picked floor (the button says 7.5 cm, the slider 75 mm; before there was an extra 15 mm); the plan itself is cut 2.5 mm above the stated height
+// so the slab of the floor is not what is shown. (b) The placement of the piece for the 3D preview is built here (layout entry + footprint, the same piece frame as walkgeo.js) instead of calling the engine function walkPlacements,
+// which was not reachable from the client and made the preview say that the piece is not in the layout.
 (() => {
 const WK = typeof VOLKUS_WALK !== 'undefined' ? VOLKUS_WALK : null, VS = typeof VOLKUS_VIS !== 'undefined' ? VOLKUS_VIS : null;
 if (!WK) return;
@@ -36,7 +39,7 @@ slCb.onchange = () => { sliceOn = slCb.checked; need = true; }; slR.oninput = ()
 const slLab = () => { slL.textContent = T2('Řez modelu ve výšce: ', 'Model cut at height: ') + sliceMm + ' mm (' + (sliceMm / MMIN).toFixed(2) + '″)'; };
 const lvName = k => { const L = WK.pieces[pid].levels[k]; return (L.yCm < 1.5 ? T2('Země', 'Ground') : T2('Patro ', 'Floor ') + k) + ' · ' + L.yCm.toFixed(1) + ' cm'; };
 function fit() { const p = WK.pieces[pid], w = cv.clientWidth || 800, hh = cv.clientHeight || 600; V.s = Math.max(2, Math.min((w - 40) / p.nx, (hh - 40) / p.nz)); V.ox = (w - p.nx * V.s) / 2; V.oy = (hh - p.nz * V.s) / 2; need = true; }
-function setSlice() { const I = info(pid); slR.max = I.vis ? Math.round(I.vis.ny * I.vis.cell * MMIN) : 200; sliceMm = Math.min(+slR.max, Math.round(WK.pieces[pid].levels[lv].yCm * 10) + 15); slR.value = sliceMm; slLab(); }
+function setSlice() { const I = info(pid); slR.max = I.vis ? Math.round(I.vis.ny * I.vis.cell * MMIN) : 200; sliceMm = Math.min(+slR.max, Math.round(WK.pieces[pid].levels[lv].yCm * 10)); slR.value = sliceMm; slLab(); }
 function ui() {
  top.innerHTML = ''; const sel = h('select', 'padding:5px;background:#1b1d20;color:#ddd;border:1px solid #444'); ids.forEach(i => { const o = h('option', '', i); o.value = i; if (i === pid) o.selected = true; sel.appendChild(o); }); sel.onchange = () => { pid = sel.value; lv = 0; selWin = -1; ladTo = Math.min(1, WK.pieces[pid].levels.length - 1); setSlice(); fit(); ui(); pneed = true; };
  top.append(h('b', '', T2('Díl terénu', 'Terrain piece')), sel);
@@ -109,7 +112,7 @@ function imp(j) { for (const id of Object.keys(j.pieces || {})) { if (!WK.pieces
 // ---- drawing ----
 const col = (r, g, b) => 0xff000000 | (b << 16) | (g << 8) | r;
 function paintOff() { const I = info(pid), p = I.p, E = PE(pid), fE = E.floor[lv] || {}, dE = E.door[lv] || {}, tE = E.ladderTop[lv] || {}; if (off.width !== p.nx || off.height !== p.nz) { off.width = p.nx; off.height = p.nz; }
- const id = octx.createImageData(p.nx, p.nz), d = new Uint32Array(id.data.buffer), yMm = Math.round(sliceMm), iy = I.vis ? Math.min(I.vis.ny - 1, Math.floor(yMm / MMIN / I.vis.cell)) : 0, ground = p.levels[lv].yCm < 1.5;
+ const id = octx.createImageData(p.nx, p.nz), d = new Uint32Array(id.data.buffer), yMm = Math.round(sliceMm), iy = I.vis ? Math.min(I.vis.ny - 1, Math.floor((yMm + 2.5) / MMIN / I.vis.cell)) : 0, ground = p.levels[lv].yCm < 1.5;
  const effFloor = (k, i) => { const e = (PE(pid).floor[k] || {})[i]; return e !== undefined ? e === 1 : I.base[k][i] !== 255; };
  for (let z = 0; z < p.nz; z++) for (let x = 0; x < p.nx; x++) { const i = z * p.nx + x; let c = col(24, 26, 30);
   if (showOther) for (let k = 0; k < p.levels.length; k++) if (k !== lv && effFloor(k, i)) { c = col(36, 46, 70); break; }
@@ -139,16 +142,20 @@ pcv.addEventListener('pointerdown', e => { pcv.setPointerCapture(e.pointerId); p
 pcv.addEventListener('pointermove', e => { if (!pdrag) return; PV.yaw = pdrag.yaw + (e.clientX - pdrag.x) * 0.008; PV.pitch = Math.min(1.5, Math.max(0.25, pdrag.pitch + (e.clientY - pdrag.y) * 0.006)); pneed = true; });
 const pend2 = () => { pdrag = null; pcv.style.cursor = 'grab'; }; pcv.addEventListener('pointerup', pend2); pcv.addEventListener('pointercancel', pend2);
 pcv.addEventListener('wheel', e => { e.preventDefault(); PV.dist = Math.min(40, Math.max(3, PV.dist * Math.exp(e.deltaY * 0.001))); pneed = true; }, { passive: false });
+// placement of the piece on the board (same piece frame as packages/engine/walkgeo.js): layout entry x, y, rot + footprint; odd = the grid is turned a quarter against the footprint
+function plOf(id) { let e = null; try { e = LAYOUT.find(x => x.id === id); } catch (_) { e = null; } if (!e) return null; const p = WK.pieces[id]; let q = null; try { q = placementOf(VOLKUS.features.find(x => x.id === id), e); } catch (_) { q = null; }
+ const wCm = (q && q.wCm) || e.wCm || p.footprintCm[0], hCm = (q && q.hCm) || e.hCm || p.footprintCm[1], gw = p.nx * CELL, odd = Math.abs(gw - p.footprintCm[1]) < Math.abs(gw - p.footprintCm[0]) - 1e-6;
+ return { id, x: e.x, y: e.y, rot: e.rot || 0, wCm, hCm, odd }; }
+function fromCm(pl, X, Z) { const a = pl.rot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), lx = pl.odd ? pl.wCm / 2 - Z : X - pl.wCm / 2, lz = pl.odd ? X - pl.hCm / 2 : Z - pl.hCm / 2, ix = lx / IN, iz = lz / IN; return [pl.x + ix * c - iz * s, pl.y + ix * s + iz * c]; }
 function renderPrev(t) { if (!pneed || !showPrev || t - lastP < 120) return; pneed = false; lastP = t;
  const w = pcv.width = pcv.clientWidth, hh = pcv.height = pcv.clientHeight; if (w < 10 || hh < 10) return; pctx.fillStyle = '#111'; pctx.fillRect(0, 0, w, hh);
- let pl = null; try { pl = walkPlacements(WK, LAYOUT).find(q => q.id === pid); } catch (e) { pl = null; }
- const gc = document.getElementById('cv'); pctx.font = '13px sans-serif';
- if (!pl || !gc) { pctx.fillStyle = '#9aa'; pctx.fillText(T2('3D náhled není k dispozici (díl není v rozložení).', '3D preview not available (piece is not in the layout).'), 14, 24); return; }
- const p = WK.pieces[pid], Lv = p.levels[lv], c = fromPieceCm(pl, p.nx * CELL / 2, p.nz * CELL / 2);
+ const pl = plOf(pid), gc = document.getElementById('cv'); pctx.font = '13px sans-serif';
+ if (!pl || !gc) { pctx.fillStyle = '#9aa'; pctx.fillText(T2('3D náhled není k dispozici (díl není v aktuálním rozložení).', '3D preview not available (the piece is not in the current layout).'), 14, 24); return; }
+ const p = WK.pieces[pid], Lv = p.levels[lv], c = fromCm(pl, p.nx * CELL / 2, p.nz * CELL / 2);
  try { Object.assign(CAM, { yaw: PV.yaw, pitch: PV.pitch, dist: PV.dist, T: [c[0], c[1], Lv.yCm / IN] }); paint(performance.now()); } catch (e) { pctx.fillStyle = '#ef6b5b'; pctx.fillText(String(e && e.message || e), 14, 24); return; }
  const k = Math.min(w / gc.width, hh / gc.height), ox = (w - gc.width * k) / 2, oy = (hh - gc.height * k) / 2; pctx.drawImage(gc, ox, oy, gc.width * k, gc.height * k);
  const B = basis(), ZB = typeof zb !== 'undefined' ? zb : null, GW = typeof W !== 'undefined' ? W : gc.width, zy = Lv.yCm / IN + 0.03;
- const pr = (X, Z) => { const b = fromPieceCm(pl, X, Z); return proj([b[0], b[1], zy], B); };
+ const pr = (X, Z) => { const b = fromCm(pl, X, Z); return proj([b[0], b[1], zy], B); };
  const vis = q => { if (q[2] < 0.4) return false; if (!ZB) return true; const px = q[0] | 0, py = q[1] | 0; if (px < 0 || py < 0 || px >= GW) return true; const v = ZB[py * GW + px]; return !(v > 1 / Math.max(0.1, q[2] - 0.2)); };
  const quad = (ix, iz, n) => [pr(ix * CELL, iz * CELL), pr((ix + n) * CELL, iz * CELL), pr((ix + n) * CELL, (iz + n) * CELL), pr(ix * CELL, (iz + n) * CELL)];
  const m = PE(pid).ladderTop[lv] || {}; pctx.fillStyle = 'rgba(190,110,240,0.65)'; pctx.beginPath(); let nCells = 0;
