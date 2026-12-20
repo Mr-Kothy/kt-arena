@@ -1,15 +1,15 @@
-// LADDER SPOTS IN THE GAME (build 121; build 122: new export of 20 Dec 2026, 22:08: stronghold A 8 spots, stronghold B 8 spots, large ruins unchanged). The ranges drawn in the tool "Pieces" (demo-ui-77, export volkus-ladder-spots.json) are kept here as SPOTS: per piece [level of the top, top line a, top line b, foot line a, foot line b], cm in the frame of the piece.
+// LADDER SPOTS IN THE GAME (build 121; build 122: new export of 20 Dec 2026, 22:08: stronghold A 8 spots, stronghold B 8 spots, large ruins unchanged; build 123: climbing moved into the engine). The ranges drawn in the tool "Pieces" (demo-ui-77, export volkus-ladder-spots.json) are kept here as SPOTS: per piece [level of the top, top line a, top line b, foot line a, foot line b], cm in the frame of the piece.
 // Meaning (as drawn): the FOOT line is the range of places where the standing ladder (its marker) may be, the TOP line is where its top rests, point for point (the same fraction along both lines). Pieces without spots (small ruins) keep the model rules of demo-ui-92.
 // 1) PLACING (eqCheck): near a piece that has spots (within 4 cm of its grid) a ladder may only stand ON a foot line (within 0.15 inch, the marker is shown snapped to the line when you place it, see eqGhost below), not anywhere along a wall;
 //    the other rules of the book stay: wholly in the territory, more than 2 inches from other ladders and from equipment terrain, and (new here, it was missing) MORE THAN 1 INCH FROM DOORS: the centre of the marker at least 1.26 inch (1 inch + half the width of the ladder, about 0.26 inch) from a door cell of the ground floor of the piece
 //    (doors only; what else counts as an "access point" is not decided). Access points other than doors are not checked.
 // 2) The marker remembers its TOP: after eqPlace (wrapped) the marker has top = [x, y] (the point of the top line that belongs to the place on the foot line) and topLevel = the level of the spot.
-// 3) CLIMBING (ladderHop, wrapped; it is used by routeWalk and by the navigation of the movement preview): a ladder with a top only lets a base climb up when it starts within 1 inch of the ladder (as before) and lands on the level of the spot within 1 inch of the top, down the other way round;
-//    a ladder without a top (old markers, the test scenario of demo-ui-79) works as before (within 2.4 inches of the marker).
+// 3) CLIMBING is in the engine (packages/engine/walkmove.js ladderHop and walknav.js ladderCells, build 123): a ladder with a top lets a base climb up when it starts within 1 inch of the ladder and lands on the level of the spot within 1 inch of the top, down the other way round;
+//    a ladder without a top (old markers, the test scenario of demo-ui-79) works as before (within 2.4 inches of the marker). It could not be wrapped here: the walk engine is one closure (WALKENG in tools/build-demo.mjs), only createWalkGeo, createWalkNav, obstacleHeight, vaultCost, standOptions, inDoor and canStep leave it.
 // 4) window.__ktLadSnap(q, state) (used by the test of demo-ui-78) gives the nearest allowed place on a foot line; window.__ktLadAttach(marker) puts the top into a marker placed by the test.
 (()=>{
 const WK=typeof VOLKUS_WALK!=='undefined'?VOLKUS_WALK:null;if(!WK)return;
-const CELL=WK.cellCm||0.2032,IN=2.54,EQ_MR=20/25.4/2,LAD_R=EQ_MR,TOL=0.15,DOOR=1.26,TOP_R=1.0;
+const CELL=WK.cellCm||0.2032,IN=2.54,EQ_MR=20/25.4/2,TOL=0.15,DOOR=1.26;
 const SPOTS={
 'stronghold-a':[[1,[1.63,5.17],[4.52,7.42],[1.02,5.96],[3.91,8.21]],[1,[4.52,7.45],[6.14,7.15],[4.88,9.42],[6.5,9.12]],[1,[6.14,7.15],[8.41,8.9],[4.92,8.73],[7.19,10.48]],[1,[8.41,8.9],[8.77,10.9],[6.44,9.25],[6.8,11.25]],[1,[8.77,10.9],[10.78,11.84],[7.92,12.71],[9.93,13.65]],[1,[0.93,1.16],[3.3,1.17],[0.94,-0.84],[3.31,-0.83]],[1,[0.88,1.12],[0.93,5.19],[-1.12,1.14],[-1.07,5.21]],[1,[12.46,12.73],[12.43,10.27],[14.46,12.71],[14.43,10.25]]],
 'stronghold-b':[[1,[12.51,1.94],[12.52,7.09],[10.51,1.94],[10.52,7.09]],[1,[12.47,7.17],[14.76,8.48],[11.48,8.91],[13.77,10.22]],[1,[14.76,8.48],[14.91,10.64],[12.76,8.62],[12.91,10.78]],[1,[14.8,10.68],[12.41,12.27],[13.69,9.01],[11.3,10.6]],[1,[12.41,12.27],[12,15.34],[10.43,12.01],[10.02,15.08]],[1,[12.35,18.06],[12.05,15.36],[10.36,18.28],[10.06,15.58]],[1,[19.35,11.17],[19.3,8.33],[21.35,11.13],[21.3,8.29]],[1,[12.51,1.9],[14.76,1.91],[12.52,-0.1],[14.77,-0.09]]],
@@ -47,10 +47,6 @@ eqCheck=function(s,p,type,x,y,rot,geo){
 function attach(m){const n=nearestFoot([m.x,m.y]);if(n&&n.d<=TOL){const t=topAt(n.sp,n.s);m.top=[+t[0].toFixed(3),+t[1].toFixed(3)];m.topLevel=n.sp.lv;}}
 window.__ktLadAttach=m=>{try{attach(m);}catch(e){}};
 const _ep=eqPlace;eqPlace=function(s,ev,a,geo){const n0=s.eq.markers.length,r=_ep(s,ev,a,geo);try{if(a.type==='placeItem')for(let i=n0;i<s.eq.markers.length;i++){const m=s.eq.markers[i];if(m.type==='ladder'&&!m.top)attach(m);}}catch(e){}return r;};
-const _lh=ladderHop;
-ladderHop=function(L,rr,a,b,p,q){if(!L||!L.length)return false;const wt=L.filter(m=>m.top),wo=L.filter(m=>!m.top);if(wo.length&&_lh(wo,rr,a,b,p,q))return true;if(!wt.length)return false;
- const up=p.piece===null&&q.piece!==null,dn=q.piece===null&&p.piece!==null;if(!up&&!dn)return false;const piece=up?q.piece:p.piece,fl=up?q:p,foot=up?a:b,tp=up?b:a;
- return wt.some(m=>m.against===piece&&Math.hypot(foot[0]-m.x,foot[1]-m.y)-rr-LAD_R<=1&&(m.topLevel===undefined||fl.level===m.topLevel)&&Math.hypot(tp[0]-m.top[0],tp[1]-m.top[1])<=TOP_R);};
 window.__ktLadSnap=function(q,s){const n=nearestFoot(q);if(!n||n.d>3)return null;const sp=n.sp,top=topAt(sp,n.s),x=Math.round(n.P[0]*100)/100,y=Math.round(n.P[1]*100)/100,tx=sp.F[1][0]-sp.F[0][0],ty=sp.F[1][1]-sp.F[0][1],Lt=Math.hypot(tx,ty)||1,ox=n.P[0]-top[0],oy=n.P[1]-top[1],Lo=Math.hypot(ox,oy)||1;
  let r;try{r=eqCheck(s,x<15?'A':'B','ladder',x,y,0,geo);}catch(e){r={ok:false,reason:String(e&&e.message||e)};}
  return{ok:!!r.ok,reason:r.reason,x,y,t:[tx/Lt,ty/Lt],n:[ox/Lo,oy/Lo],against:r.against,snapped:true};};

@@ -1,19 +1,22 @@
 // Moving a base through terrain pieces that have floors (walkgeo.js): the path is sampled and every sample must be standable;
 // changing floor needs a climb link. Returns the cheapest vertical cost (up: at least 2", rounded up; down: the first 2" are free) and the end floor.
 import { standOptions, canStep, inDoor, fineScan, obstacleHeight } from './walkgeo.js';
-const INCH_CM = 2.54, STEP = 0.25, key = (o) => (o.piece || '') + '#' + o.level, LAD_R = 20 / 25.4 / 2, LAD_MAX = 3.5;
+const INCH_CM = 2.54, STEP = 0.25, key = (o) => (o.piece || '') + '#' + o.level, LAD_R = 20 / 25.4 / 2, LAD_MAX = 3.5, TOP_R = 1.0;
 const samples = (from, path) => { const out = []; let p = from; for (const q of path) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.max(1, Math.ceil(L / STEP)); for (let i = 1; i <= n; i++) out.push([p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n]); p = q; } return out; };
 // lad: a ladder (universal equipment, 3.25" tall) stands against the climbed building within control range, so the vertical distance counts as 1" (up: 1", down: free); only for a climb of up to 3.5".
 // The cheaper of the ladder and the plain climb is taken by the searches (a plain climb costs the height, at least 2", rounded up).
 export const stepCost = (a, b, lad) => { const dy = (b.yCm - a.yCm) / INCH_CM; if (lad && Math.abs(dy) > 1e-6 && Math.abs(dy) <= LAD_MAX) return dy > 0 ? 1 : 0; return dy > 1e-6 ? Math.ceil(Math.max(2, dy) - 1e-9) : dy < -1e-6 ? Math.ceil(Math.max(0, -dy - 2) - 1e-9) || 0 : 0; };
 // Climbing over a low obstacle (wall up to 3" high) and down again: up costs the height (at least 2", rounded up), the way down the part beyond 2".
 export const vaultCost = (hMM) => (hMM > 0 ? stepCost({ yCm: 0 }, { yCm: hMM / 10 }) + stepCost({ yCm: hMM / 10 }, { yCm: 0 }) : 0);
-// Ladders (universal equipment, markers {x,y,against}): a hop between the table and an upper floor of the piece the ladder leans on, over the wall that has no floor cells.
-// Up: the base starts within 1" of the ladder and lands within 2.4" of it; down the other way round. rr = base radius in inches.
+// The landing of a ladder on its upper floor f at the point pt: a ladder with a TOP (marker.top = [x,y] and marker.topLevel, set by the ladder spots of the piece editor, client/demo-ui-93.js) lands on the level of the spot within 1" of the top;
+// a ladder without a top (old markers) within 2.4" of the marker.
+const landsOn = (m, pt, f) => (m.top ? (m.topLevel === undefined || f.level === m.topLevel) && Math.hypot(pt[0] - m.top[0], pt[1] - m.top[1]) <= TOP_R : Math.hypot(pt[0] - m.x, pt[1] - m.y) <= 2.4);
+// Ladders (universal equipment, markers {x,y,against,top?,topLevel?}): a hop between the table and an upper floor of the piece the ladder leans on, over the wall that has no floor cells.
+// Up: the base starts within 1" of the ladder and lands at the top of the ladder; down the other way round. rr = base radius in inches.
 export const ladderHop = (L, rr, a, b, p, q) => {
   if (!L || !L.length) return false;
-  if (p.piece === null && q.piece !== null) return L.some((m) => m.against === q.piece && Math.hypot(a[0] - m.x, a[1] - m.y) - rr - LAD_R <= 1 && Math.hypot(b[0] - m.x, b[1] - m.y) <= 2.4);
-  if (q.piece === null && p.piece !== null) return L.some((m) => m.against === p.piece && Math.hypot(b[0] - m.x, b[1] - m.y) - rr - LAD_R <= 1 && Math.hypot(a[0] - m.x, a[1] - m.y) <= 2.4);
+  if (p.piece === null && q.piece !== null) return L.some((m) => m.against === q.piece && Math.hypot(a[0] - m.x, a[1] - m.y) - rr - LAD_R <= 1 && landsOn(m, b, q));
+  if (q.piece === null && p.piece !== null) return L.some((m) => m.against === p.piece && Math.hypot(b[0] - m.x, b[1] - m.y) - rr - LAD_R <= 1 && landsOn(m, a, p));
   return false;
 };
 // start: the floor the operative stands on ({piece,level,yCm}; null = table). Returns {ok, extra, end} or {ok:false, reason, at}.

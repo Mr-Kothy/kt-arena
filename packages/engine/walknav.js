@@ -1,6 +1,6 @@
 // Grid navigation over floors (used when buildings are enterable): Dijkstra on a 0.25" grid per standing option (table / floor of a piece),
 // then straight-line simplification so the path has few segments. W = world of pfWorld (bounds, start, r, rt, polys, circles) without the walkable pieces.
-// ladders (universal equipment, markers {x,y,against}) add climbs from the table to the floor of the piece they lean on (a floor up to 3.5" high) and back down (see ladderHop in walkmove.js);
+// ladders (universal equipment, markers {x,y,against,top?,topLevel?}) add climbs from the table to the floor of the piece they lean on (a floor up to 3.5" high) and back down (see ladderHop in walkmove.js);
 // the search takes the cheaper of the ladder and the plain climb.
 import { inPoly, ptPoly } from './geo2d.js';
 import { standOptions, canStep, inDoor, fineScan } from './walkgeo.js';
@@ -21,13 +21,13 @@ export function createWalkNav(walk, places, W, baseMM, heightMM, start, cap, lad
   const LADS = ladders || [], rr = baseMM / 2 / 25.4;
   const pos = (i, j) => [W.start[0] + i * G, W.start[1] + j * G], ncache = new Map();
   const optsAt = (i, j) => { const k = i + ',' + j; let v = ncache.get(k); if (v === undefined) { const p = pos(i, j); v = okPoint(W, p) ? standOptions(walk, places, p[0], p[1], baseMM, heightMM) : null; ncache.set(k, v); } return v; };
-  // per ladder: the landing cell on an upper floor of its piece (within 2.4", a floor up to 3.5" high) and the foot cell on the table (within control range)
+  // per ladder: the landing cell on an upper floor of its piece (a floor up to 3.5" high; with a top of the ladder spot: on the level of the spot within 1" of the top, otherwise the cell nearest to the marker within 2.4") and the foot cell on the table (within control range)
   const lcache = new Map();
   const ladderCells = (m) => { let v = lcache.get(m); if (v) return v; v = { top: null, foot: null };
     const I0 = Math.round((m.x - W.start[0]) / G), J0 = Math.round((m.y - W.start[1]) / G), R = Math.ceil(2.4 / G);
     for (let di = -R; di <= R; di++) for (let dj = -R; dj <= R; dj++) { const i = I0 + di, j = J0 + dj, p = pos(i, j), d = Math.hypot(p[0] - m.x, p[1] - m.y); if (d > 2.4) continue; const oo = optsAt(i, j); if (!oo) continue;
-      const up = oo.options.filter((o) => o.piece === m.against && o.yCm >= 1.5 && o.yCm <= 3.5 * 2.54 + 1e-6), tb = oo.options.filter((o) => o.piece === null);
-      if (up.length && (!v.top || d < v.top.d)) v.top = { i, j, d, opts: up };
+      const up = oo.options.filter((o) => o.piece === m.against && o.yCm >= 1.5 && o.yCm <= 3.5 * 2.54 + 1e-6 && (m.topLevel === undefined || o.level === m.topLevel)), tb = oo.options.filter((o) => o.piece === null), dt = m.top ? Math.hypot(p[0] - m.top[0], p[1] - m.top[1]) : d;
+      if (up.length && (!m.top || dt <= 1.0) && (!v.top || dt < v.top.d)) v.top = { i, j, d: dt, opts: up };
       if (tb.length && d - rr - LR <= 1 && (!v.foot || d < v.foot.d)) v.foot = { i, j, d, opts: tb }; }
     lcache.set(m, v); return v; };
   const states = new Map(), byCell = new Map(), heap = new Heap();
