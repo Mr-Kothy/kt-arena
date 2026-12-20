@@ -1,6 +1,6 @@
-// Drawing close to the camera. (1) The projection no longer divides by a tiny or negative depth (points behind the camera used to land mirrored on the screen). (2) A textured triangle that is partly behind the near plane
+// Drawing close to the camera and the quality levels. (1) The projection no longer divides by a tiny or negative depth (points behind the camera used to land mirrored on the screen). (2) A textured triangle that is partly behind the near plane
 // is cut at the plane instead of being dropped (the dropped triangles were the holes through which the sky - blue and orange stripes - showed). (3) Helpers for 2D overlays: window.__ktClip.addPoly / addSeg cut polygons and
-// segments at the near plane before they are projected.
+// segments at the near plane before they are projected. (4) window.__ktQ (set by demo-ui-74): terrain without textures (Quality 1) and a coarser texture level for the medium model quality.
 {
 const NZ=0.32;
 proj=function(P,B){const v=V3.sub(P,B.eye),z=V3.dot(v,B.f),zz=z<0.2?0.2:z;return[W/2+FOC*V3.dot(v,B.r)/zz,H/2-FOC*V3.dot(v,B.u)/zz,z];};
@@ -12,8 +12,11 @@ function addSeg(a,b,B){const da=dep(a,B),db=dep(b,B);if(da<NZ&&db<NZ)return;let 
  if(da<NZ){const t=(NZ-da)/(db-da);p=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];}else if(db<NZ){const t=(NZ-da)/(db-da);q=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];}
  const u=proj(p,B),w=proj(q,B);cx.moveTo(u[0],u[1]);cx.lineTo(w[0],w[1]);}
 window.__ktClip={addPoly,addSeg,clipP};
-drawTexMesh=function(m,V,B,dim){const h=m.txh;if(!TEXON||!h)return false;if(!h.mips){texStart(m);return false;}
- const mips=h.mips,n=V.length,P=new Array(n),D=new Float32Array(n),t=m.t,uv=m.uv,e=B.eye,f=B.f,L=LIGHT,dm=dim==null?1:dim,NT=0.3;
+drawTexMesh=function(m,V,B,dim){const h=m.txh;if(!TEXON||!h)return false;
+ const Q=window.__ktQ;if(Q&&Q.flatTerrain&&LIB.volkus&&LIB.volkus.models&&LIB.volkus.models[m.id]===m)return false;
+ if(!h.mips){texStart(m);return false;}
+ let mips=h.mips;if(Q&&Q.bias&&mips.length>3){const kk='mb'+Q.bias;mips=h[kk]||(h[kk]=mips.slice(Q.bias));}
+ const n=V.length,P=new Array(n),D=new Float32Array(n),t=m.t,uv=m.uv,e=B.eye,f=B.f,L=LIGHT,dm=dim==null?1:dim,NT=0.3;
  for(let i=0;i<n;i++){const v=V[i];D[i]=(v[0]-e[0])*f[0]+(v[1]-e[1])*f[1]+(v[2]-e[2])*f[2];P[i]=D[i]>=NT?proj(v,B):null;}
  for(let k=0;k<t.length;k+=3){const i0=t[k],i1=t[k+1],i2=t[k+2];if(D[i0]<NT&&D[i1]<NT&&D[i2]<NT)continue;
   const p0=V[i0],p1=V[i1],p2=V[i2],ax=p1[0]-p0[0],ay=p1[1]-p0[1],az=p1[2]-p0[2],bx=p2[0]-p0[0],by=p2[1]-p0[1],bz=p2[2]-p0[2];let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;const nl=Math.hypot(nx,ny,nz)||1;nx/=nl;ny/=nl;nz/=nl;
