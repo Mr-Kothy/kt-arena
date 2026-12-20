@@ -3,11 +3,15 @@
 //    unfinished move, placing mode), the Ploys drawer, the CP pop-up, the selected target. The browser context menu is switched off (except in text fields).
 // 2) Turn glow at the top: only an indicator of whose turn it is. Player A = orange glow on the left, player B = blue glow on the right, whatever the camera does (the camera-dependent logic of demo-ui-22 is overridden).
 // 3) Objective tokens: the grey disc and the text "obj-a" are replaced by a ring in the colour of the player who controls the marker, with a target mark in the middle; a status (secured, TX, looted) is a small label under it.
-// 4) Button "See-through" (on by default, remembered): one switch for (a) the outline of operatives that are hidden behind terrain and (b) the objective tokens of block 3. The outline is the silhouette of the model itself
-//    (the model is drawn once into a mask by borrowing the triangle routines tri / ttri, then the edge of the mask is taken) and only those pixels of it are kept where the depth buffer of the picture holds something
-//    clearly closer than the operative, so only the covered parts are outlined. When the switch is off, the objectives are the normal flat disc of the picture (without text) and no outlines are drawn.
+//    Build 108: always on (before they depended on the outlines switch).
+// 4) View buttons in the top bar, on the left (build 108): Outlines (the outline of operatives hidden behind terrain; window.__ktXray, remembered), Sight (the visibility view of demo-ui-70), Reach (the move circles of demo-ui-73),
+//    Scenery (the surroundings of the board, window.__ktSurr read by demo-ui-76, remembered). A button is on when it is coloured, nothing else changes. The old separate buttons of demo-ui-70 and 73 stay in the page but are hidden;
+//    the new buttons press them. Also here: the target card (right) sits flush with the edge of the screen (the old offset of 34 px / 414 px was for a drawer that is no longer at the side).
+//    The outline is the silhouette of the model itself (the model is drawn once into a mask by borrowing the triangle routines tri / ttri, then the edge of the mask is taken) and only those pixels of it are kept where
+//    the depth buffer of the picture holds something clearly closer than the operative, so only the covered parts are outlined.
 
 window.__ktXray=(()=>{try{return localStorage.getItem('kt-arena-xray')!=='0';}catch(e){return true;}})();
+window.__ktSurr=(()=>{try{return localStorage.getItem('kt-arena-surr')!=='0';}catch(e){return true;}})();
 
 // ---- block 1: right click ----
 {
@@ -59,7 +63,7 @@ CanvasRenderingContext2D.prototype.fillText=function(t,x,y,w){
  if(typeof t==='string'&&t.charCodeAt(0)===0x25CE&&t.charAt(1)===' '&&gameMk()){const s=t.slice(2),i=s.indexOf(' [');ST.set(i<0?s:s.slice(0,i),i<0?'':s.slice(i+2,s.length-1));return;}
  return _ft.apply(this,arguments);};
 const isDisc=p=>p.length===20&&Math.abs(Math.hypot(p[0][0]-p[10][0],p[0][1]-p[10][1])/2-MARKER_R)<1e-6;
-const _pr=prism;prism=function(poly,z0,z1,col,B){if(window.__ktXray&&z0===0&&z1===0.08&&mode==='game'&&!PG&&poly&&isDisc(poly))return;return _pr.apply(this,arguments);};
+const _pr=prism;prism=function(poly,z0,z1,col,B){if(z0===0&&z1===0.08&&mode==='game'&&!PG&&poly&&isDisc(poly))return;return _pr.apply(this,arguments);};
 function path(pts){cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.closePath();}
 function token(B,mk,sc){let c=null;try{c=markerControl(S,geo,mk);}catch(e){}const col=(c&&OWN[c]&&OWN[c].c)||'#cfd4da',R=MARKER_R;
  path(ringPts(mk.x,mk.y,R,B,0.1));cx.fillStyle='rgba(10,12,14,0.22)';cx.fill();cx.lineWidth=Math.max(2,3.5*sc);cx.strokeStyle=col;cx.globalAlpha=1;cx.stroke();
@@ -70,16 +74,26 @@ function token(B,mk,sc){let c=null;try{c=markerControl(S,geo,mk);}catch(e){}cons
  path(ringPts(mk.x,mk.y,R*0.14,B,0.1));cx.fillStyle=col;cx.fill();
  const st=ST.get(mk.id);
  if(st){const q=proj([mk.x,mk.y,0.2],B),f=Math.max(10,Math.round(12*sc));cx.font='bold '+f+'px sans-serif';cx.textAlign='center';const w=cx.measureText(st).width+10*sc,h=f+6*sc,y0=q[1]+14*sc;cx.fillStyle='rgba(10,12,14,.82)';cx.fillRect(q[0]-w/2,y0,w,h);cx.strokeStyle=col;cx.lineWidth=Math.max(1,1.5*sc);cx.strokeRect(q[0]-w/2,y0,w,h);cx.fillStyle='#fff';_ft.call(cx,st,q[0],y0+h-4*sc);}}
-const _p89=paint;paint=function(now){ST.clear();_p89(now);try{if(window.__ktGlowPaint)window.__ktGlowPaint();if(!window.__ktXray)return;const mks=gameMk();if(!mks||!mks.length)return;const B=basis(),sc=cv.width/(innerWidth||cv.width);cx.save();for(const mk of mks)token(B,mk,sc);cx.restore();}catch(e){}};
+const _p89=paint;paint=function(now){ST.clear();_p89(now);try{if(window.__ktGlowPaint)window.__ktGlowPaint();const mks=gameMk();if(!mks||!mks.length)return;const B=basis(),sc=cv.width/(innerWidth||cv.width);cx.save();for(const mk of mks)token(B,mk,sc);cx.restore();}catch(e){}};
 }
 
-// ---- block 4: See-through button, outlines of hidden operatives ----
+// ---- block 4: view buttons in the top bar, outlines of hidden operatives ----
 {
-const css=document.createElement('style');css.textContent='#xrayBtn{position:fixed;left:12px;top:78px;z-index:36;width:auto!important;padding:6px 12px;display:none;font-size:14px}';document.head.appendChild(css);
-const b=document.createElement('button');b.id='xrayBtn';document.body.appendChild(b);
-const lab=()=>{b.textContent=T2('Průhled: ','See-through: ')+(window.__ktXray?T2('zap','on'):T2('vyp','off'));b.className=window.__ktXray?'pri':'';};lab();
-b.onclick=()=>{window.__ktXray=!window.__ktXray;try{localStorage.setItem('kt-arena-xray',window.__ktXray?'1':'0');}catch(e){}lab();dirty=true;};
-const _r4=render;render=function(){const r=_r4.apply(this,arguments);try{b.style.display=(mode==='game'&&!PG&&S&&S.operatives)?'block':'none';}catch(e){}return r;};
+const css=document.createElement('style');css.textContent='#xrayBtn,#visBtn,#reachBtn{display:none!important}'
++'#vtools{display:none;gap:6px;align-items:center;margin:0 14px 0 4px}body.menuMode #vtools{display:none!important}'
++'#vtools button{width:auto;padding:5px 12px;font-size:14px;letter-spacing:.06em}#vtools button.on{background:var(--acc);color:#0c0d0f;border-color:var(--acc)}'
++'html body #cardR,html body.ployOpen #cardR,html body.mob #cardR,html body.mob.ployOpen #cardR{right:0!important}';document.head.appendChild(css);
+const bar=document.createElement('div');bar.id='vtools';const topEl=document.getElementById('top');if(topEl)topEl.insertBefore(bar,topEl.firstChild);else document.body.appendChild(bar);
+const oldOn=id=>{const x=document.getElementById(id);return !!x&&x.classList.contains('pri');};
+const press=id=>{const x=document.getElementById(id);if(x)x.click();};
+const defs=[
+ ['vtOut','Obrysy','Outlines',()=>!!window.__ktXray,()=>{window.__ktXray=!window.__ktXray;try{localStorage.setItem('kt-arena-xray',window.__ktXray?'1':'0');}catch(e){}}],
+ ['vtSee','Dohled','Sight',()=>oldOn('visBtn'),()=>press('visBtn')],
+ ['vtReach','Dosah','Reach',()=>oldOn('reachBtn'),()=>press('reachBtn')],
+ ['vtSurr','Okolí','Scenery',()=>window.__ktSurr!==false,()=>{window.__ktSurr=window.__ktSurr===false;try{localStorage.setItem('kt-arena-surr',window.__ktSurr?'1':'0');}catch(e){}}]];
+const btns=defs.map(d=>{const b=document.createElement('button');b.id=d[0];b.onclick=()=>{d[4]();sync();dirty=true;};bar.appendChild(b);return b;});
+function sync(){defs.forEach((d,i)=>{btns[i].textContent=T2(d[1],d[2]);btns[i].classList.toggle('on',!!d[3]());});}sync();
+const _r4=render;render=function(){const r=_r4.apply(this,arguments);try{bar.style.display=(mode==='game'&&!PG&&S&&S.operatives)?'flex':'none';sync();}catch(e){}return r;};
 const mc=document.createElement('canvas'),mx=mc.getContext('2d'),oc=document.createElement('canvas'),ox=oc.getContext('2d');
 function silhouette(o,B){if(mc.width!==W||mc.height!==H){mc.width=W;mc.height=H;oc.width=W;oc.height=H;}
  mx.setTransform(1,0,0,1,0,0);mx.clearRect(0,0,W,H);mx.fillStyle='#000';mx.strokeStyle='#000';mx.lineWidth=1;
