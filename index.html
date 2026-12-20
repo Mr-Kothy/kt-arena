@@ -228,7 +228,8 @@ if(opts.board&&(q[0]<r-EPS||q[1]<r-EPS||q[0]>opts.board.w-r+EPS||q[1]>opts.board
 for(const t of terrain)if(blocksMove(t)&&segPoly(p,q,t.poly)<rt-EPS&&!(kind!=='dash'&&climbable(t)&&enters(p,q,t.poly)))return{ok:false,reason:'blocked by terrain '+t.id};
 for(const e of enemies)if(ptSeg([e.pos.x,e.pos.y],p,q)<r+base(e).r-EPS)return{ok:false,reason:'blocked by enemy '+e.id};
 p=q;}
-for(const t of terrain)if(t.types.includes('accessible')&&path.some((q,i)=>{const s0=i?path[i-1]:from;return polyX(s0,q,t.poly)||inPoly(q,t.poly);}))cost+=1;
+// Accessible and Obstructing terrain (razor wire): +1 inch for every such terrain feature the move crosses
+for(const t of terrain)if((t.types.includes('accessible')||t.types.includes('obstructing'))&&path.some((q,i)=>{const s0=i?path[i-1]:from;return polyX(s0,q,t.poly)||inPoly(q,t.poly);}))cost+=1;
 if(CLIMB&&kind!=='dash'){const cl=terrain.filter(climbable);if(cl.length){cost+=climbCost(cl,from,path);const e0=path[path.length-1];for(const t of terrain)if(blocksMove(t)&&ptPoly(e0,t.poly)<rt-EPS)return{ok:false,reason:'cannot finish on terrain '+t.id};}}
 cost+=repulsion(s,a,from,path);
 if(cost>lim)return{ok:false,reason:'too far: '+cost+' > '+lim,cost};
@@ -386,9 +387,10 @@ function plCheckAnimate(s,p,nodes,geo){const old=s.nodes&&s.nodes[p];if(!old||!A
 for(let i=0;i<3;i++){const n=nodes[i];if(n.x<PL_MR||n.x>30-PL_MR||n.y<PL_MR||n.y>22-PL_MR)return{ok:false,reason:'board'};tot+=Math.ceil(Math.hypot(n.x-old[i].x,n.y-old[i].y)-1e-9);for(const t of(geo&&geo.terrain)||[])if(ptPoly([n.x,n.y],t.poly)<PL_MR)return{ok:false,reason:'terrain'};}
 return tot>6?{ok:false,reason:'distance'}:{ok:true};}
 
-const EQ_IMPL=['ammo-cache','comms-device','mines','light-barricades','heavy-barricade','utility-grenades','explosive-grenades','purity-seals','imperial-cult-symbols','ecclesiarchy-texts','nanoscarab-caskets','phase-shifter','sanctification-orbs','matrix-manipulator','awakened-obelisk-nodes'];
-const EQ_PIECES={'light-barricade':{w:2,h:0.5,types:['light'],ht:1,opaque:false},'heavy-barricade':{w:3,h:0.7,types:['heavy'],ht:2,opaque:true}};
-const EQ_ITEMS={'ammo-cache':['ammo'],'comms-device':['comms'],'mines':['mine'],'light-barricades':['light-barricade','light-barricade'],'heavy-barricade':['heavy-barricade']};
+const EQ_IMPL=['ammo-cache','razor-wire','comms-device','mines','light-barricades','heavy-barricade','utility-grenades','explosive-grenades','purity-seals','imperial-cult-symbols','ecclesiarchy-texts','nanoscarab-caskets','phase-shifter','sanctification-orbs','matrix-manipulator','awakened-obelisk-nodes'];
+// razor-wire: Exposed + Obstructing (+1" when a move crosses it, see createGeo); the 3 x 0.5" size is an estimate
+const EQ_PIECES={'light-barricade':{w:2,h:0.5,types:['light'],ht:1,opaque:false},'heavy-barricade':{w:3,h:0.7,types:['heavy'],ht:2,opaque:true},'razor-wire':{w:3,h:0.5,types:['exposed','obstructing'],ht:0.5,opaque:false}};
+const EQ_ITEMS={'ammo-cache':['ammo'],'razor-wire':['razor-wire'],'comms-device':['comms'],'mines':['mine'],'light-barricades':['light-barricade','light-barricade'],'heavy-barricade':['heavy-barricade']};
 const EQ_MR=20/25.4/2,eqR=o=>o.baseMm/2/25.4;
 const EQ_BUILDINGS=['stronghold','large-ruin','small-ruin'];
 const eqInBld=(t,x,y)=>EQ_BUILDINGS.includes(t.featureType)&&!t.eq&&inPoly([x,y],t.poly);
@@ -2716,7 +2718,8 @@ registerLang('cs',(()=>{
 // Univerzální vybavení: doplňkové texty. Načte se po cs.js. / Universal equipment texts, loaded after cs.js.
 const __D={
 texts:{
-  "eqi.comms":"Comms Device"
+  "eqi.comms":"Comms Device",
+  "eqi.razor-wire":"Ostnatý drát (Razor Wire)"
 }};
 
 return __D;})());
@@ -2822,7 +2825,8 @@ registerLang('en',(()=>{
 // Universal equipment: extra texts. Loaded after en.js.
 const __D={
 texts:{
-  "eqi.comms":"Comms Device"
+  "eqi.comms":"Comms Device",
+  "eqi.razor-wire":"Razor Wire"
 }};
 
 return __D;})());
