@@ -1,14 +1,14 @@
-// LADDER PLACING IN THE TEST SCENARIO (build 112, changed in build 113; works only with ?test=ladders in the address, see demo-ui-79). The button "Place ladder" in the top bar switches a mode in which the mouse cursor is replaced by a MODEL OF A LADDER
-// (3.25 inches tall, upright against the wall). The ladder snaps to the nearest spot next to a marked edge where a ladder may stand (window.__ktLadSnap of demo-ui-91; the rule is eqCheck: more than 2 inches from other ladders, in the territory of the side,
-// left = player A, right = player B). Green = a click builds it there; red = it cannot be built here and the reason is written, a click does nothing. A click on an existing ladder (within 0.7 inch) removes it, a right click ends the mode.
-// Dragging still turns the camera (a click without moving only). Pieces without marked edges keep the old rule (a spot next to a wall of a building at least 2 inches tall), without snapping.
+// LADDER PLACING IN THE TEST SCENARIO (build 112, changed in build 113 and 121; works only with ?test=ladders in the address, see demo-ui-79). The button "Place ladder" in the top bar switches a mode in which the mouse cursor is replaced by a MODEL OF A LADDER
+// (3.25 inches tall, upright against the wall). The ladder snaps to the nearest place on a foot line of the ladder spots drawn in the tool "Pieces" (window.__ktLadSnap of demo-ui-93; the rule is eqCheck: on the line, more than 1 inch from doors, more than 2 inches from other ladders, in the territory of the side,
+// left = player A, right = player B). Green = a click builds it there (the marker remembers the top that belongs to that place of the line); red = it cannot be built here and the reason is written, a click does nothing. A click on an existing ladder (within 0.7 inch) removes it, a right click ends the mode.
+// Dragging still turns the camera (a click without moving only). Pieces without spots keep the model rule of demo-ui-92 / demo-ui-91, without a snap to a line.
 (()=>{
 let isT=false;try{isT=new URLSearchParams(location.search).get('test')==='ladders';}catch(e){}
 if(!isT)return;
 setTimeout(()=>{
  let on=false,res=null,down=null;
  const b=document.createElement('button');b.id='vtPlace';b.textContent=T2('Stavět žebřík','Place ladder');
- b.onclick=()=>{on=!on;b.classList.toggle('on',on);cv.style.cursor=on?'none':'';res=null;msg=on?T2('Místo kurzoru je model žebříku: přiskočí k místům u značených hran, kam ho lze postavit. Klik ho postaví (zeleně), klik na hotový žebřík ho odstraní. Pravé tlačítko ukončí stavění.','The cursor is a ladder model that snaps to the places next to marked edges where it can stand. A click builds it (green), a click on a built ladder removes it. Right click ends the mode.'):'';dirty=true;try{render();}catch(e){}};
+ b.onclick=()=>{on=!on;b.classList.toggle('on',on);cv.style.cursor=on?'none':'';res=null;msg=on?T2('Místo kurzoru je model žebříku: přiskočí k čáře, kam ho lze postavit. Klik ho postaví (zeleně), klik na hotový žebřík ho odstraní. Pravé tlačítko ukončí stavění.','The cursor is a ladder model that snaps to the line where it can stand. A click builds it (green), a click on a built ladder removes it. Right click ends the mode.'):'';dirty=true;try{render();}catch(e){}};
  const bar=document.getElementById('vtools');(bar||document.body).appendChild(b);
  const owner=x=>x<15?'A':'B';
  const fnd=q=>S&&S.eq?S.eq.markers.find(m=>m.type==='ladder'&&Math.hypot(m.x-q[0],m.y-q[1])<=0.7):null;
@@ -20,7 +20,7 @@ setTimeout(()=>{
   e.stopImmediatePropagation();try{cv.dispatchEvent(new PointerEvent('pointercancel',{pointerId:e.pointerId}));}catch(x){}
   const q=ground(e),old=fnd(q);
   if(old){S.eq.markers=S.eq.markers.filter(m=>m!==old);msg='';}
-  else{const r=comp(q);if(!r.ok)msg=T2('Tady to nejde: ','Not here: ')+(typeof locErr==='function'?locErr(r.reason):r.reason);else{S.eq.markers.push({id:'eq-t-'+Date.now(),type:'ladder',owner:owner(r.x),x:r.x,y:r.y,rot:0,inside:false,against:r.against});msg='';}}
+  else{const r=comp(q);if(!r.ok)msg=T2('Tady to nejde: ','Not here: ')+(typeof locErr==='function'?locErr(r.reason):r.reason);else{const mk={id:'eq-t-'+Date.now(),type:'ladder',owner:owner(r.x),x:r.x,y:r.y,rot:0,inside:false,against:r.against};S.eq.markers.push(mk);try{window.__ktLadAttach&&window.__ktLadAttach(mk);}catch(x){}msg='';}}
   res=comp(q);geoSig='';try{syncGeo();}catch(x){}dirty=true;try{render();}catch(x){}},true);
  addEventListener('pointerup',e=>{if(e.button===2&&on)b.click();},true);
  const _del=drawEqLabels;drawEqLabels=function(B){_del(B);try{if(!on||!res)return;const col=res.rm?'#fa4':res.ok?'#7f7':'#f66',x=res.x,y=res.y,t=res.t||[1,0],n=res.n||[0,-1],w=0.28,H=3.25,lean=0.12;
