@@ -139,7 +139,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=71;
+const KT_BUILD=72;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -6266,8 +6266,8 @@ const _ro=renderOpModels;renderOpModels=function(P,add,h){_ro(P,add,h);
  try{if(opSel&&String(opSel).startsWith('eq-')){const kids=[...P.children];for(let i=0;i<kids.length;i++){const k=kids[i];if(k.className==='h'&&/^(Oči|Eyes)$/.test(k.textContent)){let j=i;do{kids[j].remove();j++;}while(j<kids.length&&kids[j].className!=='h');break;}}}}catch(e){}};
 }
 
-// Dragging an operative: (1) the places it can reach on the floors of buildings are tinted green, the highest floor of a stronghold (the small third floor) purple (drawn by demo-ui-66 through window.__kt63);
-// (2) holding Shift the move always ends on a floor: the target snaps to the nearest reachable floor cell (on the floor under the pointer when there is one), stronger tint and a label.
+// Dragging an operative: holding Shift the move always ends on a floor: the target snaps to the nearest reachable floor cell (on the floor under the pointer when there is one), with a label.
+// (The tinting of the reachable floors that used to be here is now part of the reach display of demo-ui-73; window.__kt63.tiles stays as an empty hook because demo-ui-66 still calls it.)
 {
 const G=0.25;let shiftOn=false,lastEv=null;
 function floors(m){const nav=m.nav;if(nav.__fl)return nav.__fl;const W=m.W,w=geo.walk,out=[];nav.__fl=out;
@@ -6276,9 +6276,8 @@ function floors(m){const nav=m.nav;if(nav.__fl)return nav.__fl;const W=m.W,w=geo
  const best=new Map(),info={};
  for(const s of nav.states.values()){const o=s.o;if(!o||o.piece===null||o.piece===undefined||s.c>lim+1e-9)continue;
   const pc=w.pieces[o.piece],L=pc&&pc.levels[o.level];if(!L||!(L.yCm>=1.5))continue;
-  let f=info[o.piece];if(!f){let mx=0,n=0;pc.levels.forEach(l=>{if(l.yCm>=1.5){n++;if(l.yCm>mx)mx=l.yCm;}});const t=(typeof TERRAIN!=='undefined'?TERRAIN:[]).find(x=>x.id===o.piece);f=info[o.piece]={mx,n,ok:!t||t.featureType==='stronghold'};}
   const k=s.i+','+s.j+','+o.piece+'#'+o.level,e=best.get(k);if(e&&e.c<=s.c)continue;
-  best.set(k,{i:s.i,j:s.j,c:s.c,x:W.start[0]+s.i*G,y:W.start[1]+s.j*G,z:L.yCm/2.54,piece:o.piece,level:o.level,top:f.ok&&f.n>=2&&L.yCm>=f.mx-1e-6});}
+  best.set(k,{i:s.i,j:s.j,c:s.c,x:W.start[0]+s.i*G,y:W.start[1]+s.j*G,z:L.yCm/2.54,piece:o.piece,level:o.level});}
  for(const v of best.values())out.push(v);return out;}
 const redo=()=>{const m=mdrag;if(!m||!lastEv||!m.nav||!m.ghost)return;try{const q=ground(lastEv);m.ghost=pfGhost(S,geo,m.id,m.nav,m.W,[q[0],q[1]]);}catch(e){}dirty=true;};
 addEventListener('keydown',e=>{if(e.key==='Shift'&&!shiftOn){shiftOn=true;redo();}},true);
@@ -6293,11 +6292,7 @@ pfGhost=function(S0,g,id,nav,W,q){
    if(b){KT_WANT={piece:b.piece,level:b.level};const r=_g(S0,g,id,nav,W,[b.x,b.y]);if(r){r.shiftFloor=true;r.floorZ=b.z;}return r;}}}
  const r=_g(S0,g,id,nav,W,q);if(r&&shiftOn)r.shiftFloor=false;return r;};
 window.__kt63={
- tiles(B,m){if(!(m&&m.nav&&m.nav.states))return;const c=floors(m);if(!c.length)return;cx.save();
-  for(const top of[false,true]){cx.fillStyle=top?(shiftOn?'rgba(210,130,255,0.58)':'rgba(190,110,255,0.42)'):(shiftOn?'rgba(90,255,140,0.52)':'rgba(90,255,140,0.30)');cx.beginPath();let n=0;
-   for(const t of c){if(t.top!==top||(t.i&1)||(t.j&1))continue;n++;const h=0.25,pts=[[t.x-h,t.y-h],[t.x+h,t.y-h],[t.x+h,t.y+h],[t.x-h,t.y+h]].map(p=>proj([p[0],p[1],t.z+0.03],B));pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.closePath();}
-   if(n)cx.fill();}
-  cx.restore();},
+ tiles(){},
  label(B,g){if(!shiftOn||!g||!g.end)return;const q=proj([g.end[0],g.end[1],(g.floorZ||0)+1.4],B),t=g.shiftFloor?T2('SHIFT \u00b7 c\u00edl jen na pat\u0159e','SHIFT \u00b7 floors only'):T2('SHIFT \u00b7 \u017e\u00e1dn\u00e9 patro v dosahu','SHIFT \u00b7 no floor in reach');
   cx.save();cx.font='bold 13px sans-serif';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='#000';cx.fillStyle=g.shiftFloor?'#9f9':'#fb8';cx.strokeText(t,q[0],q[1]-44);cx.fillText(t,q[0],q[1]-44);cx.restore();}};
 }
@@ -6494,48 +6489,54 @@ setInterval(async()=>{if(!ready||busy)return;const s=snap();if(s===last)return;c
 // its Move (horizontally, a straight line, ignoring terrain, walls and enemies on the way; Charge gets no extra distance). The usual limits of the action stay (Charge must end in an enemy's control range, Reposition and Fall Back must not).
 // This file holds the rule and the actions (opAct flyRepo / flyFall / flyCharge); demo-ui-73 makes the drag and the click of a flier use them, so a flier always flies.
 {
-const FK={flyRepo:'reposition',flyFall:'fallBack',flyCharge:'charge'};
-const LB={flyRepo:'Reposition',flyFall:'Fall Back',flyCharge:'Charge'};
-const rad=o=>o.baseMm/2/25.4,geoOf=g=>g||GEO||defaultGeo;
-const busy=s=>s.react||s.fight||s.rally||s.blazePend||(s.ao&&(s.ao.ini||s.ao.sel||s.ao.plc||s.ao.ch));
-const defFly=(s,o)=>{try{const t=TEAMDEFS[(s.teams||{})[o.owner]],d=t&&t.operatives.find(x=>x.id===o.typeId);return!!(d&&(d.rules||[]).includes('fly'))||(o.rules||[]).includes('fly');}catch(e){return false;}};
-const mvOf=o=>o.wounds<o.maxWounds/2?Math.max(4,o.move-2):o.move;
-function flyCheck(s,o,x,y,kind,g){const R=rad(o),mv=mvOf(o);
- if(Math.hypot(x-o.pos.x,y-o.pos.y)>mv+1e-9)return{err:'dál než '+mv+'″'};
- if(!(x-R>=0&&x+R<=30&&y-R>=0&&y+R<=22))return{err:'mimo hrací plochu'};
- for(const v of Object.values(s.operatives))if(v.id!==o.id&&!v.removed&&v.placed!==false&&Math.hypot(x-v.pos.x,y-v.pos.y)<R+rad(v)-1e-9)return{err:'překrývá '+v.id};
- let lv=null;
- if(g.walk&&typeof WALKENG!=='undefined'){let os=[];try{os=WALKENG.standOptions(g.walk,g.places,x,y,o.baseMm,o.heightMm||0).options||[];}catch(e){}
-  if(!os.length)return{err:'tam nelze dosednout'};
-  const w=(typeof KT_WANT!=='undefined')?KT_WANT:null,p=(w&&os.find(q=>q.piece===w.piece&&q.level===w.level))||os.find(q=>q.piece===null||q.piece===undefined)||os[0];
-  lv=(p.piece!==null&&p.piece!==undefined)?{piece:p.piece,level:p.level}:null;}
- else for(const t of g.terrain||[])if(blocksMove(t)&&ptPoly([x,y],t.poly)<R-1e-9)return{err:'uvnitř terénu'};
- const old=o.pos;o.pos={x,y};const cr=g.inEnemyControlRange(s,o.id);o.pos=old;
- if(kind==='charge'&&!cr)return{err:'Charge musí skončit v dosahu kontroly nepřítele'};
- if(kind!=='charge'&&cr)return{err:'nesmí skončit v dosahu kontroly nepřítele'};
- return{lv};}
-const _la=legalActions;legalActions=function(s,geo){const base=_la(s,geo);
- try{if(!s||s.phase!=='firefight'||!s.current||busy(s)||s.mode||s.free)return base;const o=s.operatives[s.current];if(!o||o.removed||!defFly(s,o))return base;
-  const g=geoOf(geo),out=[];for(const k of Object.keys(FK))if(canDo(s,o,FK[k],g))out.push({type:'opAct',kind:k,operativeId:o.id,player:o.owner,needPos:true});
-  return out.length?[...base,...out]:base;}catch(e){return base;}};
-const _aa=applyAction;applyAction=function(state,action,geo){
- if(action&&action.type==='opAct'&&FK[action.kind]){
-  if(!legalActions(state,geo).some(a=>a.type==='opAct'&&a.kind===action.kind&&a.operativeId===action.operativeId))throw new Error('illegal action: '+action.kind);
-  if(typeof action.x!=='number'||typeof action.y!=='number')throw new Error('klikni na mapu');
-  const s=structuredClone(state),ev=[],o=s.operatives[action.operativeId],g=geoOf(geo),kind=FK[action.kind],r=flyCheck(s,o,action.x,action.y,kind,g);
-  if(r.err)throw new Error(r.err);
-  const from=[o.pos.x,o.pos.y];o.pos={x:action.x,y:action.y};if(r.lv)o.lv=r.lv;else delete o.lv;o.spent+=ACTIONS[kind].ap;o.done.push(kind);
-  ev.push({t:'move',operativeId:o.id,kind,cost:0,end:[action.x,action.y],path:[from,[action.x,action.y]]});ev.push({t:'opAct',kind:'flyMove',operativeId:o.id,act:kind});
-  return{state:s,events:ev};}
- return _aa(state,action,geo);};
-const _da=doApply;doApply=function(a,k){if(a&&a.type==='opAct'&&FK[a.kind]&&typeof a.x!=='number'){smokeMode={...a};msg=T2('Klikni na mapu: kam operativec přeletí (Fly: nejvýš Move vzdušnou čarou).','Click the map: where the operative flies (Fly: up to its Move in a straight line).');render();return;}return _da(a,k);};
-const _fmt=fmt;fmt=function(e){if(e.t==='opAct'&&e.kind==='flyMove')return nm(e.operativeId)+' přeletěl (Fly: '+(LB[Object.keys(FK).find(k=>FK[k]===e.act)]||e.act)+')';return _fmt(e);};
-const L2={cs:{},en:{}};for(const k of Object.keys(FK)){L2.cs['act.'+k]='Fly – '+LB[k];L2.en['act.'+k]='Fly – '+LB[k];}
-for(const k of Object.keys(L2))LOCA[k]=Object.assign(LOCA[k]||{},L2[k]);
-const _del=drawEqLabels;drawEqLabels=function(B){_del(B);
- try{const a=smokeMode;if(a&&a.type==='opAct'&&FK[a.kind]){const o=S.operatives[a.operativeId],z=(typeof opLift==='function'?opLift(o):0),pts=ringPts(o.pos.x,o.pos.y,mvOf(o),B,0.07+z);
-  cx.save();cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.fillStyle='rgba(120,220,255,0.10)';cx.fill();cx.setLineDash([8,6]);cx.strokeStyle='#7fd1ff';cx.lineWidth=2;cx.stroke();cx.restore();}}catch(e){}};
-window.__fly={has:defFly,range:mvOf,check:flyCheck,FK,LB};
+const FK = { flyRepo: 'reposition', flyFall: 'fallBack', flyCharge: 'charge' };
+const LB = { flyRepo: 'Reposition', flyFall: 'Fall Back', flyCharge: 'Charge' };
+const rad = o => o.baseMm / 2 / 25.4, geoOf = g => g || GEO || defaultGeo;
+const busy = s => s.react || s.fight || s.rally || s.blazePend || (s.ao && (s.ao.ini || s.ao.sel || s.ao.plc || s.ao.ch));
+const defFly = (s, o) => { try { const t = TEAMDEFS[(s.teams || {})[o.owner]], d = t && t.operatives.find(x => x.id === o.typeId); return !!(d && (d.rules || []).includes('fly')) || (o.rules || []).includes('fly'); } catch (e) { return false; } };
+const mvOf = o => o.wounds < o.maxWounds / 2 ? Math.max(4, o.move - 2) : o.move;
+function flyCheck(s, o, x, y, kind, g) {
+ const R = rad(o), mv = mvOf(o);
+ if (Math.hypot(x - o.pos.x, y - o.pos.y) > mv + 1e-9) return { err: 'dál než ' + mv + '″' };
+ if (!(x - R >= 0 && x + R <= 30 && y - R >= 0 && y + R <= 22)) return { err: 'mimo hrací plochu' };
+ for (const v of Object.values(s.operatives)) if (v.id !== o.id && !v.removed && v.placed !== false && Math.hypot(x - v.pos.x, y - v.pos.y) < R + rad(v) - 1e-9) return { err: 'překrývá ' + v.id };
+ let lv = null;
+ if (g.walk && typeof WALKENG !== 'undefined') {
+  let os = []; try { os = WALKENG.standOptions(g.walk, g.places, x, y, o.baseMm, o.heightMm || 0).options || []; } catch (e) {}
+  if (!os.length) return { err: 'tam nelze dosednout' };
+  const w = (typeof KT_WANT !== 'undefined') ? KT_WANT : null, p = (w && os.find(q => q.piece === w.piece && q.level === w.level)) || os.find(q => q.piece === null || q.piece === undefined) || os[0];
+  lv = (p.piece !== null && p.piece !== undefined) ? { piece: p.piece, level: p.level } : null;
+ } else for (const t of g.terrain || []) if (blocksMove(t) && ptPoly([x, y], t.poly) < R - 1e-9) return { err: 'uvnitř terénu' };
+ const old = o.pos; o.pos = { x, y }; const cr = g.inEnemyControlRange(s, o.id); o.pos = old;
+ if (kind === 'charge' && !cr) return { err: 'Charge musí skončit v dosahu kontroly nepřítele' };
+ if (kind !== 'charge' && cr) return { err: 'nesmí skončit v dosahu kontroly nepřítele' };
+ return { lv };
+}
+const _la = legalActions; legalActions = function (s, geo) {
+ const base = _la(s, geo);
+ try {
+  if (!s || s.phase !== 'firefight' || !s.current || busy(s) || s.mode || s.free) return base;
+  const o = s.operatives[s.current]; if (!o || o.removed || !defFly(s, o)) return base;
+  const g = geoOf(geo), out = []; for (const k of Object.keys(FK)) if (canDo(s, o, FK[k], g)) out.push({ type: 'opAct', kind: k, operativeId: o.id, player: o.owner, needPos: true });
+  return out.length ? [...base, ...out] : base;
+ } catch (e) { return base; }
+};
+const _aa = applyAction; applyAction = function (state, action, geo) {
+ if (action && action.type === 'opAct' && FK[action.kind]) {
+  if (!legalActions(state, geo).some(a => a.type === 'opAct' && a.kind === action.kind && a.operativeId === action.operativeId)) throw new Error('illegal action: ' + action.kind);
+  if (typeof action.x !== 'number' || typeof action.y !== 'number') throw new Error('klikni na mapu');
+  const s = structuredClone(state), ev = [], o = s.operatives[action.operativeId], g = geoOf(geo), kind = FK[action.kind], r = flyCheck(s, o, action.x, action.y, kind, g);
+  if (r.err) throw new Error(r.err);
+  const from = [o.pos.x, o.pos.y]; o.pos = { x: action.x, y: action.y }; if (r.lv) o.lv = r.lv; else delete o.lv; o.spent += ACTIONS[kind].ap; o.done.push(kind);
+  ev.push({ t: 'move', operativeId: o.id, kind, cost: 0, end: [action.x, action.y], path: [from, [action.x, action.y]] }); ev.push({ t: 'opAct', kind: 'flyMove', operativeId: o.id, act: kind });
+  return { state: s, events: ev };
+ }
+ return _aa(state, action, geo);
+};
+const _fmt = fmt; fmt = function (e) { if (e.t === 'opAct' && e.kind === 'flyMove') return nm(e.operativeId) + ' přeletěl (Fly: ' + (LB[Object.keys(FK).find(k => FK[k] === e.act)] || e.act) + ')'; return _fmt(e); };
+const L2 = { cs: {}, en: {} }; for (const k of Object.keys(FK)) { L2.cs['act.' + k] = 'Fly – ' + LB[k]; L2.en['act.' + k] = 'Fly – ' + LB[k]; }
+for (const k of Object.keys(L2)) LOCA[k] = Object.assign(LOCA[k] || {}, L2[k]);
+window.__fly = { has: defFly, range: mvOf, check: flyCheck, FK, LB };
 }
 
 // Visibility view with rays. The operative you click (own or enemy) is the viewer. Rays are cast from the eyes of the model (o.eye, see demo-ui-75; the base centre when there are none) around it (720 at rest, 180 while moving)
@@ -6770,18 +6771,12 @@ const rs=document.documentElement.style;rs.setProperty('--ok','rgb('+PAL.ok+')')
 window.__ktPal=PAL;
 }
 
-// 1) Eyes: every operative whose model has confirmed eyes in the model editor gets o.eye = {x, y, h} (inches: offset from the centre of the base and height above its floor), so the 3D line of sight of the engine
-//    (walkworld.js) starts at the head of the model. 2) An emergency "End activation" button, shown only when the normal one is missing during an activation: it tries the action and, when the game refuses it, writes why.
+// Eyes: every operative whose model has confirmed eyes in the model editor gets o.eye = {x, y, h} (inches: offset from the centre of the base and height above its floor), so the 3D line of sight of the engine
+// (walkworld.js) starts at the head of the model.
 {
-const eyeOf=o=>{try{const nv=(OPLIB[o.typeId]||[]).length,v=nv?opVariant(o)%nv:0,c=OPCAL[v?o.typeId+'#'+v:o.typeId]||(v&&OPCAL[o.typeId])||null;return c&&c.eyeOk&&isFinite(c.eh)?{x:(c.ex||0)/25.4,y:(c.ez||0)/25.4,h:c.eh/25.4}:null;}catch(e){return null;}};
-function eyes(s){if(!s||!s.operatives)return;for(const o of Object.values(s.operatives)){const e=eyeOf(o);if(e){if(!o.eye||o.eye.x!==e.x||o.eye.y!==e.y||o.eye.h!==e.h)o.eye=e;}else if(o.eye)delete o.eye;}}
-const css=document.createElement('style');css.textContent='#endAct2{position:fixed;top:122px;left:50%;transform:translateX(-50%);z-index:36;width:auto!important;padding:7px 18px;display:none;font-size:14px}';document.head.appendChild(css);
-const eb=document.createElement('button');eb.id='endAct2';eb.textContent=T2('Ukončit aktivaci (nouzově)','End activation (fallback)');document.body.appendChild(eb);
-eb.onclick=()=>{let types=[];try{types=legalActions(S,geo).map(a=>a.type+(a.kind?':'+a.kind:''));console.log('legal actions',types);}catch(e){console.error('legalActions threw',e);toast('legalActions: '+(e&&e.message||e));return;}
- if(!types.some(t=>t.startsWith('endActivation')))toast(T2('Chybí endActivation. Možné akce: ','endActivation is missing. Possible: ')+types.join(', '));
- doApply({type:'endActivation',player:S.active||(S.operatives[S.current]||{}).owner});};
-const _r=render;render=function(){try{eyes(S);}catch(e){}const r=_r.apply(this,arguments);
- try{const need=mode==='game'&&!PG&&S&&S.phase==='firefight'&&S.current&&!S.fight&&!S.react&&!pend,main=document.getElementById('endAct');eb.style.display=(need&&!(main&&main.style.display==='block'))?'block':'none';}catch(e){}return r;};
+const eyeOf = o => { try { const nv = (OPLIB[o.typeId] || []).length, v = nv ? opVariant(o) % nv : 0, c = OPCAL[v ? o.typeId + '#' + v : o.typeId] || (v && OPCAL[o.typeId]) || null; return c && c.eyeOk && isFinite(c.eh) ? { x: (c.ex || 0) / 25.4, y: (c.ez || 0) / 25.4, h: c.eh / 25.4 } : null; } catch (e) { return null; } };
+function eyes(s) { if (!s || !s.operatives) return; for (const o of Object.values(s.operatives)) { const e = eyeOf(o); if (e) { if (!o.eye || o.eye.x !== e.x || o.eye.y !== e.y || o.eye.h !== e.h) o.eye = e; } else if (o.eye) delete o.eye; } }
+const _r = render; render = function () { try { eyes(S); } catch (e) {} return _r.apply(this, arguments); };
 }
 
 // Photographic game board. The picture of the mat (client/boards/volkus.jpg, copied by the build to boards/volkus.jpg) is stretched over the 30 x 22 inch board as a textured mesh with the same rasteriser as the models
@@ -6957,6 +6952,55 @@ function close() { ov.style.display = 'none'; drag = null; }
 // button in the terrain editor
 const host = document.getElementById('tools'), ob = h('button', 'width:auto;display:none', T2('✎ Díly', '✎ Pieces')); ob.id = 'annBtn'; ob.onclick = open; if (host) host.insertBefore(ob, host.firstChild); else { ob.style.cssText = 'position:fixed;left:12px;bottom:60px;z-index:36;width:auto;display:none'; document.body.appendChild(ob); }
 const _r = render; render = function () { const r = _r.apply(this, arguments); try { ob.style.display = mode === 'editor' ? '' : 'none'; } catch (e) {} return r; };
+})();
+
+// Safety net, loaded last so that it wraps everything else.
+// 1) Error boundary: an exception in any render step no longer silently takes the rest of the screen with it (the End activation button, the panels); the message is shown in a red box at the bottom left
+//    (click to hide) and in the console. Uncaught errors of event handlers are shown the same way.
+// 2) Decision HUD: when the engine does not offer "End activation" (the normal button at the top is hidden), a small box under it says why (reaction, fight, Blaze, free action, Network Counteract, rally,
+//    an unfinished move) and offers the actions that are possible. When the engine does offer it but the button is missing, the box carries the button itself.
+(() => {
+const seen = new Set();
+const box = document.createElement('div'); box.id = 'ktErr';
+box.style.cssText = 'position:fixed;left:12px;bottom:12px;max-width:62vw;z-index:2000;background:#3a1210;color:#ffd9d5;border:1px solid #ef6b5b;padding:8px 12px;font:12px/1.4 monospace;display:none;white-space:pre-wrap;cursor:pointer';
+box.onclick = () => { box.style.display = 'none'; }; document.body.appendChild(box);
+function report(tag, e) { const m = tag + ': ' + ((e && e.message) || e); try { console.error(tag, e); } catch (x) {} if (seen.has(m)) return; seen.add(m);
+ box.textContent = m + (e && e.stack ? '\n' + String(e.stack).split('\n').slice(1, 4).join('\n') : '') + '\n' + T2('(klikni pro skrytí)', '(click to hide)'); box.style.display = 'block'; }
+window.__ktReport = report;
+addEventListener('error', ev => report('error', ev.error || ev.message));
+addEventListener('unhandledrejection', ev => report('promise', ev.reason));
+const hb = document.createElement('div'); hb.id = 'ktHud';
+hb.style.cssText = 'position:fixed;top:122px;left:50%;transform:translateX(-50%);z-index:36;display:none;background:rgba(12,13,15,.94);border:1px solid #f47d44;border-top:3px solid #f47d44;padding:8px 12px;max-width:min(560px,92vw);text-align:center;font:13px sans-serif;color:#ddd';
+document.body.appendChild(hb);
+const Bt = (t, f, pri) => { const b = document.createElement('button'); b.textContent = t; b.style.cssText = 'width:auto;margin:3px;padding:6px 12px;font-size:14px'; if (pri) b.className = 'pri'; b.onclick = f; return b; };
+const LAB = {
+ blazeChoice: a => a.choice === 'apl' ? T2('Blaze: −1 APL a zhasnout', 'Blaze: −1 APL, put it out') : T2('Blaze: hodit (3+ zhasne)', 'Blaze: roll (3+ puts it out)'),
+ freeSkip: () => T2('Přeskočit volnou akci', 'Skip the free action'), passReaction: () => T2('Nereagovat', 'No reaction'), rallyEnd: () => T2('Ukončit Rally', 'End Rally'), netSkip: () => T2('Přeskočit Network Counteract', 'Skip Network Counteract') };
+function reason() {
+ if (S.react) return T2('Čeká se na reakci hráče ' + (S.react.player || '?') + ' (rozhodnutí je v panelu).', 'Waiting for the reaction of player ' + (S.react.player || '?') + ' (see the panel).');
+ if (S.fight) return T2('Probíhá souboj.', 'A fight is in progress.');
+ if (S.blazePend) return T2('Operativec hoří (Blaze): nejdřív se musí rozhodnout.', 'The operative is burning (Blaze): a choice is needed first.');
+ if (S.free) return T2('Čeká se na volnou akci spojence (Canoptek Control / Network Override).', 'A free action of an ally is pending (Canoptek Control / Network Override).');
+ if (S.netChoose) return T2('Network Counteract: vyber Servitora, nebo ho přeskoč.', 'Network Counteract: pick a Servitor or skip.');
+ if (S.rally) return T2('Probíhá Rally.', 'A Rally is in progress.');
+ if (pend) return T2('Rozpracovaný pohyb: potvrď ho, nebo zruš.', 'A move is half-way: confirm or cancel it.');
+ return '';
+}
+function hud() {
+ const on = mode === 'game' && !PG && S && S.operatives && S.phase === 'firefight' && S.current && S.operatives[S.current];
+ const main = document.getElementById('endAct');
+ if (!on || (main && main.style.display === 'block')) { hb.style.display = 'none'; return; }
+ let L; try { L = legalActions(S, geo); } catch (e) { report('legalActions', e); hb.style.display = 'none'; return; }
+ const end = L.find(a => a.type === 'endActivation'), why = reason(); hb.innerHTML = '';
+ if (why) { const d = document.createElement('div'); d.textContent = why; hb.appendChild(d); }
+ if (pend) hb.appendChild(Bt(T2('Zrušit rozpracovaný pohyb', 'Cancel the move'), () => { pend = null; path = []; render(); }, true));
+ else if (end) hb.appendChild(Bt(T2('Ukončit aktivaci', 'End activation'), () => doApply(end), true));
+ for (const a of L) if (LAB[a.type]) hb.appendChild(Bt(LAB[a.type](a), () => doApply(a), !end));
+ if (!end && !pend && !why) { const d = document.createElement('div'); d.textContent = T2('Hra teď nenabízí ukončení aktivace.', 'The game does not offer End activation right now.'); hb.appendChild(d); }
+ if (!end) { const t = document.createElement('div'); t.style.cssText = 'font-size:11px;color:#8a9;margin-top:4px'; t.textContent = [...new Set(L.map(a => a.type + (a.kind ? ':' + a.kind : '')))].slice(0, 14).join(', '); hb.appendChild(t); }
+ hb.style.display = 'block';
+}
+const _r = render; render = function () { let r; try { r = _r.apply(this, arguments); } catch (e) { report('render', e); } try { hud(); } catch (e) { report('hud', e); } return r; };
 })();
 
 </script></html>
