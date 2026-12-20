@@ -53,7 +53,8 @@ if(opts.board&&(q[0]<r-EPS||q[1]<r-EPS||q[0]>opts.board.w-r+EPS||q[1]>opts.board
 for(const t of terrain)if(blocksMove(t)&&segPoly(p,q,t.poly)<rt-EPS&&!(kind!=='dash'&&climbable(t)&&enters(p,q,t.poly)))return{ok:false,reason:'blocked by terrain '+t.id};
 for(const e of enemies)if(ptSeg([e.pos.x,e.pos.y],p,q)<r+base(e).r-EPS)return{ok:false,reason:'blocked by enemy '+e.id};
 p=q;}
-for(const t of terrain)if(t.types.includes('accessible')&&path.some((q,i)=>{const s0=i?path[i-1]:from;return polyX(s0,q,t.poly)||inPoly(q,t.poly);}))cost+=1;
+// Accessible and Obstructing terrain (razor wire): +1 inch for every such terrain feature the move crosses
+for(const t of terrain)if((t.types.includes('accessible')||t.types.includes('obstructing'))&&path.some((q,i)=>{const s0=i?path[i-1]:from;return polyX(s0,q,t.poly)||inPoly(q,t.poly);}))cost+=1;
 if(CLIMB&&kind!=='dash'){const cl=terrain.filter(climbable);if(cl.length){cost+=climbCost(cl,from,path);const e0=path[path.length-1];for(const t of terrain)if(blocksMove(t)&&ptPoly(e0,t.poly)<rt-EPS)return{ok:false,reason:'cannot finish on terrain '+t.id};}}
 cost+=repulsion(s,a,from,path);
 if(cost>lim)return{ok:false,reason:'too far: '+cost+' > '+lim,cost};

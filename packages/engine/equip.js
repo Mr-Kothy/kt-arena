@@ -1,7 +1,8 @@
 import{polysOverlap}from'./terrain.js';import{ptPoly,polyX,inPoly}from'./geo2d.js';import{createRng}from'./rng.js';import{markerControl}from'./mission.js';
-export const EQ_IMPL=['ammo-cache','comms-device','mines','light-barricades','heavy-barricade','utility-grenades','explosive-grenades','purity-seals','imperial-cult-symbols','ecclesiarchy-texts','nanoscarab-caskets','phase-shifter','sanctification-orbs','matrix-manipulator','awakened-obelisk-nodes'];
-export const EQ_PIECES={'light-barricade':{w:2,h:0.5,types:['light'],ht:1,opaque:false},'heavy-barricade':{w:3,h:0.7,types:['heavy'],ht:2,opaque:true}};
-const EQ_ITEMS={'ammo-cache':['ammo'],'comms-device':['comms'],'mines':['mine'],'light-barricades':['light-barricade','light-barricade'],'heavy-barricade':['heavy-barricade']};
+export const EQ_IMPL=['ammo-cache','razor-wire','comms-device','mines','light-barricades','heavy-barricade','utility-grenades','explosive-grenades','purity-seals','imperial-cult-symbols','ecclesiarchy-texts','nanoscarab-caskets','phase-shifter','sanctification-orbs','matrix-manipulator','awakened-obelisk-nodes'];
+// razor-wire: Exposed + Obstructing (+1" when a move crosses it, see createGeo); the 3 x 0.5" size is an estimate
+export const EQ_PIECES={'light-barricade':{w:2,h:0.5,types:['light'],ht:1,opaque:false},'heavy-barricade':{w:3,h:0.7,types:['heavy'],ht:2,opaque:true},'razor-wire':{w:3,h:0.5,types:['exposed','obstructing'],ht:0.5,opaque:false}};
+const EQ_ITEMS={'ammo-cache':['ammo'],'razor-wire':['razor-wire'],'comms-device':['comms'],'mines':['mine'],'light-barricades':['light-barricade','light-barricade'],'heavy-barricade':['heavy-barricade']};
 const EQ_MR=20/25.4/2,eqR=o=>o.baseMm/2/25.4;
 export const EQ_BUILDINGS=['stronghold','large-ruin','small-ruin'];
 const eqInBld=(t,x,y)=>EQ_BUILDINGS.includes(t.featureType)&&!t.eq&&inPoly([x,y],t.poly);
