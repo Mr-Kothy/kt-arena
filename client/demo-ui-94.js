@@ -1,13 +1,14 @@
-// LADDER MODEL (build 124; rewritten for the new placing in build 132; build 133: ghost in the real equipment step). Ladders are drawn with the model "lesenka-niz" of the equipment library (client/models-team-equip.js, slug 'equip').
+// LADDER MODEL (build 124; rewritten for the new placing in build 132; build 133: ghost in the real equipment step; build 134: height 9.5 cm as measured). Ladders are drawn with the model "lesenka-niz" of the equipment library (client/models-team-equip.js, slug 'equip').
+// This is the ONLY place that draws a ladder (the wooden provisional model of demo-ui-66 and its rotation by the nearest edge of the terrain were removed in build 134; demo-ui-66 only hides the ladder markers from drawEqModels).
 // FIT: the foot of the model stands at the marker (on the foot line of its spot), it leans towards the TOP point of the spot (marker.top) by the angle given by the distance foot-top and the height of the upper floor (marker.topZ - marker.footZ), and its FRONT faces away from the wall (marker.dir).
-// Height of the model 3.25 inch (82.55 mm). All numbers come from the marker that demo-ui-93 made when the ladder was placed (x, y, dir, top, topZ, footZ); a marker without them (old, not on a foot line) is looked up on the spots (window.__ktLadFrame) or drawn with 12 degrees, facing -Y of the board.
-// GHOST: in the test (?test=ladders) the ghost of demo-ui-78 (window.__ktLadGhost); in the real game the ghost of the equipment step of the deployment (edrag / egh of demo-ui-2, snapped to the foot line by demo-ui-93) is drawn with the same function, green = dimmer when it cannot stand there.
-// MESH TURN: the front of the mesh is assumed to be +X of the model (the orange arrow of the editor of operative models); a fixed turn (0, 90, 180, 270 degrees; localStorage 'kt-arena-ladder-yaw') is added to every ladder, the button "Model turn" in the test changes it by 90 degrees.
+// Height of the model 9.5 cm (measured by the author) = 3.74 inches. All numbers come from the marker that demo-ui-93 made when the ladder was placed (x, y, dir, top, topZ, footZ); a marker without them (old, not on a foot line) is looked up on the spots (window.__ktLadFrame) or drawn with 12 degrees, facing -Y of the board.
+// GHOST: in the tests (window.__ktLadGhost, set by demo-ui-78 in ?test=ladders and by demo-ui-66 in the movement test) and in the real equipment step of the deployment (edrag / egh of demo-ui-2, snapped to the foot line by demo-ui-93); dimmer when it cannot stand there.
+// MESH TURN: the front of the mesh is assumed to be +X of the model (the orange arrow of the editor of operative models); a fixed turn (0, 90, 180, 270 degrees; localStorage 'kt-arena-ladder-yaw') is added to every ladder, the button "Model turn" in ?test=ladders changes it by 90 degrees.
 // The orientation of the mesh itself is also the calibration of eq-ladder in Menu > Settings > Operative models > Equipment (OPCAL['eq-ladder']); both turns are added.
 // TEST (?test=ladders): every spot of the export is drawn: FOOT line blue, TOP line green (at the height of the upper floor), the two ends joined by thin lines, the number of the spot on the foot line; a yellow arrow on the table shows the front (dir) of every ladder and of the ghost, with a label (source, angle, mesh turn, lean).
 // DIAGNOSTICS: window.__ktLadInfo() says what state the library is in; window.__ktLadOkT is the time of the last successful drawing of a ladder model (used by demo-ui-78).
 (()=>{
-const SL='equip',NAME='lesenka-niz',H_IN=3.25,YK='kt-arena-ladder-yaw',LEAN0=12*Math.PI/180;
+const SL='equip',NAME='lesenka-niz',H_IN=9.5/2.54,YK='kt-arena-ladder-yaw',LEAN0=12*Math.PI/180;
 let TEST=false;try{TEST=new URLSearchParams(location.search).get('test')==='ladders';}catch(e){}
 let yawOff=0;try{yawOff=((parseInt(localStorage.getItem(YK),10)||0)%360+360)%360;}catch(e){}
 let mdl=null;
