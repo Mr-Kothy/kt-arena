@@ -16,7 +16,21 @@
   "accelerator": {"y": 98, "p": 0, "q": 0, "hMm": 45, "ox": -3, "oz": -1, "ex": 19.5, "ez": -3.5, "eh": 26.5, "eyeOk": true, "hSet": true},
   "reanimator": {"y": 106, "p": 0, "q": 0, "hMm": 60, "ox": -1, "oz": -1, "ex": 15, "ez": -7.5, "eh": 38, "eyeOk": true, "hSet": true},
   "warrior": {"y": 87, "p": 0, "q": 0, "hMm": 67, "ox": -6, "oz": 0, "ex": 6.5, "ez": -3.5, "eh": 49.5, "eyeOk": true, "hSet": true},
-  "tomb-crawler": {"y": 91, "p": 0, "q": 0, "hMm": 47, "ox": 2.5, "oz": 0, "ex": 25, "ez": -2.5, "eh": 17.5, "eyeOk": true, "hSet": true}
+  "tomb-crawler": {"y": 91, "p": 0, "q": 0, "hMm": 47, "ox": 2.5, "oz": 0, "ex": 25, "ez": -2.5, "eh": 17.5, "eyeOk": true, "hSet": true},
+  "oversight-drone": {"y": 0, "p": 0, "q": 0, "hMm": 26, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 23.5, "eyeOk": false, "hSet": true},
+  "breacher": {"y": 0, "p": 0, "q": 0, "hMm": 25, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 23.5, "eyeOk": false},
+  "eq-ladder": {"y": 90, "p": 0, "q": 0, "hMm": 95, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 46.5, "eyeOk": false, "hSet": false},
+  "eq-ammo": {"y": 0, "p": 0, "q": 0, "hMm": 9, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 37, "eyeOk": false, "hSet": false},
+  "eq-mine": {"y": 0, "p": 0, "q": 0, "hMm": 5, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 37, "eyeOk": false, "hSet": false},
+  "eq-comms": {"y": 0, "p": 0, "q": 0, "hMm": 40, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 37, "eyeOk": false, "hSet": false},
+  "eq-razor-wire": {"y": 90, "p": 0, "q": 0, "hMm": 50, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 46.5, "eyeOk": false, "hSet": false},
+  "eq-light-barricade": {"y": 90, "p": 0, "q": 0, "hMm": 50, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 46.5, "eyeOk": false, "hSet": false},
+  "eq-heavy-barricade": {"y": 90, "p": 0, "q": 0, "hMm": 70, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 65, "eyeOk": false, "hSet": false},
+  "eq-portable-barricade": {"y": 90, "p": 0, "q": 0, "hMm": 50, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 46.5, "eyeOk": false, "hSet": false},
+  "eq-token-smoke": {"y": 0, "p": 0, "q": 0, "hMm": 5, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 23.5, "eyeOk": false, "hSet": false},
+  "eq-token-stun": {"y": 0, "p": 0, "q": 0, "hMm": 5, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 23.5, "eyeOk": false, "hSet": false},
+  "eq-token-frag": {"y": 0, "p": 0, "q": 0, "hMm": 5, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 23.5, "eyeOk": false, "hSet": false},
+  "eq-token-krak": {"y": 0, "p": 0, "q": 0, "hMm": 5, "ox": 0, "oz": 0, "ex": 0, "ez": 0, "eh": 23.5, "eyeOk": false, "hSet": false}
  },
  "lib": {
   "cherub": ["sanctifiers:D606B2F2"],
@@ -34,6 +48,20 @@
   "accelerator": ["canoptek-circle:19995FF6"],
   "reanimator": ["canoptek-circle:1BA0D7E4"],
   "warrior": ["canoptek-circle:7B27678B"],
-  "tomb-crawler": ["canoptek-circle:73D24708"]
+  "tomb-crawler": ["canoptek-circle:73D24708"],
+  "breacher": ["battleclade:5F35FF1D"],
+  "oversight-drone": ["vespids-stingwing:6E95AFEA"],
+  "eq-ammo": ["equip:9044F30A"],
+  "eq-mine": ["equip:0F77F0B3"],
+  "eq-comms": ["equip:565F391A"],
+  "eq-razor-wire": ["equip:A3F1DFEF"],
+  "eq-light-barricade": ["equip:9E975DDA"],
+  "eq-heavy-barricade": ["equip:35104823"],
+  "eq-portable-barricade": ["equip:E95D7394"],
+  "eq-ladder": ["equip:EDE6E347"],
+  "eq-token-smoke": ["equip:disc-grenade-token-3"],
+  "eq-token-stun": ["equip:disc-grenade-token-4"],
+  "eq-token-frag": ["equip:disc-grenade-token-2"],
+  "eq-token-krak": ["equip:disc-grenade-token-1"]
  }
 }
