@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=157;
+const KT_BUILD=158;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -5098,6 +5098,126 @@ window.__ao38={plcStart};
 }
 }
 
+// RULES TAB "MISSIONS", MORE STRUCTURED (build 158). demo-ui-33 builds the sections of this tab as a few long blocks (all crit ops of one pack in one block, four tac ops of one archetype in one block); the renderer of demo-ui-24 shows every section as one block with a title and a list of lines.
+// This file wraps the function of the tab AFTER demo-ui-33 / 34 / 38 and rebuilds the list of sections WITHOUT touching the texts of those files:
+//   - the old block "Iniciativa a karty" becomes four explained sections (how a game of Approved Ops goes, initiative and the cards, primary op and points, glossary of the words used on the cards),
+//   - every crit op and every tac op has its OWN section (title "Crit op 2026 · 7. SIGNAL PULSE", "Tac op 2025 · Recon · FLANK"), its sentences are separate lines labelled Pravidlo / Akce / Omezení / Body (VP) / Odhalení,
+//   - before the cards of each pack there is a short overview (archetype: card - in a nutshell),
+//   - the pack of Joint Ops from Nemesis Operatives (four missions) is added as rules text: the engine does not play these missions yet (they need maps with the positions of the markers, which are only pictures in the PDF).
+//   - typos of demo-ui-33 are fixed on the fly ("Nejýš" -> "Nejvýš", "ob%řadní", "seekeeři", "dřívejší").
+// If anything in this file throws, the tab shows the original sections (try / catch around everything).
+(()=>{
+const A=window.__ui24,U=window.__ui33;
+if(!A||!A.TABS)return;
+const mt=A.TABS.find(x=>x[0]==='missions');if(!mt)return;
+const prev=mt[2];
+const fix=s=>String(s).replace(/Nejýš/g,'Nejvýš').replace(/ob%řadní/g,'obřadní').replace(/seekeeři/g,'seekeři').replace(/dřívejší/g,'dřívější');
+const CAP='A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ';
+function splitSent(str){str=fix(str);const re=new RegExp('([^\\d\\s])([.!?])\\s+(?=['+CAP+'])','g');return str.replace(re,(m,a,b,off)=>{const head=str.slice(0,off+1);if(/(např|tzv|tj|atd|tzn)$/.test(head))return m;return a+b+'\u0001';}).split('\u0001').map(x=>x.trim()).filter(Boolean);}
+const isAct=x=>/^[A-Z][\w &'\-]{2,40} \(\d(?:-\d)? AP\):/.test(x);
+const isLimit=x=>/^(Ne v |Ne ve |Ne s |Ne u |Nelze |Nesmí )/.test(x);
+function ruleLines(text,vpLabel){const out=[];const parts=String(text).split(/\s+VP:\s+/);const body=parts[0],vp=parts.slice(1).join(' VP: ');
+for(const s of splitSent(body))out.push((isAct(s)?'Akce — ':isLimit(s)?'Omezení — ':'Pravidlo — ')+s);
+if(vp)for(const s of splitSent(vp))out.push((vpLabel||'Body (VP)')+' — '+s);return out;}
+const titleCase=n=>{const t=U&&U.TAC&&U.TAC.find(x=>x.n.toUpperCase()===n.trim().toUpperCase());return t?t.n:n.trim().toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());};
+// ---- explanatory sections of Approved Ops ----
+const HOW=['Approved Ops je hra pro dva hráče na 4 turning pointy (TP). Každý hráč bodů získává ze tří „opů“: crit op (společná mise na mapě, hraje ji oba hráči), kill op (body za vyřazené nepřátele) a tac op (tajná karta, kterou si hráč vybral podle archetypu svého týmu).',
+'Z každého opu lze získat nejvýš 6 VP. Vítězí hráč s nejvíc VP; shoda je remíza.',
+'1. Příprava bojiště — každý hráč vybere kill team, určí se killzone a rozložení terénu, jeden společný crit op a umístění objective markerů. Roll-off rozhodne, kdo má initiative; ten vybere drop zónu, soupeř dostane druhou a kartu Re-roll initiative.',
+'2. Výběr operativců — každý tajně vybere operativce a až čtyři druhy equipmentu (každý druh jen jednou) a pak je obě strany odhalí současně. Každý začíná s 2 CP a tajně si vybere svůj tac op.',
+'3. Nasazení — nejdřív se střídavě po jednotlivých kusech rozmístí equipment, který se staví před bitvou (žebříky apod.), pak se střídavě nasazují třetiny týmu (zaokrouhleno nahoru). Operativci stojí celí v drop zóně s orderem Conceal.',
+'4. Hra — v každém TP se nejdřív rozhodne o initiative (viz sekce o iniciativě), pak běží Strategy phase a Firefight phase jako v Preliminary Ops. V prvním TP si každý navíc tajně zvolí primary op.',
+'5. Konec — po čtvrtém TP. Pokud má jeden hráč v killzone nulu operativců, druhý dohraje zbylé TP sám. Poté se odhalí primary opy a počítá se bonus.'];
+const INI=['Na začátku každého TP (i prvního) oba hodí kostkou. Remízy se nepřehazují.',
+'Počínaje poraženým hráčem se střídavě buď zahraje karta initiative, nebo se pasuje; končí se po dvou pasech za sebou. Pravidla kill teamu, která roll-off ovlivňují, se použijí před kartami (začíná ten, kdo prohrává).',
+'Karta +1/−1, +2/−2 nebo +3/−3 změní výsledek hodu nahoru nebo dolů; výsledek se smí dostat nad 6 i pod 1. Příklad: padla 5 a hraješ kartu +2/−2: výsledek bude 3 nebo 7.',
+'Re-roll přehodí tvůj hod. Pokud jsi ho už upravil kartami, nový hod nahradí všechny dřívější úpravy.',
+'Vítěz roll-offu rozhodne, kdo má initiative. Při remíze vyhrává ten, kdo initiative zrovna nemá.',
+'Poražený roll-offu (ne hráč bez initiative) dostane kartu rovnou číslu TP: ve 2. TP kartu +2/−2, ve 3. TP +3/−3. Ve 4. TP žádnou. Hráč, který na začátku dostal druhou drop zónu, má od začátku navíc kartu Re-roll.'];
+const PRIM=['V prvním TP je výběr primary opu povinný Strategic gambit: každý hráč tajně vybere jeden ze svých tří opů (crit, kill nebo tac).',
+'Na konci bitvy se volby odhalí. Z vybraného opu získáš navíc polovinu bodů, které jsi z něj získal, zaokrouhleno nahoru. Příklad: z tac opu máš 5 VP a je to tvůj primary op: dostaneš dalších 3 VP.',
+'Strop 6 VP platí pro každý op zvlášť (před bonusem). Maximum jednoho hráče je tedy 3 × 6 VP plus bonus.',
+'Primary op i tac op jsou před odhalením tajné. U většiny tac opů karta říká, kdy se odhalí (řádek „Odhalení“).'];
+const GLOS=['Turning point (TP) — jedno kolo hry: Strategy phase a Firefight phase. Hra má čtyři.',
+'Strategic gambit — akce, kterou hráč provede ve fázi Strategy. Hráči se střídají v gambitech nebo pasují; hra pokračuje, až když pasují oba po sobě.',
+'Territory a centreline — každý hráč má polovinu desky jako své území; hranice je centerline. Drop zóna je část území. „Celý v území“ znamená, že celá základna leží v jeho polovině.',
+'Objective marker a mission marker — objective markery jsou na desce od začátku (jeden u každého hráče a jeden uprostřed). Mission markery (Flare Site, Device, Banner...) polože hráči během hry.',
+'Control a contest — operativec marker kontestuje, je-li v jeho control range (do 1″). Marker ovládáš, má-li tvůj tým v control range vyšší součet APL než soupeř.',
+'Control range operativce — okruh 1″ kolem jeho základny. „Mimo control range nepřátel“ znamená, že v něm není žádný nepřátelský operativec.',
+'„Ignorovaný pro kill op“ — operativec, jehož vyřazení se do kill opu nepočítá. V datech hry zatím žádný takový není.',
+'Strop za TP — „nejvýš 2 VP za TP“ znamená, že z dané karty za jeden turning point nedostaneš víc než 2 VP, i když by podmínky splnily víc věcí.',
+'Odhalení — okamžik, kdy musíš soupeři ukázat, jaký tac op máš. Většinou je to poprvé, co provedeš akci karty nebo z ní získáš VP, nebo konkrétní gambit.'];
+// ---- Joint Ops pack of Nemesis Operatives (rules text only) ----
+const JOINT=[['Joint Ops (Nemesis Operatives) · jak se hraje',['Zatím jen text pravidel. Hra tyto čtyři mise nehraje: potřebují mapy s polohou markerů a drop zón, které jsou v PDF jen jako obrázky. Základní tři mise Joint Ops (Breach, Sabotage, Escape) ve hře jsou.',
+'Hráč nebo hráči proti NPO (neherním operativcům), které řídí pravidla. Při spolupráci jste stále jeden hráč: CP a výběr equipmentu se dělí.',
+'Výběr: jeden kill team. Používá-li se Nemesis operativec, vybere se méně dalších operativců podle jeho velikosti. Až čtyři druhy equipmentu dohromady (ne na hráče) a 2 CP dohromady.',
+'NPO nemají CP a nemohou counteractovat. Vyberou se karty NPO podle stejného klíčového slova (allegiance). Počet NPO při nasazení se určuje body: každá mise má tabulku podle velikosti Nemesis NPO (žádný / S / M / L). Nevyužité body jdou do zásoby NPO Reinforcements.',
+'V kroku Initiative hodí jednu kostku za hráče a jednu za NPO. Vyhrají-li NPO, vždy si initiative vezmou. V prvním TP má initiative vždy hráč.',
+'Aktivace NPO: balíček karet 1–13, tajný, karty se losují bez vracení. Při každé aktivaci NPO se losuje, i když jsou všichni NPO vyčerpaní (karta může mít jiný efekt). V kroku Ready a při vyčerpání balíčku se všechny karty zamíchají. Nelze-li kartu provést, aktivace se přeskočí.',
+'Nemesis NPO smí být aktivován nejvýš dvakrát za TP a nejvýš 12″ za TP. Hráčův Nemesis operativec se smí aktivovat podruhé až po vyčerpání ostatních a také za TP nesmí jít dál než 12″ a spotřebovat víc než 5 AP.',
+'Threat principle — kde pravidla nerozhodnou, NPO volí možnost, která je pro hráče nejhorší (nejvíc ohrožuje splnění mise); při dalším nerozhodnutí se losuje.',
+'Kampaň je volitelná: výsledek mise určuje další misi (tabulka je u každé mise).']],
+['Joint Ops 01 · Erosion of Power',['Příběh: průzkumný úder na zásobovací uzly nepřítele.',
+'NPO: Nemesis NPO (je-li) v drop zóně NPO, ostatní v území NPO. Startovní body NPO: žádný Nemesis 15, S 11, M 8, L 5.',
+'Reinforcements: jako NPO gambit v každém TP po prvním přidej D3 bodů do zásoby a nasaď posily. Posila je ready, s orderem Conceal a dotýká se okraje NPO.',
+'Akce — Sabotage Nexus (1 AP, jen hráčští operativci mimo Nemesis): objective marker, který aktivní operativec ovládá, je do konce TP sabotovaný. Provede-li se tato akce potřetí v jednom TP, hráči získají 1 Sabotage bod.',
+'Sabotage bod: při losování karty NPO ho lze utratit a kartu zahodit bez provedení (aktivace NPO se přeskočí).',
+'Omezení — Ne v 1. TP, v control range nepřítele ani u markeru, který už je v tomto TP sabotovaný.',
+'Karty NPO: 1–8 aktivuj jednoho NPO (ne Nemesis). 9–10 přidej 1 bod do zásoby a nasaď posily. 11–13 aktivuj Nemesis NPO (APL 3).',
+'Konec: po 4. TP. Za každé provedení Sabotage Nexus 1 VP.',
+'Výsledek a další mise: 7–9 VP velké vítězství → 04 Strongpoint Assault (útok). 5–6 malé vítězství → 02 Outmanoeuvre. 3–4 malá prohra → 03 Ambush. 0–2 velká prohra → 04 Strongpoint Assault (obrana).']],
+['Joint Ops 02 · Outmanoeuvre',['Příběh: obkličovací úder, který má přeříznout únikovou cestu nepřítele.',
+'NPO: jako v Erosion of Power. Startovní body: žádný Nemesis 14, S 10, M 8, L 5. Posily D3 bodů za TP po prvním.',
+'Rezerva — polovina operativců hráčů je při nasazení odložena stranou (outflank). Aktivuje-li se takový operativec v 1. TP, je okamžitě vyčerpán.',
+'Outflank — jako Strategic gambit ve 2. TP hráči zvolí neutrální okraj jako outflank okraj. Z killzone se odebere objective marker v území hráčů nejblíž tomuto okraji. Od té doby se aktivovaný outflank operativec nasadí s libovolným orderem celý v území hráčů se základnou na outflank okraji a aktivace pokračuje.',
+'Karty NPO: 1–8 aktivuj jednoho NPO. 9: ovládají-li hráči aspoň jeden objective marker, odeber 1 bod ze zásoby (je-li), jinak jeden přidej (posily se ještě nenasazují); pak aktivuj jednoho NPO. 10 přidej 1 bod a nasaď posily. 11–13 aktivuj Nemesis NPO (APL 3).',
+'Konec: na konci libovolného TP po třetím mohou hráči bitvu ukončit. Výsledek podle markerů, které hráči ovládají nebo kontestují.',
+'Výsledek a další mise: ovládají dva markery a kontestují třetí → vítězství → 04 Strongpoint Assault (útok). Ovládají dva a třetí nekontestují → malá prohra → 01 Erosion of Power. Ovládají nejvýš jeden → velká prohra → 03 Ambush.']],
+['Joint Ops 03 · Ambush',['Příběh: plánovaný odsun se rozpadl a nepřátelé se sbíhají; je třeba vyslat signál a prorazit ven.',
+'NPO: Nemesis NPO (je-li) se dotýká okraje NPO, ostatní v území NPO. Startovní body: žádný Nemesis 13, S 9, M 7, L 5. Posily: jako NPO gambit v každém TP po prvním 1 bod, nebo D3 bodů, byla-li provedena akce Coordinate Extraction.',
+'Ambush Advantage — NPO, který střílí nebo bojuje ve stejném TP, ve kterém byl nasazen, má zbraně s pravidlem Accurate 1.',
+'Akce — Coordinate Extraction (1 AP, jen hráčští operativci mimo Nemesis): náhodně se určí únikový okraj killzone (mimo okraje hráčů).',
+'Omezení — Ne v 1. TP, v control range nepřítele, bez ovládání objective markeru ani pokud už byla v bitvě provedena.',
+'Útěk — je-li únikový okraj určen, hráčský operativec, který je celý v území NPO a přejde okraj aspoň částí základny, je odebrán z killzone jako uprchlý.',
+'Karty NPO: 1–7 aktivuj jednoho NPO. 8–9 přidej 1 bod (2, byla-li provedena akce) a nasaď posily. 10–11 aktivuj Nemesis NPO (APL 2). 12–13 aktivuj Nemesis NPO (APL 3).',
+'Konec: když je každý hráčský operativec vyřazen nebo uprchl. Počítá se podíl uprchlých.',
+'Výsledek a další mise: tři čtvrtiny a víc uprchlých → velké vítězství → 02 Outmanoeuvre. Polovina a víc → malé vítězství → 01 Erosion of Power. Méně než polovina → velká prohra → 04 Strongpoint Assault (obrana).']],
+['Joint Ops 04 · Strongpoint Assault',['Příběh: opevněné místo, k němuž je nutné doprovodit dvě zbraně na pozice, zatímco obránci to brání.',
+'NPO: startovní body žádný Nemesis 13, S 9, M 7, L 5. Posily: D3 bodů jako NPO gambit v každém TP po prvním.',
+'Útok / obrana — hráči mají roli Offence nebo Defence (podle předchozí mise; v samostatné hře volba nebo náhoda), NPO mají opačnou. Obránci se nasazují celí v obranné drop zóně. Útočníci mohou kteroukoli část odložit do rezervy; aktivovaný operativec z rezervy se nasadí s libovolným orderem celý v drop zóně útočníka a aktivace pokračuje.',
+'Posily NPO se nasazují jako ready s orderem Conceal: útočníci v drop zóně útočníka, obránci celí v oblasti Base a s obranným okrajem v control range.',
+'Safeguard Munition Routes — dva objective markery začínají na místech označených 1. Na konci každého TP může útočník marker, který ovládá, posunout na další místo (1→2→3). Obránce může marker, který ovládá, posunout na předchozí místo (3→2→1). NPO pro threat principle upřednostňují kontestování markeru, který nemají v držení.',
+'Karty NPO: 1–7 aktivuj jednoho NPO. 8–9 přidej 1 bod a nasaď posily podle role. 10–11 aktivuj Nemesis NPO (APL 2). 12–13 aktivuj Nemesis NPO (APL 3); pokud už se tento TP aktivoval dvakrát, přidej místo toho 1 bod.',
+'Konec: po 5. TP. Hodnotí se poloha markerů.',
+'Výsledek (útok / obrana): aspoň jeden marker na místě 3 → velké vítězství / velká prohra (konec kampaně). Žádný na 3, ale oba na 2 → malá prohra → 02 Outmanoeuvre / malé vítězství → 03 Ambush. Žádný na 3 a nejvýš jeden na 2 → velká prohra → 01 Erosion of Power / velké vítězství → 01 Erosion of Power.']]];
+const overview=(year)=>{if(!U||!U.TAC)return null;const items=[];for(const arch of['Recon','Seek & Destroy','Security','Infiltration']){const list=U.TAC.filter(x=>x.pack===year&&x.arch===arch);if(!list.length)continue;items.push(arch+' ('+list.length+' karet): '+list.map(x=>x.n+' — '+fix(x.s||'')).join(' · '));}
+return items.length?['Tac opy '+year+' · přehled ('+U.TAC.filter(x=>x.pack===year).length+' karet)',['Každý tým má archetypy (Infiltration, Recon, Security, Seek & Destroy) a tajně vybere jeden tac op z karet svého archetypu.',...items]]:null;};
+function restructure(secs){const out=[],doneOv={};
+for(const sec of secs){const title=String(sec[0]),items=sec[1];
+ if(title==='Iniciativa a karty (Approved Ops)'){out.push(['Approved Ops · jak hra probíhá',HOW],['Approved Ops · iniciativa a karty initiative',INI],['Approved Ops · primary op a body',PRIM],['Approved Ops · slovníček pojmů z karet',GLOS]);continue;}
+ let m=/^Crit opy (\d{4})$/.exec(title);
+ if(m){const yr=m[1];let intro=[],cur=null,groups=[];for(const it of items){if(/^▸ /.test(it)){cur={name:it.slice(2).trim(),text:''};groups.push(cur);}else if(cur)cur.text+=(cur.text?' ':'')+it;else intro.push(it);}
+  out.push(['Crit opy '+yr+' · přehled',[...intro.flatMap(splitSent),'Crit op je jeden pro oba hráče: oba plní stejnou misi a body za ni dostává každý zvlášť. Crit opy 1 až 3 platí v obou balíčcích stejně.','Každá karta má stejnou stavbu: pravidlo hry (Pravidlo), akce, které operativec provádí za AP (Akce), omezení akcí (Omezení) a způsob získání bodů (Body).']]);
+  for(const g of groups)out.push(['Crit op '+yr+' · '+g.name,ruleLines(g.text,'Body (VP)')]);continue;}
+ m=/^Tac opy (\d{4}) · (.+)$/.exec(title);
+ if(m&&!/poznámky/.test(title)){const yr=+m[1],arch=m[2];if(!doneOv[yr]){doneOv[yr]=1;const ov=overview(yr);if(ov)out.push(ov);}
+  let cur=null,cards=[];for(const it of items){if(/^▸ /.test(it)){cur={name:titleCase(it.slice(2)),lines:[]};cards.push(cur);}else if(cur)cur.lines.push(it);}
+  for(const c of cards){const t=U&&U.TAC&&U.TAC.find(x=>x.n===c.name&&x.pack===yr),L=['Archetyp — '+arch+(t&&t.s?' · v kostce: '+fix(t.s):'')];
+   for(const ln of c.lines){const mm=/^(Odhalení|Pravidla|Akce|VP): ?(.*)$/.exec(ln);if(!mm){L.push(fix(ln));continue;}const body=mm[2];
+    if(mm[1]==='Odhalení')L.push('Odhalení (kdy ukážeš kartu soupeři) — '+fix(body));
+    else if(mm[1]==='Pravidla')for(const s of splitSent(body))L.push('Pravidlo — '+s);
+    else if(mm[1]==='Akce')for(const s of splitSent(body))L.push((isAct(s)?'Akce — ':isLimit(s)?'Omezení — ':'Akce — ')+s);
+    else for(const s of splitSent(body))L.push('Body (VP) — '+s);}
+   out.push(['Tac op '+yr+' · '+arch+' · '+c.name.toUpperCase(),L]);}
+  continue;}
+ if(m&&/poznámky/.test(title)){const L=[];for(const it of items)for(const s of splitSent(it))if(!/Recon karty tohoto balíčku zatím chybí/.test(s)&&!/jsou ve zdroji dostupné jen výše uvedené karty/.test(s))L.push(s);out.push(['Tac opy '+m[1]+' · výklady a výjimky',L]);continue;}
+ out.push([title,Array.isArray(items)?items.map(fix):items]);}
+for(const j of JOINT)out.push(j);return out;}
+mt[2]=()=>{let secs;try{secs=prev();}catch(e){secs=[];}
+ try{return restructure(secs);}catch(e){return secs;}};
+window.__ui37={restructure,splitSent};
+})();
+
 // APPROVED OPS 2025, THE REMAINING TAC OPS (build 157). demo-ui-33 has the texts and demo-ui-35/36 the engine of 5 tac ops of the 2025 pack (Rout, Dominate, Martyrs, Sweep & Clear, Steal Intelligence) and of all 12 of the 2026 pack.
 // This file adds the other seven cards of the 2025 deck (text from Approved-Ops-2025, pages 5 to 7), written the same way as demo-ui-36 (items in s.ao.items, per-player state in s.ao.tac[p], scoring in missionEndTp, actions as type 'aoAct'):
 //   Infiltration: Plant Devices (action Plant Device, Device tokens on objective markers), Track Enemy (concealed operative within 6 inches that nobody can shoot back at)
@@ -8446,14 +8566,15 @@ let u=(w0*ua_+w1*ub_+w2*uc_)/iz,v=(w0*va_+w1*vb_+w2*vc_)/iz;let tx=(u*mw1+0.5)|0
 const t=md[ty*mw+tx];let r=((t&255)*sh)>>8,g=(((t>>8)&255)*sh)>>8,bl=(((t>>16)&255)*sh)>>8;if(r>255)r=255;if(g>255)g=255;if(bl>255)bl=255;buf32[i]=0xff000000|(bl<<16)|(g<<8)|r;}}};
 }
 
-// SMALL ADDITIONS (build 142; build 145: marker repair; build 146: the window is not shifted; build 149: state line; build 151: window.__ktRealMarkers; build 152: ladders for validateMove; build 154: geo.__vm0).
+// SMALL ADDITIONS (build 142; build 145: marker repair; build 146: the window is not shifted; build 149: state line; build 151: window.__ktRealMarkers; build 152: ladders for validateMove; build 154: geo.__vm0; build 158: the overlap guard).
 // 1) The window of the calculation of a move (demo-ui-66, #kcalc) sits at the bottom centre of the screen and above the cards and windows (z-index 60), so nothing covers it; it is at most 45% of the height and scrolls.
 //    The class cppop (the CP pop-up under the chip at the top) shifts itself to the left by half of its width and has an arrow and offsets; inside #kcalc all of that is switched off (transform, left, right, top, margin, the arrow), otherwise the left half of the window was outside the screen.
 //    Build 149: the last line of the window ("S: ...") is written here, every 0.3 s, from the state this file reads (S.eq, the number and types of S.eq.markers, S.moveTest, S.phase); pub = the number of markers published below; vm = patched when geo.validateMove is wrapped.
 //    BUILD 151: in the movement test the line "S: ..." of this file saw 4 ladder markers while demo-ui-66 read none (the reason is not known). This file publishes the list of markers every 0.1 s and after every doApply as window.__ktRealMarkers; demo-ui-66 (mkAll) takes the ladders from it first.
-//    BUILD 152: the same blindness showed in the COST: createWalkGeo.validateMove (packages/engine/walkworld.js) takes the ladders from the state it is CALLED with (s.eq.markers, routeWalk o.ladders); the preview (pfGhost > pfPlan in client/pathfind.js) called it with a state without ladder markers.
-//    patchGeo() wraps geo.validateMove after every syncGeo: when the state has no ladder marker and window.__ktRealMarkers has, the call gets a shallow copy of the state whose eq.markers is the published list. The real commit (applyAction on the real S) is not touched.
+//    BUILD 152: createWalkGeo.validateMove (packages/engine/walkworld.js) takes the ladders from the state it is CALLED with; the preview called it with a state without ladder markers. patchGeo() wraps geo.validateMove after every syncGeo: when the state has no ladder marker and window.__ktRealMarkers has, the call gets a shallow copy of the state whose eq.markers is the published list.
 //    Build 154: geo.__vm0 keeps the original (unwrapped) validateMove, so the window of demo-ui-66 can ask the engine for the cost of the same path with and without the ladders.
+//    BUILD 158: THE OVERLAP GUARD. The window of the calculation covered the PLOYS tab at the bottom centre (screenshot of build 144) and may cover the cards of the operatives (bottom left and right) and the top bar. Every 0.5 s, while #kcalc or #ladderBtn is visible, guard() measures all other visible floating elements (position fixed, not click-through, not a full-screen layer) and puts the element on the first of several places
+//    (bottom centre above the tab, top centre under the bar, left, right, centre) where it overlaps nothing; when no place is free, on the one with the smallest overlapping area. The position is set inline with !important, so it wins over the style of this file and of demo-ui-66.
 // 2) In ?test=ladders every ladder shows, over its model, how far from the TOP point of its spot the nearest place is where a base of 32 mm can stand on the upper floor (searched up to 3 inches; computed once per ladder). The movement search lands only within 1 inch of the top (walknav.js, ladderCells; the same in
 //    walkmove.js, landsOn): when this number is above 1, the ladder cannot be used by the search, however well it is placed.
 // 3) (build 145) REPAIR OF THE MARKERS: the search (walknav.js) and the move check (walkmove.js, ladderHop) use a ladder only when its marker says which piece it leans on (marker.against); a marker that was made without it was ignored, so the base walked round it.
@@ -8476,6 +8597,17 @@ setInterval(()=>{pub();patchGeo();},100);
 window.__ktDump=()=>{try{const mk=(S&&S.eq&&S.eq.markers)||[];return 'eq='+(S&&S.eq?'yes':'no')+' moveTest='+!!(S&&S.moveTest)+' phase='+(S&&S.phase)+' markers='+mk.length+'\n'+mk.map(m=>JSON.stringify({id:m.id,type:m.type,x:m.x,y:m.y,against:m.against,spot:m.spot,top:m.top,topLevel:m.topLevel,gone:m.gone})).join('\n');}catch(e){return 'error '+e;}};
 setInterval(()=>{try{const box=document.getElementById('kcalc'),b=box&&box.querySelector('.cppop');if(!b||box.style.display==='none')return;let d=b.querySelector('.dbg');if(!d){d=document.createElement('div');d.className='sub dbg';b.appendChild(d);}
  const mk=(S&&S.eq&&S.eq.markers)||[];d.textContent='S: eq='+(S&&S.eq?'yes':'no')+' \u00b7 markers='+mk.length+' ['+mk.map(m=>m.type).join(',')+'] \u00b7 moveTest='+!!(S&&S.moveTest)+' \u00b7 phase='+(S&&S.phase)+' \u00b7 tp='+(S&&S.tp)+' \u00b7 pub='+((window.__ktRealMarkers||[]).length)+' \u00b7 vm='+(geo&&geo.__lp?'patched':'no')+' \u00b7 build '+(window.KT_BUILD||'?');}catch(e){}},300);
+// ---- the overlap guard ----
+const others=(skip)=>{const vw=innerWidth,vh=innerHeight,out=[];for(const el of document.body.querySelectorAll('*')){if(skip.some(s=>s&&(s===el||s.contains(el))))continue;const cs=getComputedStyle(el);if(cs.position!=='fixed'||cs.display==='none'||cs.visibility==='hidden'||+cs.opacity===0||cs.pointerEvents==='none')continue;const r=el.getBoundingClientRect();if(r.width<8||r.height<8)continue;if(r.width>=vw*0.85&&r.height>=vh*0.85)continue;if(r.right<=0||r.bottom<=0||r.left>=vw||r.top>=vh)continue;out.push(r);}return out;};
+const inter=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+const place=(el,cands,skip)=>{const w=el.offsetWidth,h=el.offsetHeight;if(!w||!h)return;const vw=innerWidth,vh=innerHeight,oth=others(skip);let best=null;
+ for(const c of cands(w,h,vw,vh)){const x=Math.max(4,Math.min(vw-w-4,c[0])),y=Math.max(4,Math.min(vh-h-4,c[1])),r={left:x,top:y,right:x+w,bottom:y+h};let a=0;for(const o of oth)a+=inter(r,o);if(!best||a<best.a){best={a,x,y};if(a===0)break;}}
+ if(!best)return;const key=Math.round(best.x)+','+Math.round(best.y);if(el.__gk===key)return;el.__gk=key;
+ for(const[k,v]of[['left',best.x+'px'],['top',best.y+'px'],['right','auto'],['bottom','auto'],['transform','none']])el.style.setProperty(k,v,'important');};
+const guard=()=>{try{const box=document.getElementById('kcalc'),lb=document.getElementById('ladderBtn');
+ if(box&&box.style.display!=='none')place(box,(w,h,vw,vh)=>[[(vw-w)/2,vh-h-76],[(vw-w)/2,64],[12,Math.max(64,(vh-h)/2)],[vw-w-12,Math.max(64,(vh-h)/2)],[(vw-w)/2,(vh-h)/2]],[box,lb]);
+ if(lb&&lb.style.display!=='none')place(lb,(w,h,vw,vh)=>[[12,150],[12,210],[12,270],[vw-w-12,150],[vw-w-12,210]],[box,lb]);}catch(e){}};
+setInterval(guard,500);
 let isT=false;try{isT=new URLSearchParams(location.search).get('test')==='ladders';}catch(e){}
 if(isT){
  const memo=new WeakMap();
