@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=159;
+const KT_BUILD=160;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -8567,15 +8567,15 @@ let u=(w0*ua_+w1*ub_+w2*uc_)/iz,v=(w0*va_+w1*vb_+w2*vc_)/iz;let tx=(u*mw1+0.5)|0
 const t=md[ty*mw+tx];let r=((t&255)*sh)>>8,g=(((t>>8)&255)*sh)>>8,bl=(((t>>16)&255)*sh)>>8;if(r>255)r=255;if(g>255)g=255;if(bl>255)bl=255;buf32[i]=0xff000000|(bl<<16)|(g<<8)|r;}}};
 }
 
-// SMALL ADDITIONS (build 142; build 145: marker repair; build 146: the window is not shifted; build 149: state line; build 151: window.__ktRealMarkers; build 152: ladders for validateMove; build 154: geo.__vm0; build 158: the overlap guard).
+// SMALL ADDITIONS (build 142; build 145: marker repair; build 146: the window is not shifted; build 149: state line; build 151: window.__ktRealMarkers; build 152: ladders for validateMove; build 154: geo.__vm0; build 158: the overlap guard; build 160: the guard respects the safe areas of demo-ui-102).
 // 1) The window of the calculation of a move (demo-ui-66, #kcalc) sits at the bottom centre of the screen and above the cards and windows (z-index 60), so nothing covers it; it is at most 45% of the height and scrolls.
 //    The class cppop (the CP pop-up under the chip at the top) shifts itself to the left by half of its width and has an arrow and offsets; inside #kcalc all of that is switched off (transform, left, right, top, margin, the arrow), otherwise the left half of the window was outside the screen.
-//    Build 149: the last line of the window ("S: ...") is written here, every 0.3 s, from the state this file reads (S.eq, the number and types of S.eq.markers, S.moveTest, S.phase); pub = the number of markers published below; vm = patched when geo.validateMove is wrapped.
+//    Build 149: the last line of the window ("S: ...") is written here, every 0.3 s, from the state this file reads (S.eq, the number and types of S.eq.markers, S.moveTest, S.phase); pub = the number of markers published below; vm = patched when geo.validateMove is wrapped. Since build 160 the line is shown only with ?debug (demo-ui-102).
 //    BUILD 151: in the movement test the line "S: ..." of this file saw 4 ladder markers while demo-ui-66 read none (the reason is not known). This file publishes the list of markers every 0.1 s and after every doApply as window.__ktRealMarkers; demo-ui-66 (mkAll) takes the ladders from it first.
 //    BUILD 152: createWalkGeo.validateMove (packages/engine/walkworld.js) takes the ladders from the state it is CALLED with; the preview called it with a state without ladder markers. patchGeo() wraps geo.validateMove after every syncGeo: when the state has no ladder marker and window.__ktRealMarkers has, the call gets a shallow copy of the state whose eq.markers is the published list.
 //    Build 154: geo.__vm0 keeps the original (unwrapped) validateMove, so the window of demo-ui-66 can ask the engine for the cost of the same path with and without the ladders.
 //    BUILD 158: THE OVERLAP GUARD. The window of the calculation covered the PLOYS tab at the bottom centre (screenshot of build 144) and may cover the cards of the operatives (bottom left and right) and the top bar. Every 0.5 s, while #kcalc or #ladderBtn is visible, guard() measures all other visible floating elements (position fixed, not click-through, not a full-screen layer) and puts the element on the first of several places
-//    (bottom centre above the tab, top centre under the bar, left, right, centre) where it overlaps nothing; when no place is free, on the one with the smallest overlapping area. The position is set inline with !important, so it wins over the style of this file and of demo-ui-66.
+//    (bottom centre above the tab, top centre under the bar, left, right, centre) where it overlaps nothing; when no place is free, on the one with the smallest overlapping area. The position is set inline with !important, so it wins over the style of this file and of demo-ui-66. Build 160: the places and the limits keep clear of window.__ktSafe() (rounded corners, status bar, home indicator).
 // 2) In ?test=ladders every ladder shows, over its model, how far from the TOP point of its spot the nearest place is where a base of 32 mm can stand on the upper floor (searched up to 3 inches; computed once per ladder). The movement search lands only within 1 inch of the top (walknav.js, ladderCells; the same in
 //    walkmove.js, landsOn): when this number is above 1, the ladder cannot be used by the search, however well it is placed.
 // 3) (build 145) REPAIR OF THE MARKERS: the search (walknav.js) and the move check (walkmove.js, ladderHop) use a ladder only when its marker says which piece it leans on (marker.against); a marker that was made without it was ignored, so the base walked round it.
@@ -8597,17 +8597,18 @@ const _da=doApply;doApply=function(){pub();const r=_da.apply(this,arguments);pub
 setInterval(()=>{pub();patchGeo();},100);
 window.__ktDump=()=>{try{const mk=(S&&S.eq&&S.eq.markers)||[];return 'eq='+(S&&S.eq?'yes':'no')+' moveTest='+!!(S&&S.moveTest)+' phase='+(S&&S.phase)+' markers='+mk.length+'\n'+mk.map(m=>JSON.stringify({id:m.id,type:m.type,x:m.x,y:m.y,against:m.against,spot:m.spot,top:m.top,topLevel:m.topLevel,gone:m.gone})).join('\n');}catch(e){return 'error '+e;}};
 setInterval(()=>{try{const box=document.getElementById('kcalc'),b=box&&box.querySelector('.cppop');if(!b||box.style.display==='none')return;let d=b.querySelector('.dbg');if(!d){d=document.createElement('div');d.className='sub dbg';b.appendChild(d);}
- const mk=(S&&S.eq&&S.eq.markers)||[];d.textContent='S: eq='+(S&&S.eq?'yes':'no')+' \u00b7 markers='+mk.length+' ['+mk.map(m=>m.type).join(',')+'] \u00b7 moveTest='+!!(S&&S.moveTest)+' \u00b7 phase='+(S&&S.phase)+' \u00b7 tp='+(S&&S.tp)+' \u00b7 pub='+((window.__ktRealMarkers||[]).length)+' \u00b7 vm='+(geo&&geo.__lp?'patched':'no')+' \u00b7 build '+(window.KT_BUILD||'?');}catch(e){}},300);
+ const mk=(S&&S.eq&&S.eq.markers)||[];d.textContent='S: eq='+(S&&S.eq?'yes':'no')+' \u00b7 markers='+mk.length+' ['+mk.map(m=>m.type).join(',')+'] \u00b7 moveTest='+!!(S&&S.moveTest)+' \u00b7 phase='+(S&&S.phase)+' \u00b7 tp='+(S&&S.tp)+' \u00b7 pub='+((window.__ktRealMarkers||[]).length)+' \u00b7 vm='+(geo&&geo.__lp?'patched':'no')+' \u00b7 build '+(typeof KT_BUILD!=='undefined'?KT_BUILD:(window.KT_BUILD||'?'));}catch(e){}},300);
 // ---- the overlap guard ----
+const safe=()=>{try{return window.__ktSafe?window.__ktSafe():{t:0,r:0,b:0,l:0};}catch(e){return{t:0,r:0,b:0,l:0};}};
 const others=(skip)=>{const vw=innerWidth,vh=innerHeight,out=[];for(const el of document.body.querySelectorAll('*')){if(skip.some(s=>s&&(s===el||s.contains(el))))continue;const cs=getComputedStyle(el);if(cs.position!=='fixed'||cs.display==='none'||cs.visibility==='hidden'||+cs.opacity===0||cs.pointerEvents==='none')continue;const r=el.getBoundingClientRect();if(r.width<8||r.height<8)continue;if(r.width>=vw*0.85&&r.height>=vh*0.85)continue;if(r.right<=0||r.bottom<=0||r.left>=vw||r.top>=vh)continue;out.push(r);}return out;};
 const inter=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
-const place=(el,cands,skip)=>{const w=el.offsetWidth,h=el.offsetHeight;if(!w||!h)return;const vw=innerWidth,vh=innerHeight,oth=others(skip);let best=null;
- for(const c of cands(w,h,vw,vh)){const x=Math.max(4,Math.min(vw-w-4,c[0])),y=Math.max(4,Math.min(vh-h-4,c[1])),r={left:x,top:y,right:x+w,bottom:y+h};let a=0;for(const o of oth)a+=inter(r,o);if(!best||a<best.a){best={a,x,y};if(a===0)break;}}
+const place=(el,cands,skip)=>{const w=el.offsetWidth,h=el.offsetHeight;if(!w||!h)return;const vw=innerWidth,vh=innerHeight,sf=safe(),oth=others(skip);let best=null;
+ for(const c of cands(w,h,vw,vh,sf)){const x=Math.max(4+sf.l,Math.min(vw-w-4-sf.r,c[0])),y=Math.max(4+sf.t,Math.min(vh-h-4-sf.b,c[1])),r={left:x,top:y,right:x+w,bottom:y+h};let a=0;for(const o of oth)a+=inter(r,o);if(!best||a<best.a){best={a,x,y};if(a===0)break;}}
  if(!best)return;const key=Math.round(best.x)+','+Math.round(best.y);if(el.__gk===key)return;el.__gk=key;
- for(const[k,v]of[['left',best.x+'px'],['top',best.y+'px'],['right','auto'],['bottom','auto'],['transform','none']])el.style.setProperty(k,v,'important');};
+ for(const[k,v]of[['left',best.x+'px'],['top',best.y+'px'],['right','auto'],['bottom','auto'],['transform','none'],['margin','0']])el.style.setProperty(k,v,'important');};
 const guard=()=>{try{const box=document.getElementById('kcalc'),lb=document.getElementById('ladderBtn');
- if(box&&box.style.display!=='none')place(box,(w,h,vw,vh)=>[[(vw-w)/2,vh-h-76],[(vw-w)/2,64],[12,Math.max(64,(vh-h)/2)],[vw-w-12,Math.max(64,(vh-h)/2)],[(vw-w)/2,(vh-h)/2]],[box,lb]);
- if(lb&&lb.style.display!=='none')place(lb,(w,h,vw,vh)=>[[12,150],[12,210],[12,270],[vw-w-12,150],[vw-w-12,210]],[box,lb]);}catch(e){}};
+ if(box&&box.style.display!=='none')place(box,(w,h,vw,vh,sf)=>[[(vw-w)/2,vh-h-76-sf.b],[(vw-w)/2,64+sf.t],[12+sf.l,Math.max(64+sf.t,(vh-h)/2)],[vw-w-12-sf.r,Math.max(64+sf.t,(vh-h)/2)],[(vw-w)/2,(vh-h)/2]],[box,lb]);
+ if(lb&&lb.style.display!=='none')place(lb,(w,h,vw,vh,sf)=>[[12+sf.l,150+sf.t],[12+sf.l,210+sf.t],[12+sf.l,270+sf.t],[vw-w-12-sf.r,150+sf.t],[vw-w-12-sf.r,210+sf.t]],[box,lb]);}catch(e){}};
 setInterval(guard,500);
 let isT=false;try{isT=new URLSearchParams(location.search).get('test')==='ladders';}catch(e){}
 if(isT){
@@ -8619,7 +8620,7 @@ if(isT){
  const _dl=drawEqLabels;
  drawEqLabels=function(B){_dl(B);try{if(!S||!S.eq)return;cx.save();cx.font='bold 12px sans-serif';cx.textAlign='center';
   for(const m of S.eq.markers){if(m.type!=='ladder')continue;const v=topStand(m),q=proj([m.x,m.y,5.2],B);if(q[2]<0.4)continue;
-   const t=T2('místo u vršku: ','standing place at the top: ')+(v===null?T2('žádné do 3″','none within 3″'):v.toFixed(2)+'″'+(v>1?T2(' (dál než 1″: hledání žebřík nevyužije)',' (more than 1″: the search cannot use it)'):' ✓'))+(m.against?'':' · '+T2('chybí against','against missing'));
+   const t=T2('m\u00edsto u vr\u0161ku: ','standing place at the top: ')+(v===null?T2('\u017e\u00e1dn\u00e9 do 3\u2033','none within 3\u2033'):v.toFixed(2)+'\u2033'+(v>1?T2(' (d\u00e1l ne\u017e 1\u2033: hled\u00e1n\u00ed \u017eeb\u0159\u00edk nevyu\u017eije)',' (more than 1\u2033: the search cannot use it)'):' \u2713'))+(m.against?'':' \u00b7 '+T2('chyb\u00ed against','against missing'));
    cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(t,q[0],q[1]);cx.fillStyle=v!==null&&v<=1?'#7fffd4':'#ff9f7a';cx.fillText(t,q[0],q[1]);}
   cx.restore();}catch(e){}};
 }
@@ -8664,6 +8665,37 @@ const _gp=gambitPanel;gambitPanel=function(add,h,L){const pr=L.filter(a=>a.type=
  add(E('p','hint',T2('Hráč '+p+': povinný strategický gambit v 1. TP. Tajně vyber svůj primary op; z něj na konci získáš navíc polovinu VP.','Player '+p+': required strategic gambit of the 1st turning point. Choose your primary op in secret; at the end you score half of its VP again.')));
  if(ack!==key){add(btn(T2('Jsem hráč '+p+' – zobrazit volbu','I am player '+p+' – show the choice'),()=>{ack=key;render();},'pri'));return;}
  for(const a of pr)add(btn(PN[a.target],()=>{ack=null;doApply(a);},''));};
+})();
+
+// BUILD 160: SAFE AREAS (iPhone rounded corners and notch, iPad status bar) AND ONE LOOK FOR THE POP-UPS. CSS plus a little script; it changes no game logic.
+// 1) SAFE AREAS. The page is made with viewport-fit=cover and a translucent status bar (tools/build-demo.mjs), so the game is drawn under the status bar, the notch, the home indicator and the rounded corners; only the top bar of demo-ui-40 (and only when body.mob) used env(safe-area-inset-*).
+//    Here the four insets are CSS variables --sat --sar --sab --sal (the top one is at least 20 px on an iPad or iPhone launched from the home screen: iOS 15 and older report 0 there). #hud (all game windows: panel, log, the cards of operatives) is moved into the safe rectangle, the top bar and the menu get padding, the elements that sit in the body (toast, rotation hint, ploys drawer and tab, the ladder button) get a margin.
+//    window.__ktSafe() gives the insets in pixels (the overlap guard of demo-ui-100 uses it).
+// 2) THE SAME POP-UP LOOK: the CP pop-up (.cppop), the window of the calculation (#kcalc), the secret choice (#aoq), the closing card of the menu (#mcard) and the rotation hint have one background, one frame (1 px line, 3 px accent on top), one shadow and the same heading font.
+// 3) LESS IN THE POP-UPS: the window of the calculation of a move keeps the cost rows (total, ground, floors, ladders, vaults, doors, difference); the explaining lines under them (.sub), the line S: ... (.dbg) and the rows Engine and Hledani (the search) are developer diagnostics and show only with ?debug in the address (or localStorage.ktdebug = '1').
+(()=>{
+const css=document.createElement('style');
+css.textContent=':root{--sat:max(env(safe-area-inset-top,0px),var(--kt-top-min,0px));--sar:env(safe-area-inset-right,0px);--sab:env(safe-area-inset-bottom,0px);--sal:env(safe-area-inset-left,0px)}'
++'#hud{inset:var(--sat) var(--sar) var(--sab) var(--sal)!important}'
++'body #top,body.mob #top{padding-top:max(6px,var(--sat))!important;padding-left:max(10px,var(--sal))!important;padding-right:max(10px,var(--sar))!important}'
++'#mwrap{padding-top:max(3vh,var(--sat))!important;padding-bottom:max(3vh,var(--sab))!important;padding-left:max(4vw,var(--sal))!important;padding-right:max(4vw,var(--sar))!important}'
++'.ktSafe{margin:var(--sat) var(--sar) var(--sab) var(--sal)}'
++'#toast{margin-bottom:var(--sab)}#rotHint{margin-bottom:var(--sab)}'
++'.cppop,#kcalc .cppop,#aoq .oq-box,#mcard,#rotHint{background:rgba(18,20,23,.96)!important;border:1px solid var(--line)!important;border-top:3px solid var(--acc)!important;box-shadow:0 6px 24px rgba(0,0,0,.5)!important;border-radius:0!important;color:var(--text)}'
++'.cppop .cplab,#aoq .oq-q,#aoq .oq-h,#mcard .mt{font-family:var(--hd);letter-spacing:.1em;text-transform:uppercase}'
++'.cppop .cprow{padding:3px 0;border-bottom:1px solid rgba(255,255,255,.06)}.cppop .cprow:last-child{border-bottom:0}'
++'body.mob .cppop,body.mob #kcalc .cppop{font-size:13px}'
++'body:not(.ktdebug) #kcalc .sub,body:not(.ktdebug) #kcalc .dbg,body:not(.ktdebug) #kcalc .ktdbg{display:none!important}';
+document.head.appendChild(css);
+try{const dbg=/[?&]debug\b/.test(location.search)||localStorage.getItem('ktdebug')==='1';document.body.classList.toggle('ktdebug',dbg);}catch(e){}
+const ua=navigator.userAgent||'',ios=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const standalone=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+document.documentElement.style.setProperty('--kt-top-min',(ios&&standalone)?'20px':'0px');
+const probe=document.createElement('div');probe.style.cssText='position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:var(--sat) var(--sar) var(--sab) var(--sal)';document.body.appendChild(probe);
+window.__ktSafe=()=>{try{const c=getComputedStyle(probe);return{t:parseFloat(c.paddingTop)||0,r:parseFloat(c.paddingRight)||0,b:parseFloat(c.paddingBottom)||0,l:parseFloat(c.paddingLeft)||0};}catch(e){return{t:0,r:0,b:0,l:0};}};
+const tag=()=>{try{for(const id of['ployDr','ployTab','panTab','ladderBtn','fsbtn']){const el=document.getElementById(id);if(el&&!el.closest('#hud')&&!el.closest('#top'))el.classList.add('ktSafe');}
+ for(const r of document.querySelectorAll('#kcalc .cprow')){const l=r.firstChild&&r.firstChild.textContent||'';r.classList.toggle('ktdbg',/^(Engine|Hled\u00e1n\u00ed|Search)/.test(l));}}catch(e){}};
+tag();setInterval(tag,400);
 })();
 
 </script></html>
