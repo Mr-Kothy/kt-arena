@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=136;
+const KT_BUILD=137;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -1001,15 +1001,17 @@ function obstacleHeight(walk, places, x, y) {
   return h > 0 ? h : -1;
 }
 // Between two sample points the centre must stay on a floor cell (of either option) every FINE inches, so thin walls cannot be hopped over.
-// The only exception: between two ground positions the centre may cross low obstacles (walls up to 3 inches high): a climb over and down again.
-// Returns { ok, vault } where vault is the highest obstacle crossed in mm (0 = none).
+// Exceptions: between two ground positions the centre may cross low obstacles (walls up to 3 inches high): a climb over and down again (vault, costs extra);
+// and (build 137) between the table and an upper floor of a piece (a climb straight up the wall, or down) the centre may cross cells of a low obstacle too: the wall is the surface that is climbed, the vertical distance is paid by the step (stepCost),
+// so there is no vault cost on top. A tall wall (no obstacle there) still stops it.
+// Returns { ok, vault } where vault is the highest obstacle crossed in mm (0 = none; always 0 for the climb between the table and an upper floor).
 function fineScan(walk, places, a, b, p, q, fine = 0.04) {
-  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / fine), ground = p.piece === null && q.piece === null; let vault = 0;
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / fine), ground = p.piece === null && q.piece === null, climb = (p.piece === null) !== (q.piece === null); let vault = 0;
   for (let i = 1; i < n; i++) {
     const m = [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n];
     if (floorAt(walk, places, m[0], m[1], p) || floorAt(walk, places, m[0], m[1], q)) continue;
-    if (!ground) return { ok: false, vault: 0 };
-    const h = obstacleHeight(walk, places, m[0], m[1]); if (h < 0) return { ok: false, vault: 0 }; vault = Math.max(vault, h);
+    if (!ground && !climb) return { ok: false, vault: 0 };
+    const h = obstacleHeight(walk, places, m[0], m[1]); if (h < 0) return { ok: false, vault: 0 }; if (ground) vault = Math.max(vault, h);
   }
   return { ok: true, vault };
 }
@@ -1188,7 +1190,8 @@ function createWalkGeo(terrain, opts, walk, layout, vis) {
 // Grid navigation over floors (used when buildings are enterable): Dijkstra on a 0.25" grid per standing option (table / floor of a piece),
 // then straight-line simplification so the path has few segments. W = world of pfWorld (bounds, start, r, rt, polys, circles) without the walkable pieces.
 // ladders (universal equipment, markers {x,y,against,top?,topLevel?}) add climbs from the table to the floor of the piece they lean on (a floor up to 3.5" high) and back down (see ladderHop in walkmove.js);
-// the search takes the cheaper of the ladder and the plain climb.
+// the search takes the cheaper of the ladder and the plain climb. Build 137: a hop of two nodes over a low wall is also allowed between the table and an upper floor (climbing straight up the wall, see fineScan in walkgeo.js), so the search finds
+// the cheaper way (one climb of the height of the floor) instead of a vault over the wall plus a climb inside.
 const G = 0.25, EPS = 1e-6, LR = 20 / 25.4 / 2, okey = (o) => (o.piece || '') + '#' + o.level;
 const segPt = (p, q, c) => { const dx = q[0] - p[0], dy = q[1] - p[1], L = dx * dx + dy * dy; let t = L ? ((c[0] - p[0]) * dx + (c[1] - p[1]) * dy) / L : 0; t = Math.max(0, Math.min(1, t)); return Math.hypot(p[0] + dx * t - c[0], p[1] + dy * t - c[1]); };
 const xs = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -1227,7 +1230,7 @@ function createWalkNav(walk, places, W, baseMM, heightMM, start, cap, ladders = 
       const pb = pos(ni, nj); if (!clearSeg(W, pa, pb)) continue;
       const near = no.onPiece || (here && here.onPiece);
       for (const q of no.options) {
-        if (!canStep(walk, s.o, q)) continue; const fs = near || hop ? fineScan(walk, places, pa, pb, s.o, q) : { ok: true, vault: 0 }; if (!fs.ok || (hop && !fs.vault)) continue;
+        if (!canStep(walk, s.o, q)) continue; const fs = near || hop ? fineScan(walk, places, pa, pb, s.o, q) : { ok: true, vault: 0 }; const climbPair = (s.o.piece === null) !== (q.piece === null); if (!fs.ok || (hop && !fs.vault && !climbPair)) continue;
         const d = inDoor(walk, places, pb[0], pb[1], q), extra = stepCost(s.o, q) + (d && !s.d ? 1 : 0) + vaultCost(fs.vault), c = s.c + len * (hop ? 2 : 1) + extra; if (c > cap) continue;
         add(ni, nj, q, d, c, s.ex + extra, s);
       }
@@ -8135,6 +8138,39 @@ unitCard=function(add,h,L){
  for(const a of L)if(a.type==='endActivation')add(btn(lbl(a),()=>doApply(a),'pri'));
  if(undoStack.length)add(btn(loc('btn.undo'),undoMove,'ghost'));
  ployButtons(add,h,L);};
+})();
+
+// ORDER BUTTONS BESIDE THE OPERATIVE (build 137). In the panel "Průběh", before an activation, every operative that can still be activated is ONE row: on the left the button Engage, in the middle the name of the operative with the order it has NOW (the one of its last activation),
+// on the right the button Conceal. The two order buttons appear when the mouse is over the row (and stay on the selected row, so they work on a touch screen too); a click on a button activates the operative with that order at once.
+// A click on the name only selects the operative (the card of the operative stays in the window as before). The old two big buttons Engage / Conceal under the list are gone (only when the rows are used).
+// The list "Already played" keeps its look, the name buttons just get the order of the operative.
+(()=>{
+const st=document.createElement('style');
+st.textContent='.rdyrow{position:relative;display:flex;align-items:stretch;gap:3px;margin:0 0 4px}'
++'.rdyrow button{margin:0}'
++'.rdyrow .nb{flex:1 1 auto;width:auto;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left}'
++'.rdyrow .oe,.rdyrow .oc{display:none;flex:0 0 auto;width:auto;padding:0 12px;font-size:14px}'
++'.rdyrow:hover .oe,.rdyrow:hover .oc,.rdyrow.sel .oe,.rdyrow.sel .oc{display:block}'
++'.ordtag{font-size:11px;letter-spacing:.1em;text-transform:uppercase;opacity:.9;white-space:nowrap}'
++'.ordtag.eng{color:#f47d44}.ordtag.con{color:#6fb4f0}.ordtag.non{color:var(--dim)}';
+document.head.appendChild(st);
+const ordSpan=o=>{const k=o&&o.order;const s=E('span','ordtag '+(k==='engage'?'eng':k==='conceal'?'con':'non'),k?loc('order.'+k):'\u2014');return s;};
+const _uc=unitCard;
+unitCard=function(add,h,L){
+ let rows=null,acts=null;
+ try{if(mode==='game'&&!PG&&S&&S.phase==='firefight'&&!S.current&&!S.react&&!S.fight&&!S.free&&!S.rally&&!S.blazePend&&!S.netChoose&&!S.retro&&!pend&&!nodeMode){acts=L.filter(a=>a.type==='activate');if(acts.length)rows=[...new Set(acts.map(a=>a.operativeId))];}}catch(e){rows=null;}
+ if(!rows){const r0=_uc(add,h,L);return r0;}
+ try{h(loc('unit.ready'));
+  for(const id of rows){const o=S.operatives[id];if(!o)continue;const row=E('div','rdyrow'+(id===selOp?' sel':'')),eng=acts.find(a=>a.operativeId===id&&a.order==='engage'),con=acts.find(a=>a.operativeId===id&&a.order==='conceal');
+   if(eng){const b=btn(loc('order.engage'),()=>doApply(eng),'pri');b.classList.add('oe');row.appendChild(b);}
+   const nb=btn('',()=>{selOp=id;render();},id===selOp?'pri':'');nb.classList.add('nb');nb.textContent='';nb.appendChild(E('span','',id+' '+o.name));nb.appendChild(ordSpan(o));row.appendChild(nb);
+   if(con){const b=btn(loc('order.conceal'),()=>doApply(con),'');b.classList.add('oc');row.appendChild(b);}
+   add(row);}
+  if(!selOp||!rows.includes(selOp))add(E('p','hint',loc('unit.pick')));
+ }catch(e){try{window.__ktReport&&window.__ktReport('ui-98',e);}catch(x){}}
+ const r=_uc(add,h,L.filter(a=>a.type!=='activate'));
+ try{const P=document.getElementById('panel');if(P)for(const b of P.querySelectorAll('button.opb.pl')){if(b.querySelector('.ordtag'))continue;const o=S.operatives[b.dataset.opn];if(!o)continue;const t=b.textContent;b.textContent='';b.style.display='flex';b.style.justifyContent='space-between';b.style.alignItems='center';b.appendChild(E('span','',t));b.appendChild(ordSpan(o));}}catch(e){}
+ return r;};
 })();
 
 </script></html>
