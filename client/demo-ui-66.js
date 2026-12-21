@@ -5,13 +5,12 @@
 //    and the hiding of ladder markers from drawEqModels. Climbing a ladder costs 1 inch (the cheaper route is taken by the searches).
 //    Build 147: while drawEqModels runs, the ladder markers carry the flag gone (the old drawing skips them) AND __h; ladders() takes a marker with gone only when __h says it is our temporary flag. Build 148: ladders() also takes a marker without against when its spot 'piece:index' names the piece.
 //    Build 150/151: ladders() reads the markers from window.__ktRealMarkers (published by demo-ui-100) first, then from S / realS (this file saw an S without markers while the preview was made; the reason is not known).
-//    BUILD 153: (a) pfNav explored the search only up to the cost 14 (the default of pathfind.js); a ladder whose foot is farther than that was never reached by the search, so a ladder that saves an inch but is not on the way was not used. In a game the move is 6 to 8 inches, so 14 is enough there; here the cap is raised
-//    to min(40, move + 3) when that is more (the movement test has Move 99). (b) The line (trace2) took a floor change for a LADDER whenever a ladder of that piece stood within 2.6 inches; the engine (walkmove.js, ladderHop) uses a ladder only when the base starts within 1 inch of its foot and lands within 1 inch of its top,
-//    otherwise it charges the plain climb. trace2 now uses the same test (hopOk) for the floor change between two neighbouring samples, so the line and the window stop calling a plain climb a ladder (that was the 'difference of the preview and the game +3').
+//    Build 153: (a) pfNav explored the search only up to the cost 14 (the default of pathfind.js); a ladder whose foot is farther was never reached, so a ladder that saves an inch but is not on the way was not used. The cap is raised to min(40, move + 3) when that is more (the movement test has Move 99). (b) trace2 takes a floor change for a ladder only by the test of the engine (hopOk: base within 1 inch of the foot, top within 1 inch).
+//    BUILD 154: the window shows (i) for the first floor change of the line the distances to the foot and to the top of the nearest ladder of that piece (limit 1 inch each; the engine, walkmove.js ladderHop, needs both) and (ii) the cost the ENGINE gives for the same path with the ladders and without them (geo.__vm0 from demo-ui-100 = validateMove without the wrapper). If the two engine numbers are equal, the engine does not use the ladder on this path.
 // 3) The walk navigation gets the ladder markers of the game state.
 // 4) THE WINDOW OF THE CALCULATION (build 141; shortened in build 144; build 148: refreshes when the ladders change): while a move is previewed, a window styled like the CP pop-up (classes cpwrap / cppop / cprow) shows ONE row per kind of cost: the total with the limit and AP, the ground (legs rounded up), climbs between floors, ladders, vaults, doors,
-//    the difference between the preview and the game when there is one, one row about the NEAREST LADDER (why the search can or cannot use it) and one row with the cost the SEARCH finds for the pointed place without ladders and with the ladders of the game (a second search is run for the window only): when the number with ladders is lower than the one the game uses, the game's search
-//    was started without the ladders; when both are equal, the search itself does not find the ladder cheaper. The window is placed by demo-ui-100 (bottom centre).
+//    the difference between the preview and the game when there is one, one row about the NEAREST LADDER (why the search can or cannot use it), the floor-change distances, the engine cost with / without ladders and one row with the cost the SEARCH finds for the pointed place without ladders and with the ladders of the game (a second search is run for the window only).
+//    The window is placed by demo-ui-100 (bottom centre).
 //    WHAT IS COMPUTED WHERE: the real move (the ghost of the preview, the check of the move, the test of the movement) = createWalkNav (walknav.js) for the path + createWalkGeo.validateMove (walkworld.js, walkmove.js routeWalk) for the cost, the same everywhere. The line drawn on the board and its labels (trace2 below, older trace in demo-ui-51) are a SEPARATE, simplified re-computation along the path
 //    for drawing only; the window shows its rows next to the total of the engine and writes the difference.
 {
@@ -64,6 +63,7 @@ function trace2(o,g){let t=cache.get(g);if(t)return t;t={pts:[],ev:[],end:null};
  const k=K(),W=geo.walk,Pl=geo.places;if(!k||!W||!g.plan)return t;
  const st0=geo.startFloor(o),lad=ladders(),smp=[{x:o.pos.x,y:o.pos.y,s:0}],rr=o.baseMm/2/25.4;let from=[o.pos.x,o.pos.y];
  const hopOk=(m,a,b)=>{const up=(c,d)=>Math.hypot(c.x-m.x,c.y-m.y)-rr-LR<=1&&(m.top?Math.hypot(d.x-m.top[0],d.y-m.top[1])<=1:Math.hypot(d.x-m.x,d.y-m.y)<=2.4);return up(a,b)||up(b,a);};
+ const infoOf=(pcs,a,b)=>{let best=null;for(const m of lad){if(!pcs.includes(m.against))continue;const fa=Math.hypot(a.x-m.x,a.y-m.y)-rr-LR,fb=Math.hypot(b.x-m.x,b.y-m.y)-rr-LR,f=Math.min(fa,fb),tp=m.top?(fa<=fb?Math.hypot(b.x-m.top[0],b.y-m.top[1]):Math.hypot(a.x-m.top[0],a.y-m.top[1])):null;if(!best||f<best.foot)best={foot:f,top:tp};}return best;};
  g.plan.steps.forEach((st,si)=>{for(const q of st.path){const L=Math.hypot(q[0]-from[0],q[1]-from[1]),n=Math.max(1,Math.ceil(L/0.1));for(let i=1;i<=n;i++)smp.push({x:from[0]+(q[0]-from[0])*i/n,y:from[1]+(q[1]-from[1])*i/n,s:si});from=q;}});
  const n=smp.length,opts=smp.map((p,i)=>{if(!i)return[st0];try{return k.standOptions(W,Pl,p.x,p.y,o.baseMm,o.heightMm||0).options||[];}catch(e){return[];}});
  const nearLad=(p,pc)=>lad.some(m=>m.against===pc&&Math.hypot(p.x-m.x,p.y-m.y)<=2.6);
@@ -79,7 +79,7 @@ function trace2(o,g){let t=cache.get(g);if(t)return t;t={pts:[],ev:[],end:null};
  const sel={};for(let a=idx.length-1;a>=0;a--){sel[idx[a]]=opts[idx[a]][qi];qi=bk[a][qi];}
  const ch=[];let prev=null;
  for(let i=0;i<n;i++){const o2=sel[i]||prev||st0,z=(o2.yCm||0)/2.54,p=smp[i];
-  if(prev&&!same(prev,o2)){const z0=(prev.yCm||0)/2.54,dy=z-z0,pp0=smp[i-1]||p,ld=!k.canStep(W,prev,o2)||(lad.some(m=>(m.against===o2.piece||m.against===prev.piece)&&hopOk(m,pp0,p))&&Math.abs(dy)<=LMAX);t.ev.push({t:'floor',x:p.x,y:p.y,z0,z1:z,dy,ld});t.pts.push({x:p.x,y:p.y,z:z0,s:p.s});}
+  if(prev&&!same(prev,o2)){const z0=(prev.yCm||0)/2.54,dy=z-z0,pp0=smp[i-1]||p,ld=!k.canStep(W,prev,o2)||(lad.some(m=>(m.against===o2.piece||m.against===prev.piece)&&hopOk(m,pp0,p))&&Math.abs(dy)<=LMAX);t.ev.push({t:'floor',x:p.x,y:p.y,z0,z1:z,dy,ld,inf:infoOf([o2.piece,prev.piece],pp0,p)});t.pts.push({x:p.x,y:p.y,z:z0,s:p.s});}
   t.pts.push({x:p.x,y:p.y,z,s:p.s});ch[i]=o2;prev=o2;}
  let cl=null,door=false;const flush=()=>{if(cl){t.ev.push({t:'climb',x:cl.sx/cl.n,y:cl.sy/cl.n,z:cl.z,h:cl.h});cl=null;}};
  for(let i=0;i<n;i++){const p=smp[i],z=(ch[i].yCm||0)/2.54;let h=0;try{h=k.obstacleHeight(W,Pl,p.x,p.y);}catch(e){}
@@ -138,6 +138,9 @@ function pop(o,g,t){const sig=mkAll().length+':'+ladders().length;if(ppKey===g&&
  let lw=null;try{lw=ladWhy(o,t);}catch(e){lw={ok:false,s:'?'};}
  pbox.appendChild(crow(T2('Nejbližší žebřík','Nearest ladder'),lw.ok?T2('použit','used'):T2('nepoužit','not used'),lw.ok?'#6fd08c':'#c8c8c8'));
  if(!lw.ok)pbox.appendChild(csub(lw.s));
+ try{const fe=t.ev.find(v=>v.t==='floor');if(fe&&fe.inf)pbox.appendChild(csub(T2('přechod mezi patry: pata ','floor change: foot ')+fe.inf.foot.toFixed(2)+'″ · '+T2('vršek ','top ')+(fe.inf.top===null?'—':fe.inf.top.toFixed(2)+'″')+' ('+T2('limit 1″ oboje','limit 1″ each')+')'));}catch(e){}
+ try{if(g.plan.steps.length===1){const st=g.plan.steps[0],s0=SS(),vm=geo.__vm0||geo.validateMove,real=window.__ktRealMarkers||[],mkS=a=>Object.assign({},s0,{eq:Object.assign({},s0.eq,{markers:a})}),cw=vm(mkS(real),o.id,st.kind,st.path),cn=vm(mkS(real.filter(m=>m.type!=='ladder')),o.id,st.kind,st.path);
+  pbox.appendChild(crow(T2('Engine: se / bez žebříků','Engine: with / without ladders'),(cw.ok?cw.cost+'″':'✗')+' / '+(cn.ok?cn.cost+'″':'✗')));}}catch(e){}
  try{const ts=twoSearch(o,g);if(ts)pbox.appendChild(crow(T2('Hledání: bez / se žebříky','Search: without / with ladders'),(ts.without===null?'—':ts.without.toFixed(1)+'″')+' / '+(ts.withL===null?'—':ts.withL.toFixed(1)+'″'),ts.withL!==null&&ts.without!==null&&ts.withL<ts.without-0.05?'#7fffd4':undefined));}catch(e){}
  pp.style.display='block';}
 function draw2(B,m,o,g){const t=trace2(o,g);if(!t.pts.length)return false;const r=o.baseMm/2/25.4,cols=['#6f6','#fd4'],steps=[...new Set(t.pts.map(p=>p.s))];
