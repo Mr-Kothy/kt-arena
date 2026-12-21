@@ -1,9 +1,10 @@
 // RULES MENU (merged from the old demo-ui-26, 28 and 29): navigation of the rules, layout and scrollbars, operative cards in the rules.
+// Build 159: the titles of the sections of the missions tab changed in demo-ui-37 (one section per crit op / tac op, explanations, Joint Ops of Nemesis Operatives); the entries of the navigation below use the same titles. A title that ends with * matches by its beginning.
 
 // ---- block 1: navigation of the rules (old 26) ----
 {
 const SECTIONS=[
-{title:'Core rules',items:[['Průběh hry','flow'],['Akce','actions'],['Střelba a boj','combat'],['Klíčové pojmy','principles'],['Approved Ops','missions',['Approved Ops (PvP)','Iniciativa a karty*','Kill op a kill grade']],['Crit opy 2025','missions',['Crit opy 2025']],['Crit opy 2026','missions',['Crit opy 2026']],['Tac opy 2025','missions',['Tac opy 2025*']],['Tac opy 2026','missions',['Tac opy 2026*']],['Preliminary a Joint Ops','missions',['Crit op (Preliminary Ops)','Joint Ops (solo a co-op)']],['Vybavení','equip'],['Zbraně','weapons'],['Slovníček','gloss'],['Ovládání aplikace','ctl']]},
+{title:'Core rules',items:[['Průběh hry','flow'],['Akce','actions'],['Střelba a boj','combat'],['Klíčové pojmy','principles'],['Approved Ops','missions',['Approved Ops (PvP)','Kill op a kill grade','Approved Ops ·*']],['Crit opy 2025','missions',['Crit opy 2025*','Crit op 2025*']],['Crit opy 2026','missions',['Crit opy 2026*','Crit op 2026*']],['Tac opy 2025','missions',['Tac opy 2025*','Tac op 2025*']],['Tac opy 2026','missions',['Tac opy 2026*','Tac op 2026*']],['Preliminary a Joint Ops','missions',['Crit op (Preliminary Ops)','Joint Ops (solo a co-op)']],['Joint Ops: Nemesis','missions',['Joint Ops (Nemesis*','Joint Ops 0*']],['Vybavení','equip'],['Zbraně','weapons'],['Slovníček','gloss'],['Ovládání aplikace','ctl']]},
 {title:'Terén',items:[['Stůl a nasazení','volkus',['Stůl a nasazení']],['Pohyb a terén','volkus',['Pohyb a terén']],['Typy terénu','volkus',['Typy terénu']],['Volkus: stavby','volkus',['Stronghold','Large ruin a ostatní']],['Compound Siege','volkus',['Compound Siege (rozšíření)']],['Stav v aplikaci','volkus',['Stav v aplikaci']]]},
 {title:'Týmy',items:[['Sanctifiers','sanct'],['Canoptek Circle','canop']]}
 ];

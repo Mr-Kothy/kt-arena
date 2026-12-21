@@ -1,4 +1,5 @@
 
+// APPROVED OPS (PvP): initiative with cards, secret tac op, primary op, scoring caps. Build 159: the PRIMARY OP is no longer chosen in the secret screen before the deployment; by the rules (Approved Ops, step 4) it is a REQUIRED STRATEGIC GAMBIT of the first turning point, so it is chosen in demo-ui-101 (hot seat: the player confirms who is at the device first).
 {
 const AO=window.__AO={on:false,pack:2025};
 const IMPL={'rout':{cap:2},'dominate':{cap:3},'martyrs':{cap:2},'secure-perimeter':{cap:2}};
@@ -82,18 +83,17 @@ return _fmt(e);};
 const _lw=locWhy;locWhy=function(w){if(String(w).indexOf('tac:')===0){const t=((window.__ui33&&window.__ui33.TAC)||[]).find(x=>slug(x.n)===w.slice(4));return'Tac op: '+(t?t.n:w.slice(4));}return _lw(w);};
 const ov=document.createElement('div');ov.id='aoq';document.body.appendChild(ov);
 const st=document.createElement('style');st.textContent='#aoq{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.78)}#aoq .oq-box{max-height:90vh;overflow:auto;width:min(720px,94vw);text-align:left}#aoq .aoo{display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 12px}#aoq .aoo small{display:block;font-family:var(--body);font-size:12px;text-transform:none;letter-spacing:0;color:var(--dim)}#aoq .aoo.on{background:var(--c,var(--acc));color:#0c0d0f}#aoq .aoo.on small{color:#222}#aoq .aoo:disabled{opacity:.4}#aoq .aorow{display:flex;gap:8px;margin-bottom:10px}#aoq .aorow button{flex:1}';document.head.appendChild(st);
-let selT=null,selP=null,lastStep=null;
+let selT=null,lastStep=null;
 function aoOverlay(){const a=typeof S!=='undefined'&&S&&S.ao,pk=a&&a.pick;if(!pk||mode!=='game'||PG||!inGame){ov.style.display='none';return;}
-const p=pk.step;if(lastStep!==p+pk.pass){lastStep=p+pk.pass;selT=null;selP=null;}
+const p=pk.step;if(lastStep!==p+pk.pass){lastStep=p+pk.pass;selT=null;}
 ov.style.display='flex';ov.innerHTML='';const box=E('div','oq-box');box.style.setProperty('--c',(OWN[p]||{}).c||'#888');ov.appendChild(box);
 if(pk.pass){box.appendChild(E('div','oq-h','Hráč '+p));box.appendChild(E('div','oq-s',teamName(p)+' · '+T2('předej zařízení tomuto hráči','hand the device to this player')));const b=btn(T2('Jsem hráč '+p+' – pokračovat','I am player '+p+' – continue'),()=>{pk.pass=false;render();},'pri');b.className+=' oq-b';box.appendChild(b);return;}
 box.appendChild(E('div','oq-h',T2('Tajná volba · hráč ','Secret choice · player ')+p));box.appendChild(E('div','oq-s',teamName(p)+' · Approved Ops '+a.pack));
-box.appendChild(E('div','oq-q',T2('1. Tac op','1. Tac op')));
+box.appendChild(E('div','oq-q',T2('Tac op','Tac op')));
 const ops=tacList(S,p);if(!ops.length)box.appendChild(E('p','hint',T2('Pro tento tým nejsou v balíčku žádné tac opy.','No tac ops for this team in this pack.')));
 for(const t of ops){const b=btn(t.n+' · '+t.arch+(t.ok?'':T2(' (zatím neimplementováno)',' (not implemented yet)')),()=>{selT=t.id;aoOverlay();},selT===t.id?'on':'');b.className+=' aoo'+(selT===t.id?' on':'');b.appendChild(E('small','',t.s));b.disabled=!t.ok;box.appendChild(b);}
-box.appendChild(E('div','oq-q',T2('2. Primary op (z ní získáš na konci navíc polovinu VP)','2. Primary op (you score half of its VP again at the end)')));
-const row=E('div','aorow');for(const k of['crit','kill','tac']){const b=btn(OPN[k],()=>{selP=k;aoOverlay();},selP===k?'on':'');b.className+=selP===k?' on':'';row.appendChild(b);}box.appendChild(row);
-const ok=btn(T2('Potvrdit a skrýt','Confirm and hide'),()=>{a.tac[p]={id:selT,revealed:false,tpPts:0};a.primary[p]=selP;const nxt=S.order[S.order.indexOf(p)+1];if(nxt)a.pick={step:nxt,pass:true};else delete a.pick;render();},'pri');ok.disabled=!(selT&&selP);if(ok.disabled)ok.style.opacity=.4;box.appendChild(ok);}
+box.appendChild(E('p','hint',T2('Primary op (crit, kill nebo tac) vyberete později: podle pravidel je to povinný strategický gambit v 1. turning pointu.','The primary op (crit, kill or tac) is chosen later: by the rules it is a required strategic gambit of the first turning point.')));
+const ok=btn(T2('Potvrdit a skrýt','Confirm and hide'),()=>{a.tac[p]={id:selT,revealed:false,tpPts:0};const nxt=S.order[S.order.indexOf(p)+1];if(nxt)a.pick={step:nxt,pass:true};else delete a.pick;render();},'pri');ok.disabled=!selT;if(ok.disabled)ok.style.opacity=.4;box.appendChild(ok);}
 const _r35=render;render=function(){_r35();try{aoOverlay();}catch(e){}};
 function aoIniPanel(add,h,L){const I=S.ao.ini;h(T2('Iniciativa · TP ','Initiative · TP ')+I.tp);
 for(const p of S.order){const d=E('div','hint');d.style.color=(OWN[p]||{}).c;d.textContent=p+' ('+teamName(p)+'): '+T2('hod ','roll ')+I.base[p]+(I.res[p]!==I.base[p]?' → '+I.res[p]:'');const hd=(S.ao.hand[p]||[]).map(c=>c.id==='reroll'?'Re-roll':'±'+c.id).join(', ');d.textContent+=' · '+T2('karty: ','cards: ')+(hd||'—');add(d);}
