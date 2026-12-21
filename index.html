@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=155;
+const KT_BUILD=156;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -6349,12 +6349,12 @@ const _rm=renderModels;renderModels=function(P,add,h){_rm(P,add,h);
 //    Build 150/151: ladders() reads the markers from window.__ktRealMarkers (published by demo-ui-100) first, then from S / realS (this file saw an S without markers while the preview was made; the reason is not known).
 //    Build 153: (a) pfNav explored the search only up to the cost 14; the cap is raised to min(40, move + 3) when that is more (the movement test has Move 99). (b) trace2 takes a floor change for a ladder only by the test of the engine (hopOk: base within 1 inch of the foot, top within 1 inch).
 //    Build 154: the window shows the distances of the floor change to the foot and top of the ladder and the engine cost with and without ladders (geo.__vm0 from demo-ui-100).
-//    BUILD 155: the window of build 154 showed that the engine DOES give the ladder discount on the path (32 with ladders, 35 without) and the search finds 23.3 inches with ladders, while the preview path costs 32: the path of the preview had ten legs (16+3+1+1+1+1+1+1+1+2) and the cost of a path is the sum of the legs, each rounded UP (pathfind.js pfCost, geo2d validateMove),
-//    so a chain of tiny steps along the grid cells of the upper floor was paid one inch per step. simplify() (in the wrapper of pfNav) drops a point of the found path when geo.validateMove still accepts the shorter path (floors, terrain, ladder) and its cost is not higher; at most 40 checks per query, only when the path has at least 3 legs of up to 1.2 inches,
-//    the result is cached per path. The rules are not touched: every shortened path is checked by the same engine function that checks a real move.
+//    Build 155: simplify() (in the wrapper of pfNav) drops a point of the found path when geo.validateMove still accepts the shorter path and its cost is not higher (the cost of a path is the sum of its legs, each rounded UP: a chain of tiny steps along the grid cells of the upper floor was paid one inch per step); at most 40 checks per query, only for a path with at least 3 legs of up to 1.2 inches, cached per path.
+//    BUILD 156: with the ladder half an inch away (the window: foot -0.08, top 0.25, both inside the limit of 1 inch) the engine still gave the same cost with and without ladders (25 / 25) and the line showed a plain climb of +4. hopDiag() replays the walk of walkmove.js routeWalk along the path (samples every 0.25 inch, the last standing sample before the landing) and writes for the FIRST landing on a floor:
+//    the distance of the last standing sample to the foot, of the landing sample to the top, the level landed on against marker.topLevel, whether the table has a climb link to that level, and the height of the floor in inches (a ladder is used only for a climb of up to 3.5 inches, walkmove.js LAD_MAX). The line shows which of the conditions of ladderHop / stepCost fails.
 // 3) The walk navigation gets the ladder markers of the game state.
 // 4) THE WINDOW OF THE CALCULATION (build 141; shortened in build 144; build 148: refreshes when the ladders change): while a move is previewed, a window styled like the CP pop-up (classes cpwrap / cppop / cprow) shows ONE row per kind of cost: the total with the limit and AP, the ground (legs rounded up), climbs between floors, ladders, vaults, doors,
-//    the difference between the preview and the game when there is one, one row about the NEAREST LADDER (why the search can or cannot use it), the floor-change distances, the engine cost with / without ladders and one row with the cost the SEARCH finds for the pointed place without ladders and with the ladders of the game (a second search is run for the window only).
+//    the difference between the preview and the game when there is one, one row about the NEAREST LADDER (why the search can or cannot use it), the floor-change distances, the replay of the first landing, the engine cost with / without ladders and one row with the cost the SEARCH finds for the pointed place without ladders and with the ladders of the game (a second search is run for the window only).
 //    The window is placed by demo-ui-100 (bottom centre).
 //    WHAT IS COMPUTED WHERE: the real move (the ghost of the preview, the check of the move, the test of the movement) = createWalkNav (walknav.js) for the path + createWalkGeo.validateMove (walkworld.js, walkmove.js routeWalk) for the cost, the same everywhere. The line drawn on the board and its labels (trace2 below, older trace in demo-ui-51) are a SEPARATE, simplified re-computation along the path
 //    for drawing only; the window shows its rows next to the total of the engine and writes the difference.
@@ -6454,6 +6454,20 @@ let ppKey=null,ppSig='';
 const hidePop=()=>{pp.style.display='none';ppKey=null;ppSig='';};
 const crow=(l,v,col)=>{const r=E('div','cprow');r.appendChild(E('div','cplab',l));const x=E('div','cpval',v);if(col)x.style.color=col;r.appendChild(x);return r;};
 const csub=t=>E('div','sub',t);
+// replay of the walk of walkmove.js routeWalk along the first step of the plan: the first landing on a floor that the base was not on before
+function hopDiag(o,g){const k=K(),L=ladders();if(!k||!geo.walk||!L.length||!g.plan||g.plan.steps.length<1)return null;const rr=o.baseMm/2/25.4;
+ let p=[o.pos.x,o.pos.y],last=[o.pos.x,o.pos.y],lastOpts=[geo.startFloor(o)];const smp=[];
+ for(const q of g.plan.steps[0].path){const d=Math.hypot(q[0]-p[0],q[1]-p[1]),n=Math.max(1,Math.ceil(d/0.25));for(let i=1;i<=n;i++)smp.push([p[0]+(q[0]-p[0])*i/n,p[1]+(q[1]-p[1])*i/n]);p=q;}
+ for(const pt of smp){let os=[];try{os=k.standOptions(geo.walk,geo.places,pt[0],pt[1],o.baseMm,o.heightMm||0).options||[];}catch(e){}
+  if(!os.length)continue;
+  const nw=os.filter(q=>q.piece!==null&&q.yCm>=1.5&&!lastOpts.some(l=>l.piece===q.piece&&l.level===q.level));
+  if(nw.length&&lastOpts.some(l=>l.piece===null)){const q=nw[0],ms=L.filter(m=>m.against===q.piece);
+   if(!ms.length)return T2('první přistání na ','first landing on ')+q.piece+': '+T2('tam není žádný žebřík','no ladder there');
+   const m=ms.slice().sort((a,b)=>Math.hypot(last[0]-a.x,last[1]-a.y)-Math.hypot(last[0]-b.x,last[1]-b.y))[0],foot=Math.hypot(last[0]-m.x,last[1]-m.y)-rr-LR,tp=m.top?Math.hypot(pt[0]-m.top[0],pt[1]-m.top[1]):null;
+   let link=false;try{link=k.canStep(geo.walk,{piece:null,level:0,yCm:0},q);}catch(e){}
+   return T2('první přistání: pata ','first landing: foot ')+foot.toFixed(2)+'″ · '+T2('vršek ','top ')+(tp===null?'—':tp.toFixed(2)+'″')+' · '+T2('patro ','level ')+q.level+' / '+(m.topLevel===undefined?'?':m.topLevel)+' · '+T2('odkaz ','link ')+(link?T2('ano','yes'):T2('ne','no'))+' · '+T2('výška ','height ')+(q.yCm/2.54).toFixed(2)+'″ ('+T2('max 3,5″ pro žebřík','max 3.5″ for a ladder')+')';}
+  last=pt;lastOpts=os;}
+ return null;}
 // why the search can or cannot use the nearest ladder (the same conditions as createWalkNav: ladderCells and the hop)
 function ladWhy(o,t){const L=ladders();
  if(!L.length){const all=mkAll().filter(m=>m.type==='ladder');return{ok:false,s:T2('markery žebříků: '+all.length+', s against: '+all.filter(m=>m.against).length+', skrytých (gone): '+all.filter(m=>m.gone).length+' · markery celkem: '+mkAll().length,'ladder markers: '+all.length+', with against: '+all.filter(m=>m.against).length+', hidden (gone): '+all.filter(m=>m.gone).length+' · all markers: '+mkAll().length)};}
@@ -6496,6 +6510,7 @@ function pop(o,g,t){const sig=mkAll().length+':'+ladders().length;if(ppKey===g&&
  pbox.appendChild(crow(T2('Nejbližší žebřík','Nearest ladder'),lw.ok?T2('použit','used'):T2('nepoužit','not used'),lw.ok?'#6fd08c':'#c8c8c8'));
  if(!lw.ok)pbox.appendChild(csub(lw.s));
  try{const fe=t.ev.find(v=>v.t==='floor');if(fe&&fe.inf)pbox.appendChild(csub(T2('přechod mezi patry: pata ','floor change: foot ')+fe.inf.foot.toFixed(2)+'″ · '+T2('vršek ','top ')+(fe.inf.top===null?'—':fe.inf.top.toFixed(2)+'″')+' ('+T2('limit 1″ oboje','limit 1″ each')+')'));}catch(e){}
+ try{const hd=hopDiag(o,g);if(hd)pbox.appendChild(csub(hd));}catch(e){}
  try{if(g.plan.steps.length===1){const st=g.plan.steps[0],s0=SS(),vm=geo.__vm0||geo.validateMove,real=window.__ktRealMarkers||[],mkS2=a=>Object.assign({},s0,{eq:Object.assign({},s0.eq,{markers:a})}),cw=vm(mkS2(real),o.id,st.kind,st.path),cn=vm(mkS2(real.filter(m=>m.type!=='ladder')),o.id,st.kind,st.path);
   pbox.appendChild(crow(T2('Engine: se / bez žebříků','Engine: with / without ladders'),(cw.ok?cw.cost+'″':'✗')+' / '+(cn.ok?cn.cost+'″':'✗')));}}catch(e){}
  try{const ts=twoSearch(o,g);if(ts)pbox.appendChild(crow(T2('Hledání: bez / se žebříky','Search: without / with ladders'),(ts.without===null?'—':ts.without.toFixed(1)+'″')+' / '+(ts.withL===null?'—':ts.withL.toFixed(1)+'″'),ts.withL!==null&&ts.without!==null&&ts.withL<ts.without-0.05?'#7fffd4':undefined));}catch(e){}
