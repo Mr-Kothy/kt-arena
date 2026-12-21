@@ -1,12 +1,15 @@
-// SMALL ADDITIONS (build 142; build 145: marker repair).
+// SMALL ADDITIONS (build 142; build 145: marker repair; build 146: the window is not shifted).
 // 1) The window of the calculation of a move (demo-ui-66, #kcalc) sits at the bottom centre of the screen and above the cards and windows (z-index 60), so nothing covers it; it is at most 45% of the height and scrolls.
+//    The class cppop (the CP pop-up under the chip at the top) shifts itself to the left by half of its width and has an arrow and offsets; inside #kcalc all of that is switched off (transform, left, right, top, margin, the arrow), otherwise the left half of the window was outside the screen.
 // 2) In ?test=ladders every ladder shows, over its model, how far from the TOP point of its spot the nearest place is where a base of 32 mm can stand on the upper floor (searched up to 3 inches; computed once per ladder). The movement search lands only within 1 inch of the top (walknav.js, ladderCells; the same in
 //    walkmove.js, landsOn): when this number is above 1, the ladder cannot be used by the search, however well it is placed.
 // 3) (build 145) REPAIR OF THE MARKERS: the search (walknav.js) and the move check (walkmove.js, ladderHop) use a ladder only when its marker says which piece it leans on (marker.against); a marker that was made without it (e.g. by the scenario of the test, which gave it a direction, a top and a spot
 //    but not the piece) was ignored, so the base walked round it. Before every render a ladder marker with a spot 'piece:index' and no against gets against = piece. (demo-ui-93 now sets it in its own finishing too.)
 {
 const st=document.createElement('style');
-st.textContent='#kcalc{left:50%!important;top:auto!important;bottom:16px!important;transform:translateX(-50%);z-index:60!important;max-height:45vh;overflow:auto}';
+st.textContent='#kcalc{left:50%!important;right:auto!important;top:auto!important;bottom:16px!important;transform:translateX(-50%)!important;z-index:60!important;max-height:45vh;overflow:auto;width:max-content;max-width:92vw}'
++'#kcalc .cppop{transform:none!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;margin:0!important;position:static!important;display:block!important;width:auto!important;min-width:280px;max-width:min(420px,92vw)}'
++'#kcalc .cppop::before,#kcalc .cppop::after{display:none!important}';
 document.head.appendChild(st);
 const fixMk=()=>{try{for(const m of (S&&S.eq&&S.eq.markers)||[])if(m.type==='ladder'&&!m.against&&typeof m.spot==='string'&&m.spot.indexOf(':')>0)m.against=m.spot.slice(0,m.spot.indexOf(':'));}catch(e){}};
 const _r=render;render=function(){fixMk();return _r.apply(this,arguments);};
