@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=133;
+const KT_BUILD=134;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -6311,81 +6311,48 @@ const _rm=renderModels;renderModels=function(P,add,h){_rm(P,add,h);
 
 // Movement test and move preview.
 // 1) The move line is drawn along the real floors: it climbs onto the upper floor in the line itself (vertical segment), with markers for climbing onto and dropping from a floor (cost), a ladder, climbing over low obstacles and doors.
-// 2) Ladders: leaning on the wall, turned with the foot away from the wall, drawn leaning. A ladder makes sense only where a floor of 2 to 3.5 inches lies behind the wall within reach (not at a low wall,
-//    not at the higher floors); in the movement test the button "Place a ladder" puts one on the nearest sensible place of the wall you click (more than 2 inches from other equipment terrain and ladders,
-//    more than 1 inch from doors; clicking an existing ladder removes it). The test starts with one sensible ladder on every building. Climbing a ladder costs 1 inch (the cheaper route is taken by the searches).
+// 2) Ladders (rewritten in build 134; this file used to have its own ladder: a wooden model turned by the nearest edge of the terrain and its own placing rule): there is ONE ladder system now, demo-ui-93 (placing on the ladder spots), demo-ui-94 (the model). Here only:
+//    the button "Place a ladder" of the movement test (a click snaps to the nearest foot line, checked by the rule of demo-ui-93; a click on a ladder removes it; the ghost is the model of demo-ui-94), the ladders that the movement test starts with (one per piece that has spots),
+//    and the hiding of ladder markers from drawEqModels. Climbing a ladder costs 1 inch (the cheaper route is taken by the searches).
 // 3) The walk navigation gets the ladder markers of the game state.
 {
 const K=()=>typeof WALKENG==='undefined'?null:WALKENG;
+const LMAX=3.5;
 const ladders=()=>((S&&S.eq&&S.eq.markers)||[]).filter(m=>m.type==='ladder'&&!m.gone&&m.against);
 const _pn=pfNav;pfNav=function(W,cap){const lad=ladders();if(!lad.length||!W.walkId||!geo.walk||!K())return _pn(W,cap);const a=S.operatives[W.walkId];
  const nav=K().createWalkNav(geo.walk,geo.places,W,a.baseMm,a.heightMm||0,geo.startFloor(a),cap===undefined?14:cap,lad),q0=nav.query;nav.query=(q)=>q0(q,KT_WANT);return nav;};
-// ---- geometry of ladders ----
-const polyC=P=>P.reduce((a,p)=>[a[0]+p[0]/P.length,a[1]+p[1]/P.length],[0,0]);
-function edgeOf(P,q){let best=null;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1;let u=((q[0]-a[0])*dx+(q[1]-a[1])*dy)/L2;u=Math.max(0,Math.min(1,u));const px=a[0]+u*dx,py=a[1]+u*dy,d=Math.hypot(q[0]-px,q[1]-py);if(!best||d<best.d)best={d,px,py,dx,dy};}return best;}
-function ladderRot(m){const t=TERRAIN.find(x=>x.id===m.against);if(!t)return m.rot||0;const e=edgeOf(t.poly,[m.x,m.y]);return Math.round(Math.atan2(m.y-e.py,m.x-e.px)*180/Math.PI);}
-const LH=3.25,RUN=0.6,HW=0.3,LMIN=2,LMAX=3.5;
-const lp=(m,f,s,z)=>{const a=(m.rot||0)*Math.PI/180,nx=Math.cos(a),ny=Math.sin(a);return[m.x-nx*RUN*f-ny*s,m.y-ny*RUN*f+nx*s,z];};
-function drawLadder(m,B){const wood=[196,160,92],oc=hex((OWN[m.owner]||{}).c||'#888'),th=0.05;
- for(const s of[-HW,HW])face([lp(m,0,s-th,0),lp(m,0,s+th,0),lp(m,1,s+th,LH),lp(m,1,s-th,LH)],wood,B);
- for(let i=1;i<=6;i++){const f=i/7,z=LH*f;face([lp(m,f,-HW,z-0.03),lp(m,f,HW,z-0.03),lp(m,f,HW,z+0.03),lp(m,f,-HW,z+0.03)],[170,135,75],B);}
- face([lp(m,1,-HW-0.05,LH),lp(m,1,HW+0.05,LH),lp(m,1,HW+0.05,LH+0.12),lp(m,1,-HW-0.05,LH+0.12)],oc,B);}
+// ladder markers are drawn by demo-ui-94 only: hide them from the old drawing of the equipment models
 const _dem=drawEqModels;drawEqModels=function(B){const L=[];
- try{if(S&&S.eq)for(const m of S.eq.markers)if(m.type==='ladder'&&m.against){m.rot=ladderRot(m);if(!m.gone){m.gone=true;L.push(m);}}}catch(e){}
- try{_dem(B);}finally{for(const m of L)delete m.gone;}
- for(const m of L)try{drawLadder(m,B);}catch(e){}};
-// ---- where a ladder makes sense ----
-// behind the wall, within 2.4 inches of the foot of the ladder, there has to be a floor of the same piece between 2 and 3.5 inches high
-function landing(x,y,pid){const k=K(),W=geo.walk,Pl=geo.places;if(!k||!W)return null;let best=null;
- for(let dx=-2.4;dx<=2.41;dx+=0.5)for(let dy=-2.4;dy<=2.41;dy+=0.5){const d=Math.hypot(dx,dy);if(d>2.4)continue;let os=[];try{os=k.standOptions(W,Pl,x+dx,y+dy,32,0).options||[];}catch(e){}
-  for(const o of os)if(o.piece===pid&&o.yCm>=LMIN*2.54-0.01&&o.yCm<=LMAX*2.54+0.01&&(!best||d<best.d))best={d,yCm:o.yCm};}
- return best;}
-const sideCache=new Map();
-function sidesOf(t){let v=sideCache.get(t.id);if(v&&v.poly===t.poly)return v.list;const P=t.poly,c=polyC(P),list=[];
- for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy);if(L<1)continue;let nx=-dy/L,ny=dx/L;const mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2;if(nx*(mx-c[0])+ny*(my-c[1])<0){nx=-nx;ny=-ny;}
-  for(let s=0.4;s<=L-0.3;s+=0.5)list.push({px:a[0]+dx*s/L,py:a[1]+dy*s/L,nx,ny});}
- sideCache.set(t.id,{poly:t.poly,list});return list;}
-function mk(t,s){const x=s.px+s.nx*RUN,y=s.py+s.ny*RUN,r={x,y,rot:Math.round(Math.atan2(s.ny,s.nx)*180/Math.PI),against:t.id,ok:true,reason:''};
- const bad=m=>{if(r.ok){r.ok=false;r.reason=m;}};
- if(x<0.3||x>29.7||y<0.3||y>21.7)bad(T2('Mimo desku.','Off the board.'));
- if(TERRAIN.some(u=>inPoly([x,y],u.poly)||(u!==t&&ptPoly([x,y],u.poly)<0.35)))bad(T2('Tam je jiný terén.','Other terrain is in the way.'));
- if(((S.eq&&S.eq.terrain)||[]).some(u=>ptPoly([x,y],u.poly)<=2))bad(T2('Do 2″ od jiného vybavení.','Within 2″ of other equipment.'));
- if(ladders().some(u=>Math.hypot(u.x-x,u.y-y)<=2))bad(T2('Do 2″ od jiného žebříku.','Within 2″ of another ladder.'));
- try{if(typeof DOORS!=='undefined'&&DOORS[t.id]){const F=bldFrame(t.id);if(F)for(const d of DOORS[t.id]){const w=toWorld(F,...doorUV(F,d));if(Math.hypot(w[0]-x,w[1]-y)<=1+(d.w||1.5)/2)bad(T2('Do 1″ od dveří.','Within 1″ of a door.'));}}}catch(er){}
- if(r.ok&&!landing(x,y,t.id))bad(T2('Tady žebřík nedává smysl: za zdí není patro vysoké 2 až 3,5″ (nízká zeď nebo vyšší patra).','A ladder makes no sense here: no floor of 2 to 3.5″ behind the wall (low wall or higher floors).'));
- return r;}
-function ladderAt(q){const cand=[];
- for(const t of TERRAIN){if(!(t.h>=2))continue;for(const s of sidesOf(t)){const d=Math.hypot(s.px-q[0],s.py-q[1]);if(d<=3)cand.push({t,s,d});}}
- if(!cand.length)return null;cand.sort((a,b)=>a.d-b.d);let first=null;
- for(let i=0;i<cand.length&&i<40;i++){const r=mk(cand[i].t,cand[i].s);if(!first)first=r;if(r.ok)return r;}
- return first;}
-function autoLadders(){if(!S||!S.eq)return;
- for(const t of TERRAIN){if(!(t.h>=2)||!['stronghold','large-ruin','small-ruin'].includes(t.featureType))continue;
-  const list=sidesOf(t).slice().sort((a,b)=>Math.hypot(a.px-15,a.py-11)-Math.hypot(b.px-15,b.py-11));
-  for(let i=0;i<list.length;i++){const r=mk(t,list[i]);if(r.ok){S.eq.markers.push({id:'eq-A-ladder-'+t.id,type:'ladder',owner:'A',x:r.x,y:r.y,rot:r.rot,inside:false,against:t.id});break;}}}}
+ try{if(S&&S.eq)for(const m of S.eq.markers)if(m.type==='ladder'&&!m.gone){m.gone=true;L.push(m);}}catch(e){}
+ try{_dem(B);}finally{for(const m of L)delete m.gone;}};
+// ---- ladders of the movement test ----
+const owner=x=>x<15?'A':'B';
+function autoLadders(){if(!S||!S.eq||!window.__ktLadSpots||!window.__ktLadFinish)return;
+ const byPiece={};for(const s of window.__ktLadSpots()){(byPiece[s.id]=byPiece[s.id]||[]).push(s);}
+ for(const id of Object.keys(byPiece)){const list=byPiece[id].slice().sort((a,b)=>Math.hypot((a.F[0][0]+a.F[1][0])/2-15,(a.F[0][1]+a.F[1][1])/2-11)-Math.hypot((b.F[0][0]+b.F[1][0])/2-15,(b.F[0][1]+b.F[1][1])/2-11));let done=false;
+  for(const s of list){if(done)break;for(const t of[0.5,0.35,0.65,0.2,0.8]){const x=Math.round((s.F[0][0]+(s.F[1][0]-s.F[0][0])*t)*100)/100,y=Math.round((s.F[0][1]+(s.F[1][1]-s.F[0][1])*t)*100)/100;let r;try{r=eqCheck(S,owner(x),'ladder',x,y,0,geo);}catch(e){continue;}
+   if(r.ok){const m={id:'eq-A-ladder-'+id,type:'ladder',owner:'A',x,y,rot:0,inside:false,against:r.against};window.__ktLadFinish(m);S.eq.markers.push(m);done=true;break;}}}}}
 const kb=document.getElementById('kmove');if(kb)kb.addEventListener('click',()=>{try{if(S&&S.moveTest){S.eq.markers=S.eq.markers.filter(m=>m.type!=='ladder');autoLadders();dirty=true;render();}}catch(e){console.error(e);}});
 // ---- placing a ladder in the movement test ----
 let ladderMode=false,ghost=null,dn=null;
 const css=document.createElement('style');css.textContent='#ladderBtn{position:fixed;left:12px;top:150px;z-index:36;width:auto!important;padding:8px 14px;display:none}';document.head.appendChild(css);
 const lb=document.createElement('button');lb.id='ladderBtn';document.body.appendChild(lb);
-const upd=()=>{const on=mode==='game'&&!PG&&S&&S.moveTest;lb.style.display=on?'block':'none';if(!on&&ladderMode){ladderMode=false;ghost=null;}
+const setG=()=>{window.__ktLadGhost=ladderMode&&ghost?{x:ghost.x,y:ghost.y,n:ghost.n,lean:ghost.lean,ok:!!ghost.ok,rm:!!ghost.rm}:null;};
+const upd=()=>{const on=mode==='game'&&!PG&&S&&S.moveTest;lb.style.display=on?'block':'none';if(!on&&ladderMode){ladderMode=false;ghost=null;setG();}
  lb.textContent=ladderMode?T2('Žebřík: hotovo','Ladder: done'):T2('Umístit žebřík','Place a ladder');lb.className=ladderMode?'pri':'';};
-lb.onclick=()=>{ladderMode=!ladderMode;ghost=null;if(ladderMode)toast(T2('Klikni poblíž zdi budovy: žebřík se opře o nejbližší místo, kde dává smysl. Klik na existující žebřík ho odstraní.','Click near the wall of a building: the ladder leans on the nearest place where it makes sense. Clicking an existing ladder removes it.'));upd();dirty=true;};
+lb.onclick=()=>{ladderMode=!ladderMode;ghost=null;setG();if(ladderMode)toast(T2('Klikni poblíž čáry žebříku: žebřík se přichytí na nejbližší místo, kde smí stát. Klik na existující žebřík ho odstraní.','Click near a ladder line: the ladder snaps to the nearest place where it may stand. Clicking an existing ladder removes it.'));upd();dirty=true;};
 const _r=render;render=function(){const r=_r.apply(this,arguments);try{upd();}catch(e){}return r;};
+const oldAt=q=>(S&&S.eq?S.eq.markers.find(m=>m.type==='ladder'&&!m.gone&&Math.hypot(m.x-q[0],m.y-q[1])<0.8):null);
+const ghostAt=q=>{const old=oldAt(q);if(old){let n=old.dir||[0,-1],lean=12*Math.PI/180;try{const f=window.__ktLadFrame&&window.__ktLadFrame(old.x,old.y);if(f){n=old.dir||f.n;lean=f.lean;}}catch(e){}return{ok:true,rm:true,x:old.x,y:old.y,n,lean};}
+ let sn=null;try{sn=window.__ktLadSnap&&window.__ktLadSnap(q,S);}catch(e){sn=null;}return sn;};
 cv.addEventListener('pointerdown',e=>{dn=[e.clientX,e.clientY];},true);
-let gt=0;cv.addEventListener('pointermove',e=>{if(!ladderMode||e.buttons)return;const n=performance.now();if(n-gt<120)return;gt=n;try{ghost=ladderAt(ground(e));dirty=true;}catch(er){}});
+let gt=0;cv.addEventListener('pointermove',e=>{if(!ladderMode||e.buttons)return;const n=performance.now();if(n-gt<60)return;gt=n;try{ghost=ghostAt(ground(e));setG();dirty=true;}catch(er){}});
 cv.addEventListener('pointerup',e=>{if(!ladderMode||!dn||Math.abs(e.clientX-dn[0])+Math.abs(e.clientY-dn[1])>6)return;dn=null;
- try{const q=ground(e),mkr=S.eq.markers.find(m=>m.type==='ladder'&&!m.gone&&Math.hypot(m.x-q[0],m.y-q[1])<0.8);
-  if(mkr){S.eq.markers=S.eq.markers.filter(m=>m!==mkr);}
-  else{const c=ladderAt(q);if(!c){toast(T2('Tady není žádná dost vysoká zeď.','No tall enough wall here.'));return;}if(!c.ok){toast(c.reason);return;}
-   S.eq.markers.push({id:'eq-A-ladder-u'+Date.now(),type:'ladder',owner:'A',x:c.x,y:c.y,rot:c.rot,inside:false,against:c.against});}
-  dirty=true;render();}catch(er){console.error(er);}});
-const _del=drawEqLabels;drawEqLabels=function(B){_del(B);
- try{if(ladderMode&&ghost){const m=ghost,col=m.ok?'#6f6':'#f55',pr=p=>proj(p,B);cx.save();cx.strokeStyle=col;cx.lineWidth=3;
-  for(const s of[-HW,HW]){const a=pr(lp(m,0,s,0)),b=pr(lp(m,1,s,LH));cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke();}
-  for(let i=1;i<=6;i++){const f=i/7,a=pr(lp(m,f,-HW,LH*f)),b=pr(lp(m,f,HW,LH*f));cx.beginPath();cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);cx.stroke();}
-  if(!m.ok){const q=pr(lp(m,0.5,0,LH+0.6));cx.font='bold 13px sans-serif';cx.textAlign='center';cx.lineWidth=3;cx.strokeStyle='#000';cx.fillStyle='#faa';cx.strokeText(m.reason,q[0],q[1]);cx.fillText(m.reason,q[0],q[1]);}
-  cx.restore();}}catch(e){}};
+ try{const q=ground(e),old=oldAt(q);
+  if(old){S.eq.markers=S.eq.markers.filter(m=>m!==old);}
+  else{const c=ghostAt(q);if(!c){toast(T2('Tady není žádná čára žebříku.','No ladder line here.'));return;}if(!c.ok){toast((typeof locErr==='function'?locErr(c.reason):c.reason)||'');return;}
+   const m={id:'eq-A-ladder-u'+Date.now(),type:'ladder',owner:owner(c.x),x:c.x,y:c.y,rot:0,inside:false,against:c.against};try{window.__ktLadFinish(m);}catch(er){}S.eq.markers.push(m);}
+  ghost=ghostAt(q);setG();dirty=true;render();}catch(er){console.error(er);}});
 // ---- the move line over floors ----
 const cache=new WeakMap(),same=(a,b)=>(a.piece||null)===(b.piece||null)&&a.level===b.level;
 function trace2(o,g){let t=cache.get(g);if(t)return t;t={pts:[],ev:[],end:null};cache.set(g,t);
@@ -8020,16 +7987,17 @@ try{if(typeof eqGhost==='function'){const _g=eqGhost;eqGhost=function(q){try{if(
 try{for(const L of['cs','en']){LOCA[L]=LOCA[L]||{};}Object.assign(LOCA.cs,{'err.door':'\u017deb\u0159\u00edk mus\u00ed b\u00fdt d\u00e1l ne\u017e 1\u2033 od dve\u0159\u00ed','err.ladderSpot':'\u017deb\u0159\u00edk lze postavit jen na vyzna\u010den\u00e9 \u010d\u00e1\u0159e'});Object.assign(LOCA.en,{'err.door':'A ladder must be more than 1\u2033 from doors','err.ladderSpot':'A ladder can only stand on a marked line'});}catch(e){}
 })();
 
-// LADDER MODEL (build 124; rewritten for the new placing in build 132; build 133: ghost in the real equipment step). Ladders are drawn with the model "lesenka-niz" of the equipment library (client/models-team-equip.js, slug 'equip').
+// LADDER MODEL (build 124; rewritten for the new placing in build 132; build 133: ghost in the real equipment step; build 134: height 9.5 cm as measured). Ladders are drawn with the model "lesenka-niz" of the equipment library (client/models-team-equip.js, slug 'equip').
+// This is the ONLY place that draws a ladder (the wooden provisional model of demo-ui-66 and its rotation by the nearest edge of the terrain were removed in build 134; demo-ui-66 only hides the ladder markers from drawEqModels).
 // FIT: the foot of the model stands at the marker (on the foot line of its spot), it leans towards the TOP point of the spot (marker.top) by the angle given by the distance foot-top and the height of the upper floor (marker.topZ - marker.footZ), and its FRONT faces away from the wall (marker.dir).
-// Height of the model 3.25 inch (82.55 mm). All numbers come from the marker that demo-ui-93 made when the ladder was placed (x, y, dir, top, topZ, footZ); a marker without them (old, not on a foot line) is looked up on the spots (window.__ktLadFrame) or drawn with 12 degrees, facing -Y of the board.
-// GHOST: in the test (?test=ladders) the ghost of demo-ui-78 (window.__ktLadGhost); in the real game the ghost of the equipment step of the deployment (edrag / egh of demo-ui-2, snapped to the foot line by demo-ui-93) is drawn with the same function, green = dimmer when it cannot stand there.
-// MESH TURN: the front of the mesh is assumed to be +X of the model (the orange arrow of the editor of operative models); a fixed turn (0, 90, 180, 270 degrees; localStorage 'kt-arena-ladder-yaw') is added to every ladder, the button "Model turn" in the test changes it by 90 degrees.
+// Height of the model 9.5 cm (measured by the author) = 3.74 inches. All numbers come from the marker that demo-ui-93 made when the ladder was placed (x, y, dir, top, topZ, footZ); a marker without them (old, not on a foot line) is looked up on the spots (window.__ktLadFrame) or drawn with 12 degrees, facing -Y of the board.
+// GHOST: in the tests (window.__ktLadGhost, set by demo-ui-78 in ?test=ladders and by demo-ui-66 in the movement test) and in the real equipment step of the deployment (edrag / egh of demo-ui-2, snapped to the foot line by demo-ui-93); dimmer when it cannot stand there.
+// MESH TURN: the front of the mesh is assumed to be +X of the model (the orange arrow of the editor of operative models); a fixed turn (0, 90, 180, 270 degrees; localStorage 'kt-arena-ladder-yaw') is added to every ladder, the button "Model turn" in ?test=ladders changes it by 90 degrees.
 // The orientation of the mesh itself is also the calibration of eq-ladder in Menu > Settings > Operative models > Equipment (OPCAL['eq-ladder']); both turns are added.
 // TEST (?test=ladders): every spot of the export is drawn: FOOT line blue, TOP line green (at the height of the upper floor), the two ends joined by thin lines, the number of the spot on the foot line; a yellow arrow on the table shows the front (dir) of every ladder and of the ghost, with a label (source, angle, mesh turn, lean).
 // DIAGNOSTICS: window.__ktLadInfo() says what state the library is in; window.__ktLadOkT is the time of the last successful drawing of a ladder model (used by demo-ui-78).
 (()=>{
-const SL='equip',NAME='lesenka-niz',H_IN=3.25,YK='kt-arena-ladder-yaw',LEAN0=12*Math.PI/180;
+const SL='equip',NAME='lesenka-niz',H_IN=9.5/2.54,YK='kt-arena-ladder-yaw',LEAN0=12*Math.PI/180;
 let TEST=false;try{TEST=new URLSearchParams(location.search).get('test')==='ladders';}catch(e){}
 let yawOff=0;try{yawOff=((parseInt(localStorage.getItem(YK),10)||0)%360+360)%360;}catch(e){}
 let mdl=null;
