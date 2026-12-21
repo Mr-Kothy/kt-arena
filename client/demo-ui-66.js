@@ -4,9 +4,12 @@
 //    the button "Place a ladder" of the movement test (a click snaps to the nearest foot line, checked by the rule of demo-ui-93; a click on a ladder removes it; the ghost is the model of demo-ui-94), the ladders that the movement test starts with (one per piece that has spots),
 //    and the hiding of ladder markers from drawEqModels. Climbing a ladder costs 1 inch (the cheaper route is taken by the searches).
 // 3) The walk navigation gets the ladder markers of the game state.
+// 4) (build 141) THE WINDOW OF THE CALCULATION: while a move is previewed, a window styled like the CP pop-up (classes cpwrap / cppop / cprow of the top bar) lists the whole calculation: the actions and their AP, the legs of the path on the ground (each leg is rounded UP to whole inches),
+//    every climb between floors, ladder, vault over a low wall and door with its cost, the sum, the total the game counts (the one that decides) and the limit. When the sum of the preview differs from the game's total the difference is shown in orange.
+//    Under it a check of the ladders of the game: how far the base is from the foot of each ladder (the rule: edge of the base to edge of the ladder at most 1 inch), whether a standing place exists within 1 inch of its top, and whether the previewed path uses it.
 {
 const K=()=>typeof WALKENG==='undefined'?null:WALKENG;
-const LMAX=3.5;
+const LMAX=3.5,LR=20/25.4/2;
 const ladders=()=>((S&&S.eq&&S.eq.markers)||[]).filter(m=>m.type==='ladder'&&!m.gone&&m.against);
 const _pn=pfNav;pfNav=function(W,cap){const lad=ladders();if(!lad.length||!W.walkId||!geo.walk||!K())return _pn(W,cap);const a=S.operatives[W.walkId];
  const nav=K().createWalkNav(geo.walk,geo.places,W,a.baseMm,a.heightMm||0,geo.startFloor(a),cap===undefined?14:cap,lad),q0=nav.query;nav.query=(q)=>q0(q,KT_WANT);return nav;};
@@ -24,13 +27,12 @@ function autoLadders(){if(!S||!S.eq||!window.__ktLadSpots||!window.__ktLadFinish
 const kb=document.getElementById('kmove');if(kb)kb.addEventListener('click',()=>{try{if(S&&S.moveTest){S.eq.markers=S.eq.markers.filter(m=>m.type!=='ladder');autoLadders();dirty=true;render();}}catch(e){console.error(e);}});
 // ---- placing a ladder in the movement test ----
 let ladderMode=false,ghost=null,dn=null;
-const css=document.createElement('style');css.textContent='#ladderBtn{position:fixed;left:12px;top:150px;z-index:36;width:auto!important;padding:8px 14px;display:none}';document.head.appendChild(css);
+const css=document.createElement('style');css.textContent='#ladderBtn{position:fixed;left:12px;top:150px;z-index:36;width:auto!important;padding:8px 14px;display:none}#kcalc{position:fixed;left:12px;top:300px;z-index:37;display:none;pointer-events:none}#kcalc .cppop{position:static!important;display:block!important;min-width:270px;max-width:360px}#kcalc .cprow .cpval{text-align:right}#kcalc .sub{font-size:11px;opacity:.75;margin:2px 0 0}';document.head.appendChild(css);
 const lb=document.createElement('button');lb.id='ladderBtn';document.body.appendChild(lb);
 const setG=()=>{window.__ktLadGhost=ladderMode&&ghost?{x:ghost.x,y:ghost.y,n:ghost.n,lean:ghost.lean,ok:!!ghost.ok,rm:!!ghost.rm}:null;};
 const upd=()=>{const on=mode==='game'&&!PG&&S&&S.moveTest;lb.style.display=on?'block':'none';if(!on&&ladderMode){ladderMode=false;ghost=null;setG();}
  lb.textContent=ladderMode?T2('Žebřík: hotovo','Ladder: done'):T2('Umístit žebřík','Place a ladder');lb.className=ladderMode?'pri':'';};
 lb.onclick=()=>{ladderMode=!ladderMode;ghost=null;setG();if(ladderMode)toast(T2('Klikni poblíž čáry žebříku: žebřík se přichytí na nejbližší místo, kde smí stát. Klik na existující žebřík ho odstraní.','Click near a ladder line: the ladder snaps to the nearest place where it may stand. Clicking an existing ladder removes it.'));upd();dirty=true;};
-const _r=render;render=function(){const r=_r.apply(this,arguments);try{upd();}catch(e){}return r;};
 const oldAt=q=>(S&&S.eq?S.eq.markers.find(m=>m.type==='ladder'&&!m.gone&&Math.hypot(m.x-q[0],m.y-q[1])<0.8):null);
 const ghostAt=q=>{const old=oldAt(q);if(old){let n=old.dir||[0,-1],lean=12*Math.PI/180;try{const f=window.__ktLadFrame&&window.__ktLadFrame(old.x,old.y);if(f){n=old.dir||f.n;lean=f.lean;}}catch(e){}return{ok:true,rm:true,x:old.x,y:old.y,n,lean};}
  let sn=null;try{sn=window.__ktLadSnap&&window.__ktLadSnap(q,S);}catch(e){sn=null;}return sn;};
@@ -74,6 +76,37 @@ const arrow=(q,col,up)=>{const d=up?1:-1;cx.beginPath();cx.moveTo(q[0],q[1]-30*d
 const doorIcon=(q,col)=>{cx.fillStyle=col;cx.fillRect(q[0]-8,q[1]-26,16,24);cx.lineWidth=2;cx.strokeStyle='#000';cx.strokeRect(q[0]-8,q[1]-26,16,24);cx.fillStyle='#000';cx.beginPath();cx.arc(q[0]+4,q[1]-14,2,0,7);cx.fill();};
 const txt=(t,x,y,col)=>{cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(t,x,y);cx.fillStyle=col;cx.fillText(t,x,y);};
 const upCost=dy=>Math.ceil(Math.max(2,dy)-1e-9),downCost=dy=>Math.ceil(Math.max(0,-dy-2)-1e-9)||0;
+// ---- the window of the calculation ----
+const pp=document.createElement('div');pp.id='kcalc';pp.className='cpwrap open';const pbox=document.createElement('div');pbox.className='cppop';pp.appendChild(pbox);document.body.appendChild(pp);
+let ppKey=null;
+const hidePop=()=>{pp.style.display='none';ppKey=null;};
+const crow=(l,v,col)=>{const r=E('div','cprow');r.appendChild(E('div','cplab',l));const x=E('div','cpval',v);if(col)x.style.color=col;r.appendChild(x);return r;};
+const csub=t=>{const d=E('div','sub',t);return d;};
+function pop(o,g,t){if(ppKey===g){pp.style.display='block';return;}ppKey=g;pbox.innerHTML='';
+ const mv=o.wounds<o.maxWounds/2?Math.max(4,o.move-2):o.move,LIM={reposition:mv,dash:3,charge:mv+2,fallBack:mv},rr=o.baseMm/2/25.4;
+ pbox.appendChild(crow(T2('Výpočet cesty','Path calculation'),o.name+' ('+o.id+')'));
+ let from=[o.pos.x,o.pos.y],horiz=0,lim=0;
+ g.plan.steps.forEach((st,i)=>{lim+=LIM[st.kind]||0;let c=0,p=from;const legs=[];for(const q of st.path){const L=Math.hypot(q[0]-p[0],q[1]-p[1]),k=Math.ceil(L-1e-9);legs.push(L.toFixed(2)+'″ → '+k+'″');c+=k;p=q;}from=p;horiz+=c;
+  pbox.appendChild(crow((i+1)+'. '+loc('act.'+st.kind),(ACTIONS[st.kind]?ACTIONS[st.kind].ap:'?')+' AP · '+c+'″'));if(legs.length)pbox.appendChild(csub(T2('úseky po zemi (každý nahoru): ','ground legs (each rounded up): ')+legs.join(' + ')));});
+ let ex=0;const k=K();
+ for(const v of t.ev){
+  if(v.t==='floor'){const up=v.dy>0,c=v.ld?(up?1:0):(up?upCost(v.dy):downCost(v.dy));ex+=c;pbox.appendChild(crow((v.ld?T2('žebřík ','ladder '):T2('lezení ','climb '))+(up?'↑ ':'↓ ')+Math.abs(v.dy).toFixed(2)+'″','+'+c+'″',v.ld?'#7fffd4':up?'#ff9f43':'#c8c8c8'));}
+  else if(v.t==='climb'){let c=0;try{c=k.vaultCost(v.h);}catch(e){}ex+=c;pbox.appendChild(crow(T2('přeskočení překážky ','vault over ')+(v.h/25.4).toFixed(2)+'″','+'+c+'″','#ffd24a'));}
+  else if(v.t==='door'){ex+=1;pbox.appendChild(crow(T2('průchod dveřmi','through a door'),'+1″','#7fd1ff'));}}
+ const sum=horiz+ex,gc=g.plan.cost;
+ pbox.appendChild(crow(T2('Součet náhledu','Preview sum'),horiz+'″ + '+ex+'″ = '+sum+'″'));
+ pbox.appendChild(crow(T2('Počítá hra','The game counts'),gc+'″ / '+lim+'″ · '+g.plan.ap+' AP',gc>lim?'#ef6b5b':'#6fd08c'));
+ if(sum!==gc)pbox.appendChild(crow(T2('Rozdíl náhledu a hry','Preview vs game'),(gc-sum>0?'+':'')+(gc-sum)+'″','#fbb040'));
+ if(g.clipped)pbox.appendChild(csub(T2('cesta je zkrácená na dosah (cíl je dál)','the path is cut to the reach (the target is further)')));
+ // ladders
+ const L=ladders().map(m=>({m,d:Math.hypot(o.pos.x-m.x,o.pos.y-m.y)})).sort((a,b)=>a.d-b.d).slice(0,3);
+ if(L.length){pbox.appendChild(crow(T2('Žebříky ve hře','Ladders in the game'),String(ladders().length)));
+  for(const {m,d} of L){const foot=d-rr-LR,used=t.ev.some(v=>v.t==='floor'&&v.ld&&Math.hypot(v.x-m.x,v.y-m.y)<=2.6);let best=null;
+   if(m.top&&k&&geo.walk){for(let dx=-1;dx<=1.001;dx+=0.1)for(let dy=-1;dy<=1.001;dy+=0.1){const dd=Math.hypot(dx,dy);if(dd>1)continue;let os=[];try{os=k.standOptions(geo.walk,geo.places,m.top[0]+dx,m.top[1]+dy,o.baseMm,o.heightMm||0).options||[];}catch(e){}
+    if(os.some(q=>q.piece===m.against&&(m.topLevel===undefined||q.level===m.topLevel))&&(best===null||dd<best))best=dd;}}
+   pbox.appendChild(crow((m.spot||m.id),(used?T2('použit','used'):T2('nepoužit','not used')),used?'#6fd08c':'#c8c8c8'));
+   pbox.appendChild(csub(T2('základna od paty: ','base to foot: ')+foot.toFixed(2)+'″ ('+(foot<=1?T2('v dosahu','in reach'):T2('dál než 1″','more than 1″'))+') · '+T2('místo u vršku: ','standing place at the top: ')+(best===null?T2('žádné do 1″','none within 1″'):best.toFixed(2)+'″')));}}
+ pp.style.display='block';}
 function draw2(B,m,o,g){const t=trace2(o,g);if(!t.pts.length)return false;const r=o.baseMm/2/25.4,cols=['#6f6','#fd4'],steps=[...new Set(t.pts.map(p=>p.s))];
  cx.save();cx.lineJoin='round';let prev=null;
  for(const sp of steps){cx.strokeStyle=cols[sp]||'#fd4';cx.lineWidth=4;cx.beginPath();let first=true;if(prev){const q=proj([prev.x,prev.y,prev.z+0.08],B);cx.moveTo(q[0],q[1]);first=false;}
@@ -92,11 +125,12 @@ function draw2(B,m,o,g){const t=trace2(o,g);if(!t.pts.length)return false;const 
  if(cn){txt('↑ '+T2('přelezení překážky','climbing over')+' ×'+cn+' · +'+ct+'″',e[0],ly,'#ffd24a');ly+=16;}
  if(dn2){txt(T2('průchod dveřmi','through doors')+' ×'+dn2+' · +'+dn2+'″',e[0],ly,'#7fd1ff');ly+=16;}
  if(g.why){txt(g.why,e[0],ly+4,'#ffe58a');}
- cx.restore();return true;}
+ cx.restore();try{pop(o,g,t);}catch(er){console.error('pop',er);}return true;}
 const _dm=drawMove;
 drawMove=function(B){const m=mdrag,g=m&&m.ghost,o=g&&S.operatives[m.id];
  try{if(window.__kt63)window.__kt63.tiles(B,m);}catch(e){}
  let done=false;if(o&&g.ok&&g.plan&&geo.walk){try{done=draw2(B,m,o,g);}catch(e){console.error('draw2',e);}}
- if(!done)_dm(B);
+ if(!done){hidePop();_dm(B);}
  try{if(window.__kt63)window.__kt63.label(B,g);}catch(e){}};
+const _r=render;render=function(){const r=_r.apply(this,arguments);try{upd();if(!mdrag)hidePop();}catch(e){}return r;};
 }
