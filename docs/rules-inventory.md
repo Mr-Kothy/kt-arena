@@ -1,4 +1,4 @@
-# KT Arena - rules inventory (v0.1)
+# KT Arena - rules inventory (v0.2)
 
 Zdroj: Kill Team 3rd edition, texty z Wahapedie (stav prosinec 2026). Pravidla jsou shrnuta vlastními slovy; originální znění zůstává ve zdrojových PDF. Kód se píše až po odsouhlasení tohoto přehledu.
 
@@ -13,7 +13,7 @@ Zdroj: Kill Team 3rd edition, texty z Wahapedie (stav prosinec 2026). Pravidla j
 | The Missions (Preliminary, Joint Ops, Multiplayer) | přečteno |
 | Nemesis Operatives | přečteno z větší části (Ambull a Archivist pack jen přehledově) |
 | Sanctifiers, Canoptek Circle | frakční pravidla, ploys, equipment přečteny; DATACARDY CHYBÍ (v PDF jsou jen obrázky) |
-| Approved Ops 2025 a 2026 | zatím nezpracováno |
+| Approved Ops 2025 a 2026 | text přečten a shrnut v sekci 8a; zda je který kus naprogramovaný ve hře, tento dokument neříká (nezkontrolováno) |
 
 Otevřený problém: datacardy operativů (APL, Move, Save, Wounds, zbraně, speciální pravidla operativů) nejsou v PDF jako text. Bude nutné je dodat jako text nebo přepsat z obrázků.
 
@@ -89,6 +89,7 @@ Engine je implementuje jako moduly s hooky (před/po hodu, při retain, při blo
 Typy: Heavy, Light, Blocking, Vantage, Accessible, Insignificant, Exposed, Ceiling, Wall, Barred. Pohyb: climb (min 2" vertikálně; 1" horizontálně a 3" vertikálně dosah), drop (ignoruje 2"), jump (z Vantage nad 2", až 4" horizontálně).
 Killzony: Volkus (strongholds, ruins, rubble) + upgrady Compound Siege (stockade, bunker, fire step) a Tyranid Infestation; Gallowdark a Tomb World (zdi, hatchway, breach point, teleport pad; close quarters); Bheta-Decima a Armageddon (zbývá přečíst).
 Datový model terénu: featury složené z částí, každá s typy a stavem (např. otevřený/zavřený hatchway).
+Nové typy z Approved Ops 2026 (Killzone: Hivesprawl): Electrified a Obscuring, viz sekce 8a.
 
 ## 8. Mise
 
@@ -97,7 +98,27 @@ Datový model terénu: featury složené z částí, každá s typy a stavem (na
 - Multiplayer Ops (3-4 hráči): pořadí hráčů místo iniciativy, elimination op + crit op.
 - Nemesis Ops (PvP): Territorial Gains, Flanking Strike, Counterassault, Fracture Defences.
 - Ambull a Archivist packy (PvE i třetí strana).
-- Approved Ops 2025/2026: zatím nezpracováno.
+- Approved Ops 2025/2026: viz sekce 8a.
+
+## 8a. Approved Ops (PvP) - 2026 a rozdíly proti 2025
+
+Zdroj: Approved Ops 2026 a 2025 (Wahapedia, výtisk 17. 12. 2026). Shrnuto vlastními slovy; čísla karet a hodnoty jsou z PDF.
+
+### Společná kostra (obě sady)
+- Každý hráč bodue ze tří opů: crit op (společný, akce na mapě a kontrola objective markerů), kill op (body za vyřazené nepřátele), tac op (tajně vybraný z karet archetypu týmu: Infiltration, Recon, Security, Seek & Destroy).
+- Primary op: povinný STRATEGIC GAMBIT v 1. turning pointu; hráč tajně určí, který ze tří opů je jeho primary. Z každého opu lze získat nejvýše 6 VP. Na konci bitvy se primary opy odhalí a hráč dostane navíc polovinu VP z toho opu (zaokrouhleno nahoru).
+- Příprava: roll-off, vítěz určí, kdo má initiative; ten vybere drop zone, soupeř dostane druhou a kartu Re-roll initiative. Operativci a až 4 druhy equipmentu se vybírají tajně a odhalují současně; start 2 CP; každý tajně volí tac op. Equipment, který se staví před bitvou (žebříky aj.), se rozmisťuje střídavě po jednotlivých kusech, potom střídavě třetiny týmu (zaokrouhleno nahoru), vždy celé v drop zone a s orderem Conceal.
+- Initiative v každém turning pointu: roll-off bez přehazování remíz. Začíná poražený: střídavě hraje kartu initiative (mění výsledek hodu, i nad 6 nebo pod 1) nebo pasuje, až pasují oba po sobě. Týmová pravidla, která roll-off ovlivňují, se použijí před kartami. Re-roll přehodí hod a nový výsledek nahradí dosavadní úpravy. Vítěz rozhodne, kdo má initiative. Poražený (kromě 4. turning pointu) dostane kartu s hodnotou čísla turning pointu (+1/-1, +2/-2, +3/-3). Při remíze vyhrává ten, kdo initiative zrovna nemá.
+- Konec: po čtyřech turning pointech. Pokud má jeden hráč v killzone nulu operativců, druhý dohraje zbylé turning pointy sám. Nejvíc VP vyhrává, shoda je remíza.
+- Kill op (stejný v obou sadách): kill grade 1 až 5; za každý nově dosažený grade 1 VP; na konci +1 VP, pokud je grade vyšší než soupeřův. Počet vyřazených nepřátel potřebný pro grade 1 až 5 podle počtu nepřátel na startu (2026): 5 nepřátel 1-2-3-4-5; 6: 1-2-3-5-6; 7: 1-3-4-6-7; 8: 2-3-5-6-8; 9: 2-4-5-7-9; 10: 2-4-6-8-10; 11: 2-4-7-9-11; 12: 2-5-7-10-12; 13: 3-5-8-10-13; 14: 3-6-8-11-14. (V sadě 2025 se řádek pro 6 nepřátel liší: 1-2-4-5-6; ostatní řádky, které jsem srovnal, souhlasí.)
+
+### Approved Ops 2026 - co je jinak než 2025
+- Killzony s mapami: Armageddon, Volkus, Tomb World a nová Hivesprawl, vždy 6 map. (2025: Volkus, Gallowdark, Octarius, Tomb World, Bheta-Decima a neutrální mapy.)
+- Crit opy 1 až 3 jsou stejné (Secure, Loot, Transmission). Nové crit opy 4 až 9: 4. Align Data-spirits (akce Convert Data-spirit: marker pod kontrolou se přiřadí vám nebo soupeři; bod za každý přiřazený marker, max 2 VP za turning point), 5. Sacred Ground (konsekrace markerů, akce Desecrate soupeřovu konsekraci zruší), 6. Key Extraction (akce Extract Key: klíč z cizího objective markeru, nositel nesmí Dash ani být přesazen dál než 6"), 7. Signal Pulse (akce Direct Signal aktivuje marker), 8. Unlock Archeotech (každý má na svém markeru token Unlock; akce Input Code ho přesune na střed nebo na soupeřův marker), 9. Sequence Code (hráči přidělují čísla 1 až 6 markerům, na konci se počítá nejdelší souvislá řada). (2025: Orb, Stake Claim, Energy Cells, Download, Data, Reboot.)
+- Tac opy: všechny jsou nové. 2026: Infiltration (Sabotage, Place Devices, Intercept Enemy Plans), Recon (Scout Ahead, Flare Signal, Scan Enemy Position), Security (Seekers, Secure Perimeter, Ritual), Seek & Destroy (Targeted for Elimination, Blood Rites, Trophies). 2025: Infiltration (Plant Devices, Steal Intelligence, Track Enemy), Recon (Flank, Retrieval, Scout Enemy Movement), Security (Plant Banner, Martyrs, Envoy), Seek & Destroy (Rout, Sweep & Clear, Dominate).
+- Tac opy 2026 stručně: Sabotage (akce umístí marker u Heavy terénu ve vlastním území soupeře, bod za každý nevyřazený marker na konci turning pointu, max dvakrát za bitvu), Place Devices (až 2 zařízení, bod za zařízení do 4" od nepřítele u objective markeru), Intercept Enemy Plans (zachycení nepřátelského operativu do 3" a bod za nesený marker na konci turning pointu), Scout Ahead a Seekers a Targeted for Elimination (strategický gambit: vyberu tři operativce, soupeř z nich určí dva; body za jejich pozice nebo za vyřazení cílů), Flare Signal (dva Flare Site markery v území soupeře, akce Flare, max 2 VP za turning point), Scan Enemy Position (akce Scan Enemies, body podle součtu APL nepřátel do 4" od markeru), Secure Perimeter (bod za prázdné vlastní území a za vyšší součet APL do 1" od středové čáry), Ritual (Ritual Site marker v území soupeře), Blood Rites (tři Ceremony markery, které se krví a pomazáním zpevňují), Trophies (až šestkrát za bitvu trofej u vyřazeného nepřítele, akce Claim Trophy).
+- Nové typy terénu v Killzone: Hivesprawl: Electrified (kdo přelézá, utrpí D3+1 zranění) a Obscuring (je-li prvek celý v cestě střelby, cíl je obscured). Hivesprawl obsahuje manufactorum ruins, ruin corners, galvanic relays, rockcrete barricades, capacitor cluster, shock array a generator shrine.
+- Rozdíl pravidel: v 2026 platí, že markery objective se u všech killzón kromě Bheta-Decima staví na podlahu killzone.
 
 ## 9. NPO a solo
 
@@ -134,5 +155,15 @@ Datový model terénu: featury složené z částí, každá s typy a stavem (na
 1. Datacardy operativů obou týmů v textu.
 2. Výchozí killzona a rozměry (Volkus vs. Gallowdark vs. Tomb World) pro první milník.
 3. Jak řešit viditelnost: zjednodušená 2D (výchozí) vs. plná 3D.
-4. Approved Ops 2025/2026: zahrnout do prvního milníku?
+4. Approved Ops 2025/2026: shrnuto v 8a; zbývá rozhodnout, které sady a které tac opy se naprogramují jako první.
 5. Pořadí implementace týmů a režimů (navrženo: Preliminary Ops PvP hot-seat, pak Joint Ops solo).
+
+## 13. Pohyb po patrech a žebříky - jak je to teď v kódu (build 156)
+
+Stav popisuje kód, ne ověřenou hru. Konkrétní čísla jsou v `packages/engine/walkmove.js`, `walkgeo.js`, `walkworld.js` a `client/pathfind.js`; podrobnosti o žebřících a datech v `docs/LADDERS.md`.
+
+- Cena cesty je součet úseků, každý zaokrouhlený nahoru na celý palec. Řetěz drobných úseků je tedy dražší než jedna přímka, proto se nalezená cesta ve výpočtu zjednodušuje (vynechá se bod, pokud ji engine přijme a cena nevzroste).
+- Svislé překonání patra: nahoru podle výšky, nejméně 2" a zaokrouhleně nahoru; dolů se první 2" neplatí. Nízká překážka (zeď do 3", v kódu 78 mm) se přelézá nahoru a zase dolů. Vstup do dveří ze země stojí 1" navíc.
+- Žebřík (universal equipment): svislý rozdíl se počítá 1" nahoru a zdarma dolů, ale jen pro rozdíl do 3,5". Engine žebřík použije, jen když základna začíná do 1" od paty a končí do 1" od vršku žebříku na správném patře. Do těchto 1" se měří od okraje základny a od okraje žebříku.
+- Umístění žebříku (mimo starší značky): jen na patní čáru jednoho z uložených míst žebříku, dále než 1" od dveří, více než 2" od jiných žebříků a vybavení a v území vlastní strany. Značka nese `dir`, `top`, `topLevel`, `topZ`, `footZ`, `spot` a `against`; bez `against` ji hledání ani kontrola tahu nepoužijí.
+- Známé nedostatky: žebřík se v některých situacích (půl palce od základny) zatím nepoužije, i když by měl; příčinu ukazují řádky v okénku výpočtu pohybu. Cover, obscuring a control range pořád pracují s obdélníky dílů, ne se skutečnými modely.
