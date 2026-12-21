@@ -1,12 +1,12 @@
-// LADDERS: PLACING (rewritten from scratch in build 131; older builds 121 to 130 had this file with the same name). The ONLY rule for placing a ladder (universal equipment) near a piece that has ladder spots.
+// LADDERS: PLACING (rewritten from scratch in build 131; older builds 121 to 130 had this file with the same name; build 135: works also when the state has no deployment data). The ONLY rule for placing a ladder (universal equipment) near a piece that has ladder spots.
 // Data: the ranges drawn in the tool "Pieces" (demo-ui-77, export volkus-ladder-spots.json, 20 Dec 2026, 22:08) are kept here as SPOTS: per piece one entry per spot [level of the top, top line a, top line b, foot line a, foot line b], cm in the frame of the piece.
 // The FOOT line is the range of places where the standing ladder (its marker) may be, the TOP line is where its top rests, point for point (the same fraction s along both lines). Stronghold A 8 spots, stronghold B 8, large ruin 1 11, large ruin 2 8; the small ruins have none (the original rule of equip.js decides there).
-// 1) RULE (eqCheck, ladder only): a ladder placed within 4 cm of the grid of a piece with spots must stand ON a foot line (within 0.15 inch), wholly in the territory of its side (left = player A, right = player B), more than 1 inch from a door (centre of the marker at least 1.26 inch
+// 1) RULE (eqCheck, ladder only): a ladder placed within 4 cm of the grid of a piece with spots must stand ON a foot line (within 0.15 inch), wholly in the territory of its side (left = player A, right = player B; only when the state has deployment data, so not in the movement test), more than 1 inch from a door (centre of the marker at least 1.26 inch
 //    from a door cell of the ground floor: 1 inch + half the width of the ladder), more than 2 inches from other ladders and from equipment terrain. Access points other than doors are not checked.
 // 2) THE MARKER (eqPlace, window.__ktLadFinish): the marker is snapped onto the foot line (x, y of the nearest point) and gets everything the other code needs: spot = 'piece:index', dir = [x, y] the unit direction in which the ladder faces (perpendicular to the foot line, from the top line to the foot line),
 //    top = [x, y] the point of the top line that belongs to its place, topLevel = the level of the spot, topZ and footZ = heights in inches of the floor of the top and of the floor of the foot. The engine (walkmove.js ladderHop, walknav.js ladderCells) climbs by top and topLevel: start within 1 inch of the ladder, land on the level within 1 inch of the top.
 // 3) THE MODEL (demo-ui-94) is drawn from the same numbers: foot at the marker, leaning to the top point, facing dir.
-// 4) The ghost of the deployment step (eqGhost) and of the test (window.__ktLadSnap) snap to the nearest foot line within 3 inches. window.__ktLadFrame(x, y) gives the numbers of a place on a foot line, window.__ktLadSpots() the lines in board coordinates (used by the overlay of the test).
+// 4) The ghost of the deployment step (eqGhost) and of the tests (window.__ktLadSnap) snap to the nearest foot line within 3 inches. window.__ktLadFrame(x, y) gives the numbers of a place on a foot line, window.__ktLadSpots() the lines in board coordinates (used by the overlay of the test and the movement test).
 (()=>{
 const WK=typeof VOLKUS_WALK!=='undefined'?VOLKUS_WALK:null;if(!WK)return;
 const CELL=WK.cellCm||0.2032,IN=2.54,EQ_MR=20/25.4/2,TOL=0.15,DOOR=1.26,r2=v=>Math.round(v*100)/100;
@@ -40,19 +40,20 @@ eqCheck=function(s,p,type,x,y,rot,geo){
  try{const list=all();if(!list.length)return _e(s,p,type,x,y,rot,geo);
   const inArea=list.some(a=>{const p0=WK.pieces[a.id],[X,Z]=toCm(a.pl,x,y);return X>-4&&Z>-4&&X<p0.nx*CELL+4&&Z<p0.nz*CELL+4;});
   if(!inArea)return _e(s,p,type,x,y,rot,geo);
-  const side=s.deploy.assign[p];if(![x,y].every(Number.isFinite)||x-EQ_MR<0||x+EQ_MR>30||y-EQ_MR<0||y+EQ_MR>22)return{ok:false,reason:'board'};
+  const side=(s.deploy&&s.deploy.assign)?s.deploy.assign[p]:null;if(![x,y].every(Number.isFinite)||x-EQ_MR<0||x+EQ_MR>30||y-EQ_MR<0||y+EQ_MR>22)return{ok:false,reason:'board'};
   if(side==='left'&&x+EQ_MR>15)return{ok:false,reason:'territory'};if(side==='right'&&x-EQ_MR<15)return{ok:false,reason:'territory'};
   const n=nearestFoot([x,y]);if(!n||n.d>TOL)return{ok:false,reason:'ladderSpot'};
   if(nearDoor(n.sp,[x,y]))return{ok:false,reason:'door'};
-  for(const m of s.eq.markers)if(m.type==='ladder'&&Math.hypot(m.x-x,m.y-y)<=2)return{ok:false,reason:'close'};
-  for(const t of s.eq.terrain)if(ptPoly([x,y],t.poly)<=2)return{ok:false,reason:'close'};
+  const mk=(s.eq&&s.eq.markers)||[],tr=(s.eq&&s.eq.terrain)||[];
+  for(const m of mk)if(m.type==='ladder'&&Math.hypot(m.x-x,m.y-y)<=2)return{ok:false,reason:'close'};
+  for(const t of tr)if(ptPoly([x,y],t.poly)<=2)return{ok:false,reason:'close'};
   return{ok:true,poly:null,inside:false,against:n.sp.id};}
  catch(e){return _e(s,p,type,x,y,rot,geo);}};
 // the marker: snapped onto the foot line, with direction, top and heights
 function finish(m){const n=nearestFoot([m.x,m.y]);if(!n||n.d>0.6)return m;const f=frame(n.sp,n.s);m.x=r2(f.P[0]);m.y=r2(f.P[1]);m.dir=[+f.n[0].toFixed(4),+f.n[1].toFixed(4)];m.top=[+f.T[0].toFixed(3),+f.T[1].toFixed(3)];m.topLevel=n.sp.lv;m.topZ=+f.z1.toFixed(3);m.footZ=+f.z0.toFixed(3);m.spot=n.sp.id+':'+n.sp.i;return m;}
 window.__ktLadFinish=m=>{try{return finish(m);}catch(e){return m;}};
 const _ep=eqPlace;eqPlace=function(s,ev,a,geo){const n0=s.eq.markers.length,r=_ep(s,ev,a,geo);try{if(a.type==='placeItem')for(let i=n0;i<s.eq.markers.length;i++){const m=s.eq.markers[i];if(m.type==='ladder')finish(m);}}catch(e){}return r;};
-// the nearest place on a foot line for a point (within 3 inches) with the answer of eqCheck; used by the ghost of the test (demo-ui-78)
+// the nearest place on a foot line for a point (within 3 inches) with the answer of eqCheck; used by the ghost of the tests
 window.__ktLadSnap=function(q,s){const n=nearestFoot(q);if(!n||n.d>3)return null;const f=frame(n.sp,n.s),x=r2(f.P[0]),y=r2(f.P[1]);
  let r;try{r=eqCheck(s,x<15?'A':'B','ladder',x,y,0,geo);}catch(e){r={ok:false,reason:String(e&&e.message||e)};}
  return{ok:!!r.ok,reason:r.reason,x,y,n:f.n,lean:f.lean,against:r.against,snapped:true};};
