@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=151;
+const KT_BUILD=152;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -8290,12 +8290,14 @@ let u=(w0*ua_+w1*ub_+w2*uc_)/iz,v=(w0*va_+w1*vb_+w2*vc_)/iz;let tx=(u*mw1+0.5)|0
 const t=md[ty*mw+tx];let r=((t&255)*sh)>>8,g=(((t>>8)&255)*sh)>>8,bl=(((t>>16)&255)*sh)>>8;if(r>255)r=255;if(g>255)g=255;if(bl>255)bl=255;buf32[i]=0xff000000|(bl<<16)|(g<<8)|r;}}};
 }
 
-// SMALL ADDITIONS (build 142; build 145: marker repair; build 146: the window is not shifted; build 149: state line; build 151: window.__ktRealMarkers).
+// SMALL ADDITIONS (build 142; build 145: marker repair; build 146: the window is not shifted; build 149: state line; build 151: window.__ktRealMarkers; build 152: ladders for validateMove).
 // 1) The window of the calculation of a move (demo-ui-66, #kcalc) sits at the bottom centre of the screen and above the cards and windows (z-index 60), so nothing covers it; it is at most 45% of the height and scrolls.
 //    The class cppop (the CP pop-up under the chip at the top) shifts itself to the left by half of its width and has an arrow and offsets; inside #kcalc all of that is switched off (transform, left, right, top, margin, the arrow), otherwise the left half of the window was outside the screen.
-//    Build 149: the last line of the window ("S: ...") is written here, every 0.3 s, from the state this file reads (S.eq, the number and types of S.eq.markers, S.moveTest, S.phase).
-//    BUILD 151: in the movement test the line "S: ..." of this file saw 4 ladder markers while demo-ui-66 read none from the same variable S, also with its own copy of the state (build 150). Until the reason is found, this file publishes the list of markers every 0.1 s and after every doApply as window.__ktRealMarkers
-//    and demo-ui-66 (mkAll) takes the ladders from it first.
+//    Build 149: the last line of the window ("S: ...") is written here, every 0.3 s, from the state this file reads (S.eq, the number and types of S.eq.markers, S.moveTest, S.phase); pub = the number of markers published below.
+//    BUILD 151: in the movement test the line "S: ..." of this file saw 4 ladder markers while demo-ui-66 read none (the reason is not known). This file publishes the list of markers every 0.1 s and after every doApply as window.__ktRealMarkers; demo-ui-66 (mkAll) takes the ladders from it first.
+//    BUILD 152: the same blindness showed in the COST: the window said the search with ladders is 20.8 inches, the preview of the game 27 (plain climb +4 instead of the ladder +1, 'difference of the preview and the game +3'). The cost is made by createWalkGeo.validateMove (packages/engine/walkworld.js),
+//    which takes the ladders from the state it is CALLED with (s.eq.markers, routeWalk o.ladders). The preview (pfGhost > pfPlan, packages-level client/pathfind.js) calls it with the state it was given; that state had no ladder markers. patchGeo() wraps geo.validateMove after every syncGeo:
+//    when the state has no ladder marker and window.__ktRealMarkers has, the call gets a shallow copy of the state whose eq.markers is the published list. The real commit (applyAction on the real S) is not touched.
 // 2) In ?test=ladders every ladder shows, over its model, how far from the TOP point of its spot the nearest place is where a base of 32 mm can stand on the upper floor (searched up to 3 inches; computed once per ladder). The movement search lands only within 1 inch of the top (walknav.js, ladderCells; the same in
 //    walkmove.js, landsOn): when this number is above 1, the ladder cannot be used by the search, however well it is placed.
 // 3) (build 145) REPAIR OF THE MARKERS: the search (walknav.js) and the move check (walkmove.js, ladderHop) use a ladder only when its marker says which piece it leans on (marker.against); a marker that was made without it was ignored, so the base walked round it.
@@ -8308,12 +8310,16 @@ st.textContent='#kcalc{left:50%!important;right:auto!important;top:auto!importan
 document.head.appendChild(st);
 const fixMk=()=>{try{for(const m of (S&&S.eq&&S.eq.markers)||[])if(m.type==='ladder'&&!m.against&&typeof m.spot==='string'&&m.spot.indexOf(':')>0)m.against=m.spot.slice(0,m.spot.indexOf(':'));}catch(e){}};
 const pub=()=>{try{fixMk();window.__ktRealMarkers=(S&&S.eq&&S.eq.markers)?S.eq.markers:[];}catch(e){}};
-const _r=render;render=function(){pub();return _r.apply(this,arguments);};
+const patchGeo=()=>{try{if(typeof geo==='undefined'||!geo||geo.__lp||typeof geo.validateMove!=='function')return;const vm=geo.validateMove;
+ geo.validateMove=function(s,id,kind,path,mo){let stt=s;try{const real=window.__ktRealMarkers||[],has=s&&s.eq&&s.eq.markers&&s.eq.markers.some(m=>m.type==='ladder');if(!has&&real.some(m=>m.type==='ladder'))stt=Object.assign({},s,{eq:Object.assign({},s.eq,{markers:real})});}catch(e){}
+  return vm.call(this,stt,id,kind,path,mo);};geo.__lp=1;}catch(e){}};
+const _sg=syncGeo;syncGeo=function(){const r=_sg.apply(this,arguments);patchGeo();return r;};
+const _r=render;render=function(){pub();patchGeo();return _r.apply(this,arguments);};
 const _da=doApply;doApply=function(){pub();const r=_da.apply(this,arguments);pub();return r;};
-setInterval(pub,100);
+setInterval(()=>{pub();patchGeo();},100);
 window.__ktDump=()=>{try{const mk=(S&&S.eq&&S.eq.markers)||[];return 'eq='+(S&&S.eq?'yes':'no')+' moveTest='+!!(S&&S.moveTest)+' phase='+(S&&S.phase)+' markers='+mk.length+'\n'+mk.map(m=>JSON.stringify({id:m.id,type:m.type,x:m.x,y:m.y,against:m.against,spot:m.spot,top:m.top,topLevel:m.topLevel,gone:m.gone})).join('\n');}catch(e){return 'error '+e;}};
 setInterval(()=>{try{const box=document.getElementById('kcalc'),b=box&&box.querySelector('.cppop');if(!b||box.style.display==='none')return;let d=b.querySelector('.dbg');if(!d){d=document.createElement('div');d.className='sub dbg';b.appendChild(d);}
- const mk=(S&&S.eq&&S.eq.markers)||[];d.textContent='S: eq='+(S&&S.eq?'yes':'no')+' \u00b7 markers='+mk.length+' ['+mk.map(m=>m.type).join(',')+'] \u00b7 moveTest='+!!(S&&S.moveTest)+' \u00b7 phase='+(S&&S.phase)+' \u00b7 tp='+(S&&S.tp)+' \u00b7 pub='+((window.__ktRealMarkers||[]).length);}catch(e){}},300);
+ const mk=(S&&S.eq&&S.eq.markers)||[];d.textContent='S: eq='+(S&&S.eq?'yes':'no')+' \u00b7 markers='+mk.length+' ['+mk.map(m=>m.type).join(',')+'] \u00b7 moveTest='+!!(S&&S.moveTest)+' \u00b7 phase='+(S&&S.phase)+' \u00b7 tp='+(S&&S.tp)+' \u00b7 pub='+((window.__ktRealMarkers||[]).length)+' \u00b7 vm='+(geo&&geo.__lp?'patched':'no');}catch(e){}},300);
 let isT=false;try{isT=new URLSearchParams(location.search).get('test')==='ladders';}catch(e){}
 if(isT){
  const memo=new WeakMap();
