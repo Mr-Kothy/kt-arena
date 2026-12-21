@@ -54,15 +54,17 @@ export function obstacleHeight(walk, places, x, y) {
   return h > 0 ? h : -1;
 }
 // Between two sample points the centre must stay on a floor cell (of either option) every FINE inches, so thin walls cannot be hopped over.
-// The only exception: between two ground positions the centre may cross low obstacles (walls up to 3 inches high): a climb over and down again.
-// Returns { ok, vault } where vault is the highest obstacle crossed in mm (0 = none).
+// Exceptions: between two ground positions the centre may cross low obstacles (walls up to 3 inches high): a climb over and down again (vault, costs extra);
+// and (build 137) between the table and an upper floor of a piece (a climb straight up the wall, or down) the centre may cross cells of a low obstacle too: the wall is the surface that is climbed, the vertical distance is paid by the step (stepCost),
+// so there is no vault cost on top. A tall wall (no obstacle there) still stops it.
+// Returns { ok, vault } where vault is the highest obstacle crossed in mm (0 = none; always 0 for the climb between the table and an upper floor).
 export function fineScan(walk, places, a, b, p, q, fine = 0.04) {
-  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / fine), ground = p.piece === null && q.piece === null; let vault = 0;
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / fine), ground = p.piece === null && q.piece === null, climb = (p.piece === null) !== (q.piece === null); let vault = 0;
   for (let i = 1; i < n; i++) {
     const m = [a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n];
     if (floorAt(walk, places, m[0], m[1], p) || floorAt(walk, places, m[0], m[1], q)) continue;
-    if (!ground) return { ok: false, vault: 0 };
-    const h = obstacleHeight(walk, places, m[0], m[1]); if (h < 0) return { ok: false, vault: 0 }; vault = Math.max(vault, h);
+    if (!ground && !climb) return { ok: false, vault: 0 };
+    const h = obstacleHeight(walk, places, m[0], m[1]); if (h < 0) return { ok: false, vault: 0 }; if (ground) vault = Math.max(vault, h);
   }
   return { ok: true, vault };
 }

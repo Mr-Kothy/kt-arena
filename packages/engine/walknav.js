@@ -1,7 +1,8 @@
 // Grid navigation over floors (used when buildings are enterable): Dijkstra on a 0.25" grid per standing option (table / floor of a piece),
 // then straight-line simplification so the path has few segments. W = world of pfWorld (bounds, start, r, rt, polys, circles) without the walkable pieces.
 // ladders (universal equipment, markers {x,y,against,top?,topLevel?}) add climbs from the table to the floor of the piece they lean on (a floor up to 3.5" high) and back down (see ladderHop in walkmove.js);
-// the search takes the cheaper of the ladder and the plain climb.
+// the search takes the cheaper of the ladder and the plain climb. Build 137: a hop of two nodes over a low wall is also allowed between the table and an upper floor (climbing straight up the wall, see fineScan in walkgeo.js), so the search finds
+// the cheaper way (one climb of the height of the floor) instead of a vault over the wall plus a climb inside.
 import { inPoly, ptPoly } from './geo2d.js';
 import { standOptions, canStep, inDoor, fineScan } from './walkgeo.js';
 import { routeWalk, stepCost, vaultCost, ladderHop } from './walkmove.js';
@@ -43,7 +44,7 @@ export function createWalkNav(walk, places, W, baseMM, heightMM, start, cap, lad
       const pb = pos(ni, nj); if (!clearSeg(W, pa, pb)) continue;
       const near = no.onPiece || (here && here.onPiece);
       for (const q of no.options) {
-        if (!canStep(walk, s.o, q)) continue; const fs = near || hop ? fineScan(walk, places, pa, pb, s.o, q) : { ok: true, vault: 0 }; if (!fs.ok || (hop && !fs.vault)) continue;
+        if (!canStep(walk, s.o, q)) continue; const fs = near || hop ? fineScan(walk, places, pa, pb, s.o, q) : { ok: true, vault: 0 }; const climbPair = (s.o.piece === null) !== (q.piece === null); if (!fs.ok || (hop && !fs.vault && !climbPair)) continue;
         const d = inDoor(walk, places, pb[0], pb[1], q), extra = stepCost(s.o, q) + (d && !s.d ? 1 : 0) + vaultCost(fs.vault), c = s.c + len * (hop ? 2 : 1) + extra; if (c > cap) continue;
         add(ni, nj, q, d, c, s.ex + extra, s);
       }
