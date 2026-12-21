@@ -1,24 +1,29 @@
-// LADDER MODEL (build 124; rewritten for the new placing in build 132; build 133: ghost in the real equipment step; build 134: height 9.5 cm as measured). Ladders are drawn with the model "lesenka-niz" of the equipment library (client/models-team-equip.js, slug 'equip').
+// LADDER MODEL (build 124; rewritten for the new placing in build 132; build 133: ghost in the real equipment step; build 134: height 9.5 cm as measured; build 139: the model is looked up by the id assigned in operative-defaults.json). Ladders are drawn with a model of the equipment library (client/models-team-equip.js, slug 'equip').
 // This is the ONLY place that draws a ladder (the wooden provisional model of demo-ui-66 and its rotation by the nearest edge of the terrain were removed in build 134; demo-ui-66 only hides the ladder markers from drawEqModels).
+// WHICH MODEL: the one assigned to 'eq-ladder' (EQ_ID below = the hash in lib['eq-ladder'] of operative-defaults.json, 'equip:EDE6E347'); if the library has no model with that id, the one named lesenka (the older way). A slug function of its own is used (build 139), so a missing global cannot silently stop the drawing.
 // FIT: the foot of the model stands at the marker (on the foot line of its spot), it leans towards the TOP point of the spot (marker.top) by the angle given by the distance foot-top and the height of the upper floor (marker.topZ - marker.footZ), and its FRONT faces away from the wall (marker.dir).
 // Height of the model 9.5 cm (measured by the author) = 3.74 inches. All numbers come from the marker that demo-ui-93 made when the ladder was placed (x, y, dir, top, topZ, footZ); a marker without them (old, not on a foot line) is looked up on the spots (window.__ktLadFrame) or drawn with 12 degrees, facing -Y of the board.
 // GHOST: in the tests (window.__ktLadGhost, set by demo-ui-78 in ?test=ladders and by demo-ui-66 in the movement test) and in the real equipment step of the deployment (edrag / egh of demo-ui-2, snapped to the foot line by demo-ui-93); dimmer when it cannot stand there.
 // MESH TURN: the front of the mesh is assumed to be +X of the model (the orange arrow of the editor of operative models); a fixed turn (0, 90, 180, 270 degrees; localStorage 'kt-arena-ladder-yaw') is added to every ladder, the button "Model turn" in ?test=ladders changes it by 90 degrees.
 // The orientation of the mesh itself is also the calibration of eq-ladder in Menu > Settings > Operative models > Equipment (OPCAL['eq-ladder']); both turns are added.
 // TEST (?test=ladders): every spot of the export is drawn: FOOT line blue, TOP line green (at the height of the upper floor), the two ends joined by thin lines, the number of the spot on the foot line; a yellow arrow on the table shows the front (dir) of every ladder and of the ghost, with a label (source, angle, mesh turn, lean).
-// DIAGNOSTICS: window.__ktLadInfo() says what state the library is in; window.__ktLadOkT is the time of the last successful drawing of a ladder model (used by demo-ui-78).
+// DIAGNOSTICS: window.__ktLadInfo() says what state the library is in (and why the model is missing); window.__ktLadErr is the last error of the drawing; window.__ktLadOkT is the time of the last successful drawing of a ladder model (used by demo-ui-78).
 (()=>{
-const SL='equip',NAME='lesenka-niz',H_IN=9.5/2.54,YK='kt-arena-ladder-yaw',LEAN0=12*Math.PI/180;
+const SL='equip',NAME='lesenka-niz',EQ_ID='EDE6E347',H_IN=9.5/2.54,YK='kt-arena-ladder-yaw',LEAN0=12*Math.PI/180;
 let TEST=false;try{TEST=new URLSearchParams(location.search).get('test')==='ladders';}catch(e){}
 let yawOff=0;try{yawOff=((parseInt(localStorage.getItem(YK),10)||0)%360+360)%360;}catch(e){}
-let mdl=null;
-function model(){try{if(!LIB[SL])libLoad(SL);const L=LIB[SL];if(!L||L.state!=='ready')return null;if(mdl)return mdl;const sg=s=>slugify(s||'');
- mdl=L.list.find(m=>m.id===NAME||sg(m.name)===NAME||(m.names||[]).some(n=>sg(n)===NAME))||L.list.find(m=>(sg(m.name)+' '+sg(m.id)+' '+(m.names||[]).map(sg).join(' ')).indexOf('lesenka')>=0)||null;if(mdl)texStart(mdl);return mdl;}catch(e){return null;}}
-window.__ktLadInfo=()=>{try{const L=LIB[SL];if(!L)return'equip library: not requested';if(L.state!=='ready')return'equip library: '+L.state;const f=model();if(f)return'model '+(f.name||f.id)+(f.txh&&f.txh.mips?'':' (texture loading)');return'no lesenka among '+L.list.length+' models: '+L.list.slice(0,14).map(m=>m.name||m.id).join(', ');}catch(e){return'error: '+(e&&e.message||e);}};
+const sg=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'');
+let mdl=null,why='';
+function model(){try{if(typeof LIB==='undefined'||typeof libLoad!=='function'){why='LIB / libLoad missing';return null;}if(!LIB[SL])libLoad(SL);const L=LIB[SL];if(!L||L.state!=='ready'){why='equip library: '+(L?L.state:'not requested');return null;}if(mdl)return mdl;
+ const idEnds=m=>String(m.id||'').toUpperCase().endsWith(EQ_ID)||String(m.hash||'').toUpperCase()===EQ_ID,names=m=>[m.name,m.id].concat(m.names||[]).map(sg);
+ mdl=L.list.find(idEnds)||L.list.find(m=>names(m).includes(NAME))||L.list.find(m=>names(m).join(' ').indexOf('lesenka')>=0)||null;
+ if(!mdl){why='no ladder model among '+L.list.length+' models: '+L.list.slice(0,14).map(m=>m.id||m.name).join(', ');return null;}
+ why='';try{texStart(mdl);}catch(e){}return mdl;}catch(e){why='error: '+(e&&e.message||e);return null;}}
+window.__ktLadInfo=()=>{const f=model();return f?'model '+(f.name||f.id)+(f.txh&&f.txh.mips?'':' (texture loading or none)'):why;};
 window.__ktLadOkT=0;
 function put(x,y,n,lean,B,dim){const m0=model();if(!m0)return false;const cal=opCal('eq-ladder',0),m=oriented(m0,cal),k=H_IN/m.ext[1],th=Math.atan2(n[1],n[0])+yawOff*Math.PI/180,c=Math.cos(th),s=Math.sin(th),tl=Math.tan(lean),vs=new Array(m.v.length/3);
  for(let i=0,j=0;i<m.v.length;i+=3,j++){const vx=m.v[i]*k,vy=m.v[i+1]*k,vz=m.v[i+2]*k,bx=vx*c-vz*s,by=vx*s+vz*c;vs[j]=[x+bx-n[0]*vy*tl,y+by-n[1]*vy*tl,vy+0.03];}
- if(m.uv&&m.txh&&m.txh.mips){drawTexMesh(m,vs,B,dim);window.__ktLadOkT=performance.now();return true;}if(m.uv){texStart(m);return false;}
+ if(m.uv&&m.txh&&m.txh.mips){drawTexMesh(m,vs,B,dim);window.__ktLadOkT=performance.now();return true;}if(m.uv){texStart(m);}
  for(let i=0;i<m.t.length;i+=3)face([vs[m.t[i]],vs[m.t[i+1]],vs[m.t[i+2]]],[205,190,165].map(v=>v*dim),B);window.__ktLadOkT=performance.now();return true;}
 const frameOf=m=>{let n=null,lean=null,src='none';
  if(Array.isArray(m.dir)&&Math.hypot(m.dir[0],m.dir[1])>1e-6){n=m.dir;src='dir';if(Array.isArray(m.top)&&m.topZ!==undefined){const d=Math.max(0,(m.x-m.top[0])*n[0]+(m.y-m.top[1])*n[1]);lean=Math.atan2(d,Math.max(0.5,m.topZ-(m.footZ||0)));}}
