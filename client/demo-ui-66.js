@@ -3,20 +3,23 @@
 // 2) Ladders (rewritten in build 134; this file used to have its own ladder: a wooden model turned by the nearest edge of the terrain and its own placing rule): there is ONE ladder system now, demo-ui-93 (placing on the ladder spots), demo-ui-94 (the model). Here only:
 //    the button "Place a ladder" of the movement test (a click snaps to the nearest foot line, checked by the rule of demo-ui-93; a click on a ladder removes it; the ghost is the model of demo-ui-94), the ladders that the movement test starts with (one per piece that has spots),
 //    and the hiding of ladder markers from drawEqModels. Climbing a ladder costs 1 inch (the cheaper route is taken by the searches).
+//    Build 147: while drawEqModels runs, the ladder markers carry the flag gone (the old drawing skips them) AND __h; ladders() takes a marker with gone only when __h says it is our temporary flag, so a ladder is never lost to the search or to the window because of the flag.
 // 3) The walk navigation gets the ladder markers of the game state.
 // 4) THE WINDOW OF THE CALCULATION (build 141; shortened in build 144): while a move is previewed, a window styled like the CP pop-up (classes cpwrap / cppop / cprow) shows ONE row per kind of cost: the total with the limit and AP, the ground (legs rounded up), climbs between floors, ladders, vaults, doors,
-//    the difference between the preview and the game when there is one, and one row about the NEAREST LADDER: why the search can or cannot use it (the base is too far from the foot; no free cell of the search grid within 1 inch of the top - with the number of cells that can be stood on and the number of those
+//    the difference between the preview and the game when there is one, and one row about the NEAREST LADDER: why the search can or cannot use it (no ladder marker seen: with the counts of all markers, of those with against and of those hidden by gone; the base is too far from the foot; no free cell of the search grid within 1 inch of the top - with the number of cells that can be stood on and the number of those
 //    that the search treats as blocked; no climb link; or: usable). The window is placed by demo-ui-100 (bottom centre).
+//    WHAT IS COMPUTED WHERE: the real move (the ghost of the preview, the check of the move, the test of the movement) = createWalkNav (walknav.js) for the path + createWalkGeo.validateMove (walkgeo.js, walkmove.js routeWalk) for the cost, the same everywhere. The line drawn on the board and its labels (trace2 below, older trace in demo-ui-51) are a SEPARATE, simplified re-computation along the path
+//    for drawing only; the window shows its rows next to the total of the engine and writes the difference.
 {
 const K=()=>typeof WALKENG==='undefined'?null:WALKENG;
 const LMAX=3.5,LR=20/25.4/2;
-const ladders=()=>((S&&S.eq&&S.eq.markers)||[]).filter(m=>m.type==='ladder'&&!m.gone&&m.against);
+const ladders=()=>((S&&S.eq&&S.eq.markers)||[]).filter(m=>m.type==='ladder'&&(!m.gone||m.__h)&&m.against);
 const _pn=pfNav;pfNav=function(W,cap){const lad=ladders();if(!lad.length||!W.walkId||!geo.walk||!K())return _pn(W,cap);const a=S.operatives[W.walkId];
  const nav=K().createWalkNav(geo.walk,geo.places,W,a.baseMm,a.heightMm||0,geo.startFloor(a),cap===undefined?14:cap,lad),q0=nav.query;nav.query=(q)=>q0(q,KT_WANT);return nav;};
 // ladder markers are drawn by demo-ui-94 only: hide them from the old drawing of the equipment models
 const _dem=drawEqModels;drawEqModels=function(B){const L=[];
- try{if(S&&S.eq)for(const m of S.eq.markers)if(m.type==='ladder'&&!m.gone){m.gone=true;L.push(m);}}catch(e){}
- try{_dem(B);}finally{for(const m of L)delete m.gone;}};
+ try{if(S&&S.eq)for(const m of S.eq.markers)if(m.type==='ladder'&&!m.gone){m.gone=true;m.__h=1;L.push(m);}}catch(e){}
+ try{_dem(B);}finally{for(const m of L){delete m.gone;delete m.__h;}}};
 // ---- ladders of the movement test ----
 const owner=x=>x<15?'A':'B';
 function autoLadders(){if(!S||!S.eq||!window.__ktLadSpots||!window.__ktLadFinish)return;
@@ -83,10 +86,11 @@ const hidePop=()=>{pp.style.display='none';ppKey=null;};
 const crow=(l,v,col)=>{const r=E('div','cprow');r.appendChild(E('div','cplab',l));const x=E('div','cpval',v);if(col)x.style.color=col;r.appendChild(x);return r;};
 const csub=t=>E('div','sub',t);
 // why the search can or cannot use the nearest ladder (the same conditions as createWalkNav: ladderCells and the hop)
-function ladWhy(o,t){const L=ladders();if(!L.length)return{ok:false,s:T2('ve hře není žádný','none in the game')};
+function ladWhy(o,t){const L=ladders();
+ if(!L.length){const all=((S&&S.eq&&S.eq.markers)||[]).filter(m=>m.type==='ladder');return{ok:false,s:T2('markery žebříků: '+all.length+', s against: '+all.filter(m=>m.against).length+', skrytých (gone): '+all.filter(m=>m.gone).length,'ladder markers: '+all.length+', with against: '+all.filter(m=>m.against).length+', hidden (gone): '+all.filter(m=>m.gone).length)};}
  const rr=o.baseMm/2/25.4,m=L.slice().sort((a,b)=>Math.hypot(o.pos.x-a.x,o.pos.y-a.y)-Math.hypot(o.pos.x-b.x,o.pos.y-b.y))[0],foot=Math.hypot(o.pos.x-m.x,o.pos.y-m.y)-rr-LR,k=K();
  const used=t.ev.some(v=>v.t==='floor'&&v.ld&&Math.hypot(v.x-m.x,v.y-m.y)<=2.6);if(used)return{ok:true,s:T2('použit','used')};
- let s=T2('pata ','foot ')+foot.toFixed(2)+'″';
+ let s=T2('základna od žebříku ','base to ladder ')+foot.toFixed(2)+'″';
  if(!m.top)return{ok:false,s:s+' · '+T2('žebřík nemá vršek (stará značka)','the ladder has no top (old marker)')};
  let Wd=null;try{Wd=pfWorld(S,geo,o.id,{});}catch(e){}
  if(!Wd||!k||!geo.walk)return{ok:false,s:s+' · '+T2('nelze zkontrolovat','cannot check')};
@@ -97,7 +101,7 @@ function ladWhy(o,t){const L=ladders();if(!L.length)return{ok:false,s:T2('ve hř
  if(best===null)return{ok:false,s:s+' · '+T2('u vršku '+ns+' stojných buněk, '+nb+' z nich hledání bere jako zablokované','at the top '+ns+' standable cells, '+nb+' of them blocked for the search')};
  let cs=false;try{const up=geo.walk.pieces[m.against].levels[m.topLevel===undefined?1:m.topLevel];cs=k.canStep(geo.walk,{piece:null,level:0,yCm:0},{piece:m.against,level:m.topLevel===undefined?1:m.topLevel,yCm:up.yCm});}catch(e){}
  if(!cs)return{ok:false,s:s+' · '+T2('mezi deskou a patrem není odkaz pro lezení','no climb link between the table and the floor')};
- return{ok:false,s:s+' · '+T2('vršek ','top ')+best.toFixed(2)+'″ · '+(foot<=1?T2('dosažitelný, ale levnější cesta je jinudy','usable, but another way is cheaper'):T2('pata je dal než 1″: přijít k ní blíž','the foot is more than 1″ away: come closer'))};}
+ return{ok:false,s:s+' · '+T2('vršek ','top ')+best.toFixed(2)+'″ · '+(foot<=1?T2('dosažitelný, ale levnější cesta je jinudy','usable, but another way is cheaper'):T2('základna je dal než 1″ od žebříku: přijít blíž','the base is more than 1″ from the ladder: come closer'))};}
 function pop(o,g,t){if(ppKey===g){pp.style.display='block';return;}ppKey=g;pbox.innerHTML='';
  const mv=o.wounds<o.maxWounds/2?Math.max(4,o.move-2):o.move,LIM={reposition:mv,dash:3,charge:mv+2,fallBack:mv},k=K();
  let from=[o.pos.x,o.pos.y],horiz=0,lim=0;const legs=[];
