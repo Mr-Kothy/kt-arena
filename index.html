@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=144;
+const KT_BUILD=145;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -8272,14 +8272,19 @@ let u=(w0*ua_+w1*ub_+w2*uc_)/iz,v=(w0*va_+w1*vb_+w2*vc_)/iz;let tx=(u*mw1+0.5)|0
 const t=md[ty*mw+tx];let r=((t&255)*sh)>>8,g=(((t>>8)&255)*sh)>>8,bl=(((t>>16)&255)*sh)>>8;if(r>255)r=255;if(g>255)g=255;if(bl>255)bl=255;buf32[i]=0xff000000|(bl<<16)|(g<<8)|r;}}};
 }
 
-// SMALL ADDITIONS (build 142).
+// SMALL ADDITIONS (build 142; build 145: marker repair).
 // 1) The window of the calculation of a move (demo-ui-66, #kcalc) sits at the bottom centre of the screen and above the cards and windows (z-index 60), so nothing covers it; it is at most 45% of the height and scrolls.
 // 2) In ?test=ladders every ladder shows, over its model, how far from the TOP point of its spot the nearest place is where a base of 32 mm can stand on the upper floor (searched up to 3 inches; computed once per ladder). The movement search lands only within 1 inch of the top (walknav.js, ladderCells; the same in
 //    walkmove.js, landsOn): when this number is above 1, the ladder cannot be used by the search, however well it is placed.
+// 3) (build 145) REPAIR OF THE MARKERS: the search (walknav.js) and the move check (walkmove.js, ladderHop) use a ladder only when its marker says which piece it leans on (marker.against); a marker that was made without it (e.g. by the scenario of the test, which gave it a direction, a top and a spot
+//    but not the piece) was ignored, so the base walked round it. Before every render a ladder marker with a spot 'piece:index' and no against gets against = piece. (demo-ui-93 now sets it in its own finishing too.)
 {
 const st=document.createElement('style');
 st.textContent='#kcalc{left:50%!important;top:auto!important;bottom:16px!important;transform:translateX(-50%);z-index:60!important;max-height:45vh;overflow:auto}';
 document.head.appendChild(st);
+const fixMk=()=>{try{for(const m of (S&&S.eq&&S.eq.markers)||[])if(m.type==='ladder'&&!m.against&&typeof m.spot==='string'&&m.spot.indexOf(':')>0)m.against=m.spot.slice(0,m.spot.indexOf(':'));}catch(e){}};
+const _r=render;render=function(){fixMk();return _r.apply(this,arguments);};
+const _da=doApply;doApply=function(){fixMk();return _da.apply(this,arguments);};
 let isT=false;try{isT=new URLSearchParams(location.search).get('test')==='ladders';}catch(e){}
 if(isT){
  const memo=new WeakMap();
@@ -8290,7 +8295,7 @@ if(isT){
  const _dl=drawEqLabels;
  drawEqLabels=function(B){_dl(B);try{if(!S||!S.eq)return;cx.save();cx.font='bold 12px sans-serif';cx.textAlign='center';
   for(const m of S.eq.markers){if(m.type!=='ladder')continue;const v=topStand(m),q=proj([m.x,m.y,5.2],B);if(q[2]<0.4)continue;
-   const t=T2('místo u vršku: ','standing place at the top: ')+(v===null?T2('žádné do 3″','none within 3″'):v.toFixed(2)+'″'+(v>1?T2(' (dál než 1″: hledání žebřík nevyužije)',' (more than 1″: the search cannot use it)'):' ✓'));
+   const t=T2('místo u vršku: ','standing place at the top: ')+(v===null?T2('žádné do 3″','none within 3″'):v.toFixed(2)+'″'+(v>1?T2(' (dál než 1″: hledání žebřík nevyužije)',' (more than 1″: the search cannot use it)'):' ✓'))+(m.against?'':' · '+T2('chybí against','against missing'));
    cx.lineWidth=3;cx.strokeStyle='#000';cx.strokeText(t,q[0],q[1]);cx.fillStyle=v!==null&&v<=1?'#7fffd4':'#ff9f7a';cx.fillText(t,q[0],q[1]);}
   cx.restore();}catch(e){}};
 }
