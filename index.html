@@ -6346,8 +6346,8 @@ const _rm=renderModels;renderModels=function(P,add,h){_rm(P,add,h);
 //    the button "Place a ladder" of the movement test (a click snaps to the nearest foot line, checked by the rule of demo-ui-93; a click on a ladder removes it; the ghost is the model of demo-ui-94), the ladders that the movement test starts with (one per piece that has spots),
 //    and the hiding of ladder markers from drawEqModels. Climbing a ladder costs 1 inch (the cheaper route is taken by the searches).
 //    Build 147: while drawEqModels runs, the ladder markers carry the flag gone (the old drawing skips them) AND __h; ladders() takes a marker with gone only when __h says it is our temporary flag. Build 148: ladders() also takes a marker without against when its spot 'piece:index' names the piece.
-//    BUILD 150 (found with the state line of demo-ui-100 and __ktDump in the movement test: the dump had 4 ladder markers with against, while this file read S.eq.markers as EMPTY at the moment the preview is made): at that moment the global S is NOT the real state of the game (something swaps it or the preview runs on another state object).
-//    Therefore ladders() reads the markers from realS: the last state object seen with S.eq OUTSIDE of the preview (taken in a timer every 0.2 s, after every render and after every doApply); SS() returns S when S has markers, else realS. The search (pfNav) and the window use the same function, so both see the ladders.
+//    Build 150: ladders() reads the markers from realS (the last state with S.eq seen outside of the preview). BUILD 151: that did not help in the movement test (the window still saw 0 markers while demo-ui-100 saw 4 from the same variable S), so mkAll() takes the list of markers FIRST from window.__ktRealMarkers,
+//    which demo-ui-100 publishes every 0.1 s and around every doApply; only when it is empty, from S / realS. The search (pfNav), the line (trace2) and the window use mkAll(), so they cannot disagree. The reason why this file saw another S is still not known.
 // 3) The walk navigation gets the ladder markers of the game state.
 // 4) THE WINDOW OF THE CALCULATION (build 141; shortened in build 144; build 148: refreshes when the ladders change): while a move is previewed, a window styled like the CP pop-up (classes cpwrap / cppop / cprow) shows ONE row per kind of cost: the total with the limit and AP, the ground (legs rounded up), climbs between floors, ladders, vaults, doors,
 //    the difference between the preview and the game when there is one, one row about the NEAREST LADDER (why the search can or cannot use it) and one row with the cost the SEARCH finds for the pointed place without ladders and with the ladders of the game (a second search is run for the window only): when the number with ladders is lower than the one the game uses, the game's search
@@ -6360,7 +6360,7 @@ const LMAX=3.5,LR=20/25.4/2;
 let realS=null;
 const sync=()=>{try{if(S&&S.eq)realS=S;}catch(e){}};
 const SS=()=>((S&&S.eq&&S.eq.markers&&S.eq.markers.length)?S:(realS||S));
-const mkAll=()=>{const s=SS();return(s&&s.eq&&s.eq.markers)||[];};
+const mkAll=()=>{const w=window.__ktRealMarkers;if(w&&w.length)return w;const s=SS();return(s&&s.eq&&s.eq.markers)||[];};
 setInterval(sync,200);
 const agt=m=>m.against||(typeof m.spot==='string'&&m.spot.indexOf(':')>0?m.spot.slice(0,m.spot.indexOf(':')):null);
 const ladders=()=>mkAll().filter(m=>m.type==='ladder'&&(!m.gone||m.__h)&&agt(m)).map(m=>m.against?m:Object.assign({},m,{against:agt(m)}));
@@ -6456,7 +6456,7 @@ function ladWhy(o,t){const L=ladders();
 function twoSearch(o,g){const k=K(),L=ladders();if(!k||!geo.walk||!g.pointer)return null;let W0=null;try{W0=pfWorld(S,geo,o.id,{});}catch(e){return null;}
  const mk=lad=>{try{const nav=k.createWalkNav(geo.walk,geo.places,W0,o.baseMm,o.heightMm||0,geo.startFloor(o),40,lad),r=nav.query(g.pointer,typeof KT_WANT!=='undefined'?KT_WANT:null);return r?r.cost:null;}catch(e){return null;}};
  return{without:mk([]),withL:L.length?mk(L):null};}
-function pop(o,g,t){const sig=mkAll().length+':'+ladders().length+(S===SS()?'':'*');if(ppKey===g&&ppSig===sig){pp.style.display='block';return;}ppKey=g;ppSig=sig;pbox.innerHTML='';
+function pop(o,g,t){const sig=mkAll().length+':'+ladders().length;if(ppKey===g&&ppSig===sig){pp.style.display='block';return;}ppKey=g;ppSig=sig;pbox.innerHTML='';
  const mv=o.wounds<o.maxWounds/2?Math.max(4,o.move-2):o.move,LIM={reposition:mv,dash:3,charge:mv+2,fallBack:mv},k=K();
  let from=[o.pos.x,o.pos.y],horiz=0,lim=0;const legs=[];
  g.plan.steps.forEach(st=>{lim+=LIM[st.kind]||0;let p=from;for(const q of st.path){const L=Math.hypot(q[0]-p[0],q[1]-p[1]),c=Math.ceil(L-1e-9);legs.push(c);horiz+=c;p=q;}from=p;});
