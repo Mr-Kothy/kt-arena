@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=158;
+const KT_BUILD=159;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -4599,11 +4599,12 @@ window.__ui24={hl,G,TABS,team};
 }
 
 // RULES MENU (merged from the old demo-ui-26, 28 and 29): navigation of the rules, layout and scrollbars, operative cards in the rules.
+// Build 159: the titles of the sections of the missions tab changed in demo-ui-37 (one section per crit op / tac op, explanations, Joint Ops of Nemesis Operatives); the entries of the navigation below use the same titles. A title that ends with * matches by its beginning.
 
 // ---- block 1: navigation of the rules (old 26) ----
 {
 const SECTIONS=[
-{title:'Core rules',items:[['Průběh hry','flow'],['Akce','actions'],['Střelba a boj','combat'],['Klíčové pojmy','principles'],['Approved Ops','missions',['Approved Ops (PvP)','Iniciativa a karty*','Kill op a kill grade']],['Crit opy 2025','missions',['Crit opy 2025']],['Crit opy 2026','missions',['Crit opy 2026']],['Tac opy 2025','missions',['Tac opy 2025*']],['Tac opy 2026','missions',['Tac opy 2026*']],['Preliminary a Joint Ops','missions',['Crit op (Preliminary Ops)','Joint Ops (solo a co-op)']],['Vybavení','equip'],['Zbraně','weapons'],['Slovníček','gloss'],['Ovládání aplikace','ctl']]},
+{title:'Core rules',items:[['Průběh hry','flow'],['Akce','actions'],['Střelba a boj','combat'],['Klíčové pojmy','principles'],['Approved Ops','missions',['Approved Ops (PvP)','Kill op a kill grade','Approved Ops ·*']],['Crit opy 2025','missions',['Crit opy 2025*','Crit op 2025*']],['Crit opy 2026','missions',['Crit opy 2026*','Crit op 2026*']],['Tac opy 2025','missions',['Tac opy 2025*','Tac op 2025*']],['Tac opy 2026','missions',['Tac opy 2026*','Tac op 2026*']],['Preliminary a Joint Ops','missions',['Crit op (Preliminary Ops)','Joint Ops (solo a co-op)']],['Joint Ops: Nemesis','missions',['Joint Ops (Nemesis*','Joint Ops 0*']],['Vybavení','equip'],['Zbraně','weapons'],['Slovníček','gloss'],['Ovládání aplikace','ctl']]},
 {title:'Terén',items:[['Stůl a nasazení','volkus',['Stůl a nasazení']],['Pohyb a terén','volkus',['Pohyb a terén']],['Typy terénu','volkus',['Typy terénu']],['Volkus: stavby','volkus',['Stronghold','Large ruin a ostatní']],['Compound Siege','volkus',['Compound Siege (rozšíření)']],['Stav v aplikaci','volkus',['Stav v aplikaci']]]},
 {title:'Týmy',items:[['Sanctifiers','sanct'],['Canoptek Circle','canop']]}
 ];
@@ -4794,6 +4795,7 @@ if(D&&D.TAC){for(const t of D.TAC){if(t.n==='Blood Rites')t.s='tři obřadní ma
 }
 
 
+// APPROVED OPS (PvP): initiative with cards, secret tac op, primary op, scoring caps. Build 159: the PRIMARY OP is no longer chosen in the secret screen before the deployment; by the rules (Approved Ops, step 4) it is a REQUIRED STRATEGIC GAMBIT of the first turning point, so it is chosen in demo-ui-101 (hot seat: the player confirms who is at the device first).
 {
 const AO=window.__AO={on:false,pack:2025};
 const IMPL={'rout':{cap:2},'dominate':{cap:3},'martyrs':{cap:2},'secure-perimeter':{cap:2}};
@@ -4877,18 +4879,17 @@ return _fmt(e);};
 const _lw=locWhy;locWhy=function(w){if(String(w).indexOf('tac:')===0){const t=((window.__ui33&&window.__ui33.TAC)||[]).find(x=>slug(x.n)===w.slice(4));return'Tac op: '+(t?t.n:w.slice(4));}return _lw(w);};
 const ov=document.createElement('div');ov.id='aoq';document.body.appendChild(ov);
 const st=document.createElement('style');st.textContent='#aoq{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.78)}#aoq .oq-box{max-height:90vh;overflow:auto;width:min(720px,94vw);text-align:left}#aoq .aoo{display:block;width:100%;text-align:left;margin:0 0 6px;padding:8px 12px}#aoq .aoo small{display:block;font-family:var(--body);font-size:12px;text-transform:none;letter-spacing:0;color:var(--dim)}#aoq .aoo.on{background:var(--c,var(--acc));color:#0c0d0f}#aoq .aoo.on small{color:#222}#aoq .aoo:disabled{opacity:.4}#aoq .aorow{display:flex;gap:8px;margin-bottom:10px}#aoq .aorow button{flex:1}';document.head.appendChild(st);
-let selT=null,selP=null,lastStep=null;
+let selT=null,lastStep=null;
 function aoOverlay(){const a=typeof S!=='undefined'&&S&&S.ao,pk=a&&a.pick;if(!pk||mode!=='game'||PG||!inGame){ov.style.display='none';return;}
-const p=pk.step;if(lastStep!==p+pk.pass){lastStep=p+pk.pass;selT=null;selP=null;}
+const p=pk.step;if(lastStep!==p+pk.pass){lastStep=p+pk.pass;selT=null;}
 ov.style.display='flex';ov.innerHTML='';const box=E('div','oq-box');box.style.setProperty('--c',(OWN[p]||{}).c||'#888');ov.appendChild(box);
 if(pk.pass){box.appendChild(E('div','oq-h','Hráč '+p));box.appendChild(E('div','oq-s',teamName(p)+' · '+T2('předej zařízení tomuto hráči','hand the device to this player')));const b=btn(T2('Jsem hráč '+p+' – pokračovat','I am player '+p+' – continue'),()=>{pk.pass=false;render();},'pri');b.className+=' oq-b';box.appendChild(b);return;}
 box.appendChild(E('div','oq-h',T2('Tajná volba · hráč ','Secret choice · player ')+p));box.appendChild(E('div','oq-s',teamName(p)+' · Approved Ops '+a.pack));
-box.appendChild(E('div','oq-q',T2('1. Tac op','1. Tac op')));
+box.appendChild(E('div','oq-q',T2('Tac op','Tac op')));
 const ops=tacList(S,p);if(!ops.length)box.appendChild(E('p','hint',T2('Pro tento tým nejsou v balíčku žádné tac opy.','No tac ops for this team in this pack.')));
 for(const t of ops){const b=btn(t.n+' · '+t.arch+(t.ok?'':T2(' (zatím neimplementováno)',' (not implemented yet)')),()=>{selT=t.id;aoOverlay();},selT===t.id?'on':'');b.className+=' aoo'+(selT===t.id?' on':'');b.appendChild(E('small','',t.s));b.disabled=!t.ok;box.appendChild(b);}
-box.appendChild(E('div','oq-q',T2('2. Primary op (z ní získáš na konci navíc polovinu VP)','2. Primary op (you score half of its VP again at the end)')));
-const row=E('div','aorow');for(const k of['crit','kill','tac']){const b=btn(OPN[k],()=>{selP=k;aoOverlay();},selP===k?'on':'');b.className+=selP===k?' on':'';row.appendChild(b);}box.appendChild(row);
-const ok=btn(T2('Potvrdit a skrýt','Confirm and hide'),()=>{a.tac[p]={id:selT,revealed:false,tpPts:0};a.primary[p]=selP;const nxt=S.order[S.order.indexOf(p)+1];if(nxt)a.pick={step:nxt,pass:true};else delete a.pick;render();},'pri');ok.disabled=!(selT&&selP);if(ok.disabled)ok.style.opacity=.4;box.appendChild(ok);}
+box.appendChild(E('p','hint',T2('Primary op (crit, kill nebo tac) vyberete později: podle pravidel je to povinný strategický gambit v 1. turning pointu.','The primary op (crit, kill or tac) is chosen later: by the rules it is a required strategic gambit of the first turning point.')));
+const ok=btn(T2('Potvrdit a skrýt','Confirm and hide'),()=>{a.tac[p]={id:selT,revealed:false,tpPts:0};const nxt=S.order[S.order.indexOf(p)+1];if(nxt)a.pick={step:nxt,pass:true};else delete a.pick;render();},'pri');ok.disabled=!selT;if(ok.disabled)ok.style.opacity=.4;box.appendChild(ok);}
 const _r35=render;render=function(){_r35();try{aoOverlay();}catch(e){}};
 function aoIniPanel(add,h,L){const I=S.ao.ini;h(T2('Iniciativa · TP ','Initiative · TP ')+I.tp);
 for(const p of S.order){const d=E('div','hint');d.style.color=(OWN[p]||{}).c;d.textContent=p+' ('+teamName(p)+'): '+T2('hod ','roll ')+I.base[p]+(I.res[p]!==I.base[p]?' → '+I.res[p]:'');const hd=(S.ao.hand[p]||[]).map(c=>c.id==='reroll'?'Re-roll':'±'+c.id).join(', ');d.textContent+=' · '+T2('karty: ','cards: ')+(hd||'—');add(d);}
@@ -8623,5 +8624,46 @@ if(isT){
   cx.restore();}catch(e){}};
 }
 }
+
+// BUILD 159: THE START OF AN APPROVED OPS GAME BY THE RULES + SMALL MENU REPAIRS. Loaded after everything else (demo-ui-35 / 36 / 38 / 39 and the pregame of demo-ui-2).
+// 1) CRIT OP IN THE PREGAME. The pregame of the engine (pregame.js, step 'crit') rolls a D3, so in Approved Ops the players saw one of the three Preliminary crit ops ("Crit op: Loot") while choosing operatives and equipment, and demo-ui-39 then drew another one of nine when the game started. By the rules (Approved Ops, step 1) ONE shared crit op is determined before the selection of operatives.
+//    pgAct is wrapped here: in Approved Ops the step 'rollCrit' gives 1..9 (two D6 from the seed of the pregame, (a-1)*6+(b-1) modulo 9, the same as in demo-ui-39), the names for 4..9 come from the chosen pack (window.__ao39.CRIT / NAME) and are put into LOCA as crit.4..crit.9, and launchGame keeps the crit op of the pregame (cmInit is run again for it).
+// 2) PRIMARY OP = A REQUIRED STRATEGIC GAMBIT OF THE FIRST TURNING POINT (demo-ui-35 no longer asks for it before the deployment). In turning point 1 a player who has not chosen yet cannot pass the gambits; the panel offers Crit op / Kill op / Tac op after "I am player X" (hot seat). The choice is secret (the log says only that it was made); the action is type 'aoGambit', kind 'primary', target crit|kill|tac, and it ends the turn of the gambit like useGambit.
+// 3) EMPTY BUTTONS. A button of the main menu (#mnav) or a card of the hot seat / solo menu (.mcards) with no text is hidden every 0.5 s (the class kt-empty); the button reappears when its text is filled in later (language load). Which button was empty in build 158 is not known: this hides any.
+(()=>{
+const css=document.createElement('style');css.textContent='.kt-empty{display:none!important}';document.head.appendChild(css);
+const sweep=()=>{try{for(const b of document.querySelectorAll('#mnav button,.mcards .mcard')){const empty=!b.textContent.trim()&&!b.querySelector('img,svg');b.classList.toggle('kt-empty',empty);}}catch(e){}};
+sweep();setInterval(sweep,500);
+const K=window.__ao39;
+if(K&&typeof pgAct==='function'){
+ const setNames=pack=>{const m=K.CRIT[pack]||K.CRIT[2025];for(let n=4;n<=9;n++){const nm=K.NAME[m[n]];if(!nm)continue;for(const lg of['cs','en']){LOCA[lg]=LOCA[lg]||{};LOCA[lg]['crit.'+n]=nm;}}};
+ const _pg=pgAct;pgAct=function(pg,a,ctx){const r=_pg(pg,a,ctx);
+  try{if(a&&a.type==='rollCrit'&&window.__AO&&window.__AO.on){const rng=createRng(pg.rng),x=rng.d6(),y=rng.d6();r.crit=((x-1)*6+(y-1))%9+1;r.rng=rng.state;setNames(window.__AO.pack);}}catch(e){}
+  return r;};
+ const _l=launchGame;launchGame=function(){const want=(window.__AO&&window.__AO.on&&typeof PG!=='undefined'&&PG)?PG.crit:null;_l();
+  try{if(want&&S&&S.ao&&S.mission){S.mission.critOp=want;S.ao.cm=null;K.cmInit(S);S.ao.critDone=true;const k=K.CRIT[S.ao.pack]&&K.CRIT[S.ao.pack][want],name=k?K.NAME[k]:({1:'Secure',2:'Loot',3:'Transmission'})[want]||String(want);
+   for(const e of log)if(e.t==='aoCrit'){e.n=want;e.name=name;}render();}}catch(e){}};
+}
+// ---- primary op as the required gambit of the first turning point ----
+const PN={crit:'Crit op',kill:'Kill op',tac:'Tac op'};
+const _la=legalActions;legalActions=function(s,geo){const base=_la(s,geo);
+ try{if(!s||!s.ao||!s.ao.tac||s.ao.ini||s.ao.sel||s.ao.plc||s.ao.ch||s.phase!=='strategy'||s.tp!==1)return base;
+  const pg=base.find(a=>a.type==='passGambit');if(!pg)return base;const p=pg.player;if(s.ao.primary&&s.ao.primary[p])return base;
+  const out=base.filter(a=>a.type!=='passGambit');for(const k of['crit','kill','tac'])out.push({type:'aoGambit',player:p,kind:'primary',target:k});return out;}catch(e){return base;}};
+const _aa=applyAction;applyAction=function(state,action,geo){
+ if(action&&action.type==='aoGambit'&&action.kind==='primary'){if(!legalActions(state,geo).some(a=>a.type==='aoGambit'&&a.kind==='primary'&&a.player===action.player&&a.target===action.target))throw new Error('illegal action: primary op');
+  const s=structuredClone(state);s.ao.primary=s.ao.primary||{};s.ao.primary[action.player]=action.target;s.passes=0;if(!s.rally)s.turn=nextP(s,s.turn);
+  return{state:s,events:[{t:'aoGambit',player:action.player,kind:'primary'}]};}
+ return _aa(state,action,geo);};
+const _fmt=fmt;fmt=function(e){if(e&&e.t==='aoGambit'&&e.kind==='primary')return'Hráč '+e.player+' tajně vybral primary op';return _fmt(e);};
+let ack=null;
+const _gp=gambitPanel;gambitPanel=function(add,h,L){const pr=L.filter(a=>a.type==='aoGambit'&&a.kind==='primary');
+ if(!pr.length||!S.ao||S.ao.ini){_gp(add,h,L);return;}
+ _gp(add,h,L.filter(a=>!(a.type==='aoGambit'&&a.kind==='primary')));
+ const p=pr[0].player,key=p+':'+Object.keys(S.ao.primary||{}).length;
+ add(E('p','hint',T2('Hráč '+p+': povinný strategický gambit v 1. TP. Tajně vyber svůj primary op; z něj na konci získáš navíc polovinu VP.','Player '+p+': required strategic gambit of the 1st turning point. Choose your primary op in secret; at the end you score half of its VP again.')));
+ if(ack!==key){add(btn(T2('Jsem hráč '+p+' – zobrazit volbu','I am player '+p+' – show the choice'),()=>{ack=key;render();},'pri'));return;}
+ for(const a of pr)add(btn(PN[a.target],()=>{ack=null;doApply(a);},''));};
+})();
 
 </script></html>
