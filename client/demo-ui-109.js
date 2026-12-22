@@ -1,34 +1,16 @@
-// BUILD 170/172/176/177. THREE THINGS ABOUT A SHOT.
-// 1) STEP BAR AND "PASS" FOR THE REACTIONS OF A SHOT. The engine asks for a reaction in up to four windows of one shot (game.js, r.window): target (redirect), attack (re-roll of attack dice), defence (re-roll of defence dice), damage. Each is a separate decision of a player and stays so (the rules need them in this order).
-//    reactPanel (demo-ui-2) is wrapped: after the first element (the banner) a bar with the four steps is added (the current one lit, the done ones ticked) and at the end a button "Pass – skip the rest of this shot" that passes all remaining windows of the same player in this shot at once.
-//    Build 172: both are added through the `add` function that reactPanel gets, so they appear wherever the panel is drawn: in the panel "Akce" or (the default, demo-ui-110) inside the dice window #shotWin.
-// 2) SHOT ANIMATION WITH A FOCUSED CAMERA (build 177: BOLDER). When a shot is resolved (event 'shoot' reaches absorb of demo-ui-5) the camera glides to the middle between the shooter and the target and zooms so that both are in view; then (3 s in all):
+// BUILD 170/172/176/177/178. TWO THINGS ABOUT A SHOT (build 178: the step bar and the "Pass" button of the reaction windows are gone, the shot window is demo-ui-110).
+// 1) SHOT ANIMATION WITH A FOCUSED CAMERA (build 177: BOLDER). When a shot is resolved (event 'shoot' reaches absorb of demo-ui-5) the camera glides to the middle between the shooter and the target and zooms so that both are in view; then (3 s in all):
 //    a bright muzzle flash at the shooter, three glowing tracers in a row (width 7 px, white core, glow in the colour of the shooter), a flash disc and two expanding rings at the target (red when it was hurt, grey when not), sparks when there is damage and a big number (44 px, with a thick outline) that rises above the target: "-n", "bez zraneni" or "VYRAZEN". A thin dashed line between both stays for about 2 s.
 //    An identical event handled within 2.5 s is ignored. The ids of the event are read as attacker / attackerId / operativeId and target / targetId; an exception is reported by the red error box of demo-ui-90 (window.__ktReport).
-// 3) THE TARGET POPUPS (#infoLayer of demo-ui-105, the cards of valid targets and the reasons) are hidden as soon as a target is PICKED (build 177): doApply of an action with a target or of a shoot / fight sets body.tgtDone; it stays for as long as a reaction window (s.react) exists and for 3.5 s after the last such step (a check every 500 ms) and also during the animation (body.shotFx).
+// 2) THE TARGET POPUPS (#infoLayer of demo-ui-105, the cards of valid targets and the reasons) are hidden as soon as a target is PICKED (build 177): doApply of an action with a target or of a shoot / fight sets body.tgtDone; it stays for as long as a reaction window (s.react) exists and for 3.5 s after the last such step (a check every 500 ms) and also during the animation (body.shotFx).
 (()=>{
 const rep=(t,e)=>{try{window.__ktReport&&window.__ktReport(t,e);}catch(x){}};
 const css=document.createElement('style');
-css.textContent='.rxsteps{display:flex;gap:4px;margin:0 0 8px}.rxsteps span{flex:1;text-align:center;padding:3px 4px;font-family:var(--hd);font-size:13px;letter-spacing:.08em;text-transform:uppercase;border:1px solid var(--line);color:var(--dim);background:rgba(255,255,255,.03)}'
-+'.rxsteps span.on{color:#0c0d0f;background:var(--acc);border-color:var(--acc)}.rxsteps span.dn{color:#9ad37a;border-color:#3d5a3d}'
-+'body.shotFx #infoLayer,body.tgtDone #infoLayer{display:none!important}';
+css.textContent='body.shotFx #infoLayer,body.tgtDone #infoLayer{display:none!important}';
 document.head.appendChild(css);
-
-// ---- 1) step bar and pass ----
-const WIN=[['target',T2('V\u00fdb\u011br c\u00edle','Target')],['attack',T2('\u00datok','Attack')],['defence',T2('Obrana','Defence')],['damage',T2('Zran\u011bn\u00ed','Damage')]];
-const _rp=reactPanel;reactPanel=function(add,h,L){let bar=null,pass=null;
- try{const r=S.react;if(r&&r.kind==='shoot'){const cur=WIN.findIndex(w=>w[0]===r.window);bar=E('div','rxsteps');WIN.forEach((w,i)=>{bar.appendChild(E('span',i===cur?'on':(i<cur?'dn':''),(i<cur?'\u2713 ':'')+w[1]));});
-  const p=r.player,att=r.attackerId;pass=btn(T2('Nereagovat \u2013 p\u0159esko\u010dit zbytek st\u0159elby','Pass \u2013 skip the rest of this shot'),()=>{let g=0;try{rxSel=[];}catch(e){}
-   while(S.react&&S.react.kind==='shoot'&&S.react.player===p&&S.react.attackerId===att&&g++<8)doApply({type:'passReaction',player:p});},'ghost');}}catch(e){bar=null;pass=null;}
- let n=0;const add2=x=>{add(x);if(++n===1&&bar)add(bar);};
- const res=_rp(add2,h,L);if(pass)add(pass);return res;};
-
-// ---- 3) popups of the targets hidden once the target is picked ----
 let pickT=0;
 const _da=doApply;doApply=function(a){try{if(a&&(a.target||a.kind==='shoot'||a.kind==='fight')){pickT=Date.now();document.body.classList.add('tgtDone');}}catch(e){}return _da.apply(this,arguments);};
 setInterval(()=>{try{const b=document.body;if(typeof S!=='undefined'&&S&&S.react)pickT=Date.now();if(b.classList.contains('tgtDone')&&Date.now()-pickT>3500)b.classList.remove('tgtDone');}catch(e){}},500);
-
-// ---- 2) shot animation ----
 const FX=[],seen=new Map();let camTw=null,offT=0;
 function focus(a,b){try{const mx=(a.pos.x+b.pos.x)/2,my=(a.pos.y+b.pos.y)/2,d=Math.hypot(a.pos.x-b.pos.x,a.pos.y-b.pos.y),from=CAM.T.slice(),fd=CAM.dist,td=Math.min(60,Math.max(11,d*1.5+9)),t0=performance.now();camTw=t0;
   const step=now=>{if(camTw!==t0)return;const k=Math.min(1,(now-t0)/650),e=k<0.5?2*k*k:1-Math.pow(-2*k+2,2)/2;CAM.T=[from[0]+(mx-from[0])*e,from[1]+(my-from[1])*e,from[2]+(0-from[2])*e];CAM.dist=fd+(td-fd)*e;dirty=true;if(k<1)requestAnimationFrame(step);};requestAnimationFrame(step);}catch(e){rep('ui-109 focus',e);}}
