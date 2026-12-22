@@ -17,24 +17,31 @@ if(roster.filter(e=>has(e,'brazier of holy fire')).length>1)out.push({kind:'limi
 if(roster.filter(e=>has(e,'transdimensional isolator')).length>1)out.push({kind:'limit',id:'isolator'});
 for(const l of s.weaponLimits||[])if(roster.filter(e=>has(e,l.w)).length>l.max)out.push({kind:'limit',id:l.id});
 return out;}
-export function autoRoster(team){const s=team.selection,r=s.fixed.map(type=>({type}));
+// build 167: weapons. Every operative uses ONE melee and at most ONE ranged weapon (profiles of one weapon, written "name (profile)", count as one weapon). The weapon is the one in roster entry e.w = {ranged:'Name', melee:'Name'} (names without the profile);
+// when the entry has no choice, the first weapon of that type in the datacard is used. weaponChoices() lists what an entry can choose from (after the roster option); autoRoster(team, rnd) with a random function chooses at random (the quick start).
+const wBase=n=>String(n).replace(/\s*\(([^)]*)\)\s*$/,'');
+const wOptionFilter=(team,e,d)=>{const opts=optionsOf(team,e.type),keep=opts&&opts[e.option]?opts[e.option]:null;return keep?d.weapons.filter(w=>keep.some(k=>w.name.toLowerCase().startsWith(k))):d.weapons;};
+export function weaponChoices(team,e){const d=team.operatives.find(o=>o.id===e.type),out={ranged:[],melee:[]};if(!d)return out;for(const w of wOptionFilter(team,e,d)){const b=wBase(w.name),a=out[w.type];if(a&&!a.includes(b))a.push(b);}return out;}
+export function oneOfEachType(ws,pref){const chosen={};for(const w of ws){if(chosen[w.type]===undefined)chosen[w.type]=wBase(w.name);}
+if(pref)for(const t of Object.keys(chosen)){if(pref[t]&&ws.some(w=>w.type===t&&wBase(w.name)===pref[t]))chosen[t]=pref[t];}
+return ws.filter(w=>wBase(w.name)===chosen[w.type]);}
+export function autoRoster(team,rnd){const s=team.selection,r=s.fixed.map(type=>({type}));
 if(s.counts)for(const[t,n]of Object.entries(s.counts))for(let i=0;i<n;i++)r.push({type:t,option:optionsOf(team,t)?0:undefined});
 if(s.pick){const out=[];for(const t of s.pick.from){const g=groupsOf(team,t);if(g)g.forEach(arr=>out.push({type:t,option:arr[0]}));else out.push({type:t,option:optionsOf(team,t)?0:undefined});}
 // teams that may field one type several times (pick.exceptions) and have too few distinct types: add copies, cycling through the options
 for(const[t,mx]of Object.entries(s.pick.exceptions||{})){const o=optionsOf(team,t);for(let k=1;k<mx&&out.length<s.pick.count;k++)out.push({type:t,option:o?k%o.length:undefined});}
 for(const e of out.slice(0,s.pick.count))r.push(e);}
-return r.map(e=>e.option===undefined?{type:e.type}:e);}
+const res=r.map(e=>e.option===undefined?{type:e.type}:e);
+if(typeof rnd==='function')for(const e of res){const ch=weaponChoices(team,e),w={};for(const t of['ranged','melee'])if(ch[t].length>1)w[t]=ch[t][Math.floor(rnd()*ch[t].length)];if(Object.keys(w).length)e.w=w;}
+return res;}
 export function validateEquipment(team,picks){const out=[],allowed=[...EQUIP_UNIVERSAL.map(e=>e.id),...(team.equipment||[])],seen=new Set();
 if(picks.length>MAX_EQUIP)out.push({kind:'tooMany'});
 for(const p of picks){if(!allowed.includes(p.id))out.push({kind:'notAllowed',id:p.id});if(seen.has(p.id))out.push({kind:'dup',id:p.id});seen.add(p.id);
 const def=EQUIP_UNIVERSAL.find(e=>e.id===p.id);if(def&&def.sub){const sub=p.sub||[];if(sub.length!==def.sub.n||sub.some(x=>!def.sub.opts.includes(x)))out.push({kind:'sub',id:p.id});}}
 return out;}
 const PG_PREFIX=/^(Sanctifier|Canoptek Macrocyte|Canoptek|Battleclade) /;
-// build 166: every operative keeps ONE melee and at most ONE ranged weapon (the first of each type in the order of the datacard, after the choice of the roster option). The profiles of one weapon, written "name (profile)", count as one weapon and stay together.
-const wBase=n=>String(n).replace(/\s*\(([^)]*)\)\s*$/,'');
-export function oneOfEachType(ws){const first={},out=[];for(const w of ws){const b=wBase(w.name);if(first[w.type]===undefined){first[w.type]=b;out.push(w);}else if(first[w.type]===b)out.push(w);}return out;}
-export function buildOperatives(team,roster,owner){const out=[];roster.forEach((e,i)=>{const d=team.operatives.find(o=>o.id===e.type);const opts=optionsOf(team,e.type),keep=opts&&opts[e.option]?opts[e.option]:null;
-const weapons=oneOfEachType((keep?d.weapons.filter(w=>keep.some(k=>w.name.toLowerCase().startsWith(k))):d.weapons).map(w=>({...w,wr:[...(w.wr||[])]})));
+export function buildOperatives(team,roster,owner){const out=[];roster.forEach((e,i)=>{const d=team.operatives.find(o=>o.id===e.type);
+const weapons=oneOfEachType(wOptionFilter(team,e,d).map(w=>({...w,wr:[...(w.wr||[])]})),e.w);
 out.push({id:owner+i,owner,typeId:d.id,name:d.name.replace(PG_PREFIX,''),apl:d.apl,move:d.move,save:d.save,wounds:d.wounds,baseMm:d.baseMm,keywords:d.keywords,weapons,pos:{x:-10,y:-10}});});return out;}
 const PG_ORDER=['teams','roll','decide','objectives','crit','zone','roster','revealRoster','equip','revealEquip','ready'];
 export function createPregame({seed=1,mode='pvp',fixedMarkers=null,teams={}}){const solo=mode==='joint';
