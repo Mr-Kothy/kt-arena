@@ -1,1 +1,0 @@
-// REMOVED in build 131. This file held the old rule that let a ladder stand at the edges painted in the editor in build 111 (VOLKUS_NOTES) and the old snapping. The placing of ladders is now only in demo-ui-93.js, based on the ladder spots exported from the tool "Pieces".
