@@ -1,32 +1,45 @@
-// BUILD 189. TOKEN MODELS: a third editor next to the terrain models and the operative models (Menu > Settings > Token models).
-// Every token of the game has a SHAPE: trapezoid (like the official Engage / Conceal tokens) or circle. Both are 12 mm wide by default (the width of each shape can be changed). The trapezoid has a taper (short side / long side) and a height (as a part of the width); the preview shows the token as a small solid with a thickness.
-// Defaults: Engage and Conceal = trapezoid, all other tokens = circle. The choice is stored in localStorage (kt-arena-tokenmodels-v1) and can be exported / imported as JSON.
-// In the game demo-ui-18 draws the tokens around the operatives with window.__tkDraw (this file) when the switch "Use token models in the game" is on (default); otherwise (or when it returns null) the old round discs are drawn.
-// Only the first 7 tokens are drawn in the game today (Engage, Conceal, Blaze, Doused, Reduced APL, Orator, Injured); the other tokens of the teams (Obelisk Node, Miracle ...) have a shape ready for the time they are used.
+// BUILD 190. TOKEN MODELS (editor next to the terrain and operative models: Menu > Settings > Token models), second version.
+// Every token of the game has a SHAPE: the official ROUNDED TRAPEZOID of the Engage / Conceal tokens - a cut-out of a donut (a ring segment: a convex outer arc, a concave inner arc, two straight sides) - or a CIRCLE. Both are 12 mm wide by default (the width of each shape can be changed). The ring segment has a span (the angle of the cut) and an inner radius (as a part of the outer one).
+// The tokens are divided by factions: General, Sanctifiers, Canoptek Circle, Battleclade, Vespid Stingwings, XV26 Stealth Battlesuits, Equipment. A dot marks the tokens that demo-ui-18 draws in the game today (Engage, Conceal, Injured, Reduced APL, Blaze, Doused, Orator).
+// Defaults: Engage and Conceal = ring segment, all other tokens = circle. Stored in localStorage (kt-arena-tokenmodels-v2); export / import as JSON.
+// The shot window #sd (demo-ui-110) is drawn 20 percent smaller (zoom .8).
 (()=>{
 const rep=(t,e)=>{try{window.__ktReport&&window.__ktReport(t,e);}catch(x){}};
-const KEY='kt-arena-tokenmodels-v1',TZ=16;
-const SL=[['engage','Engage (příkaz)','Engage (order)',1,'trap'],['conceal','Conceal (příkaz)','Conceal (order)',1,'trap'],['blaze','Blaze','Blaze',1],['doused','Doused','Doused',1],['stun','Snížené APL (Stun)','Reduced APL (Stun)',1],['orator','Orator','Orator',1],['injured','Injured','Injured',1],
-['commanding-declamation','Commanding Declamation','Commanding Declamation',0],['burning-hands','Burning Hands','Burning Hands',0],['holy-light','Holy Light','Holy Light',0],['miracle','Miracle','Miracle',0],['wreathe-in-fire','Wreathe in Fire','Wreathe in Fire',0],['imperial-cult-devotion','Imperial Cult Devotion','Imperial Cult Devotion',0],['purity-seals','Purity Seals','Purity Seals',0],['imperial-cult-symbols','Imperial Cult Symbols','Imperial Cult Symbols',0],['sanctification-orbs','Sanctification Orbs','Sanctification Orbs',0],
-['obelisk-node','Obelisk Node','Obelisk Node',0],['matrix-manipulator','Matrix Manipulator','Matrix Manipulator',0],['phase-shifter','Phase Shifter','Phase Shifter',0],['molecular-breach','Molecular Breach','Molecular Breach',0],['awakened-obelisk-node','Awakened Obelisk Node','Awakened Obelisk Node',0],['reanimate','Reanimate','Reanimate',0]];
-const D={shapes:{},wTrap:12,wCirc:12,taper:0.72,hr:0.78,th:1.6,on:true};
+const KEY='kt-arena-tokenmodels-v2',TZ=16;
+try{const st=document.createElement('style');st.textContent='#sd{zoom:.8}';document.head.appendChild(st);}catch(e){}
+const G=[
+{id:'all',cs:'Obecné (všechny týmy)',en:'General (all teams)',items:[['engage','Engage (příkaz)','Engage (order)',1,'trap'],['conceal','Conceal (příkaz)','Conceal (order)',1,'trap'],['injured','Injured','Injured',1],['stun','Snížené APL (Stun)','Reduced APL (Stun)',1]]},
+{id:'sanct',cs:'Sanctifiers',en:'Sanctifiers',items:[['blaze','Blaze','Blaze',1],['doused','Doused','Doused',1],['orator','Orator','Orator',1],['commanding-declamation','Commanding Declamation','Commanding Declamation',0],['burning-hands','Burning Hands','Burning Hands',0],['holy-light','Holy Light','Holy Light',0],['miracle','Miracle','Miracle',0],['wreathe-in-fire','Wreathe in Fire','Wreathe in Fire',0],['imperial-cult-devotion','Imperial Cult Devotion','Imperial Cult Devotion',0],['purity-seals','Purity Seals','Purity Seals',0],['imperial-cult-symbols','Imperial Cult Symbols','Imperial Cult Symbols',0],['sanctification-orbs','Sanctification Orbs','Sanctification Orbs',0]]},
+{id:'canop',cs:'Canoptek Circle',en:'Canoptek Circle',items:[['obelisk-node','Obelisk Node','Obelisk Node',0],['awakened-obelisk-node','Awakened Obelisk Node','Awakened Obelisk Node',0],['matrix-manipulator','Matrix Manipulator','Matrix Manipulator',0],['phase-shifter','Phase Shifter','Phase Shifter',0],['molecular-breach','Molecular Breach','Molecular Breach',0],['reanimate','Reanimate','Reanimate',0]]},
+{id:'bclade',cs:'Battleclade',en:'Battleclade',items:[['omniscanner','Omniscanner','Omniscanner',0],['prioritised-acquisition','Prioritised Acquisition','Prioritised Acquisition',0],['gaze-of-the-omnissiah','Gaze of the Omnissiah','Gaze of the Omnissiah',0],['mechanosuture-array','Mechanosuture Array','Mechanosuture Array',0],['network-counteract','Network Counteract','Network Counteract',0],['breach','Breach','Breach',0]]},
+{id:'vesp',cs:'Vespid Stingwings',en:'Vespid Stingwings',items:[['communion-point','Communion (body)','Communion points',0]]},
+{id:'xv26',cs:'XV26 Stealth Battlesuits',en:'XV26 Stealth Battlesuits',items:[['markerlight','Markerlight','Markerlight',0],['ambush','Ambush marker','Ambush marker',0]]},
+{id:'equip',cs:'Vybavení',en:'Equipment',items:[['eq-ammo','Ammo Cache','Ammo Cache',0],['eq-comms','Comms Device','Comms Device',0],['eq-mine','Mine','Mine',0],['eq-smoke','Smoke grenade','Smoke grenade',0],['eq-stun','Stun grenade','Stun grenade',0],['eq-frag','Frag grenade','Frag grenade',0],['eq-krak','Krak grenade','Krak grenade',0]]}];
+const SL=G.flatMap(g=>g.items);
+const D={shapes:{},wTrap:12,wCirc:12,span:70,inner:0.5,th:1.6,on:true};
 function load(){let j=null;try{j=JSON.parse(localStorage.getItem(KEY));}catch(e){}const t=JSON.parse(JSON.stringify(D));
  if(j&&typeof j==='object'){if(j.shapes&&typeof j.shapes==='object')for(const k of Object.keys(j.shapes))if(j.shapes[k]==='trap'||j.shapes[k]==='circle')t.shapes[k]=j.shapes[k];
-  for(const k of['wTrap','wCirc','taper','hr','th'])if(Number.isFinite(j[k]))t[k]=j[k];if(typeof j.on==='boolean')t.on=j.on;}return t;}
+  for(const k of['wTrap','wCirc','span','inner','th'])if(Number.isFinite(j[k]))t[k]=j[k];if(typeof j.on==='boolean')t.on=j.on;}return t;}
 let TK=load(),tkMode=false,tkSel='engage',tkReady=true,tkMsg='';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(TK));}catch(e){}};
 const defShape=id=>{const s=SL.find(x=>x[0]===id);return(s&&s[4])||'circle';};
 const shapeOf=id=>TK.shapes[id]||defShape(id);
 const wOf=sh=>sh==='trap'?TK.wTrap:TK.wCirc;
 const nameOf=id=>{const s=SL.find(x=>x[0]===id);return s?T2(s[1],s[2]):id;};
-const shapeName=sh=>sh==='trap'?T2('lichoběžník','trapezoid'):T2('kruh','circle');
-function poly(sh,n){if(sh==='circle'){const a=[],m=n||40;for(let i=0;i<m;i++){const t=i/m*Math.PI*2;a.push([Math.cos(t),Math.sin(t)]);}return a;}const hh=TK.hr,tp=TK.taper;return[[-1,hh],[1,hh],[tp,-hh],[-tp,-hh]];}
+const shapeName=sh=>sh==='trap'?T2('zaoblený lichoběžník','rounded trapezoid'):T2('kruh','circle');
+function poly(sh,n){const m0=n||40;
+ if(sh==='circle'){const a=[];for(let i=0;i<m0;i++){const t=i/m0*Math.PI*2;a.push([Math.cos(t),Math.sin(t)]);}return a;}
+ const al=Math.min(75,Math.max(20,TK.span/2))*Math.PI/180,R=1/Math.sin(al),r=R*Math.min(0.9,Math.max(0.1,TK.inner)),m=Math.max(6,Math.round(m0/2)),pts=[];
+ for(let i=0;i<=m;i++){const t=-al+2*al*i/m;pts.push([R*Math.sin(t),R*Math.cos(t)]);}
+ for(let i=m;i>=0;i--){const t=-al+2*al*i/m;pts.push([r*Math.sin(t),r*Math.cos(t)]);}
+ const y0=(R+r*Math.cos(al))/2;return pts.map(q=>[q[0],q[1]-y0]);}
+function heightUnits(){const al=Math.min(75,Math.max(20,TK.span/2))*Math.PI/180,R=1/Math.sin(al),r=R*Math.min(0.9,Math.max(0.1,TK.inner));return R-r*Math.cos(al);}
 function pathOf(c,sh){const p=poly(sh,40);c.beginPath();p.forEach((q,i)=>i?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.closePath();}
 const hexRgb=h=>{const n=parseInt(String(h).slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255];};
 function colsOf(k,ready){const U=window.__ui18||{},ord=k==='engage'||k==='conceal',p=ord?(U.PAL||{})[k]:U.BONE;if(!p)return{fill:'#c4a690',ring:'#6e4a3a',ink:'#2a221d'};const r=ord?ready:true;return{fill:r?p.fill:p.dfill,ring:r?p.ring:p.dring,ink:r?p.ink:p.dink};}
 function artOrGlyph(c,k,sh,cl,ready){const U=window.__ui18||{},art=window.KT_TOKART;c.save();pathOf(c,sh);c.clip();
- if(art&&art.has(k)){art.draw(c,k,true);if(!ready){c.globalAlpha=0.5;c.fillStyle='#14161a';c.fillRect(-1.3,-1.3,2.6,2.6);}}
- else if(U.glyph){const gs=sh==='trap'?0.72:0.9;c.scale(gs,gs);U.glyph(k,cl.ink);}
+ if(art&&art.has(k)){art.draw(c,k,true);if(!ready){c.globalAlpha=0.5;c.fillStyle='#14161a';c.fillRect(-1.6,-1.6,3.2,3.2);}}
+ else if(U.glyph){const gs=sh==='trap'?0.5:0.9;c.scale(gs,gs);U.glyph(k,cl.ink);}
  c.restore();}
 
 // ---- in the game (called by demo-ui-18) ----
@@ -46,7 +59,7 @@ function paintTk(){const B=basis();studioFill();zb.fill(0);if(B.eye[2]>-0.32)pri
  prism(pts,0,thk,hexRgb(cl.fill),B);cx.putImageData(img,0,0);
  const zt=thk+0.004,c=proj([15,11,zt],B),px=proj([15+half,11,zt],B),py=proj([15,11+half,zt],B);
  cx.save();cx.transform(px[0]-c[0],px[1]-c[1],py[0]-c[0],py[1]-c[1],c[0],c[1]);artOrGlyph(cx,tkSel,sh,cl,tkReady);pathOf(cx,sh);cx.strokeStyle=cl.ring;cx.lineWidth=0.08;cx.lineJoin='round';cx.stroke();cx.restore();
- const w=wOf(sh),hmm=sh==='trap'?w*TK.hr:w;
+ const w=wOf(sh),hmm=sh==='trap'?w/2*heightUnits():w;
  cx.save();cx.fillStyle='#fff';cx.font='bold 14px sans-serif';cx.textAlign='left';cx.fillText(nameOf(tkSel)+' · '+shapeName(sh),60,86);cx.font='12px sans-serif';
  cx.fillText(T2('šířka ','width ')+w.toFixed(1)+' mm · '+T2('výška ','height ')+hmm.toFixed(1)+' mm · '+T2('tloušťka ','thickness ')+TK.th.toFixed(1)+' mm',60,104);cx.restore();}
 const _pt=paint;paint=function(now){if(mode==='models'&&tkMode){try{paintTk();}catch(e){rep('ui-117 paint',e);}return;}_pt(now);};
@@ -55,11 +68,8 @@ function numField(add,label,get,set,mn,mx,st){const w=E('div',''),i=document.cre
 function slider(add,label,get,set,mn,mx,st,fmt2){const w=E('div',''),sp=E('span','',label+' '),i=document.createElement('input'),v=E('span','',' '+fmt2(get()));i.type='range';i.min=mn;i.max=mx;i.step=st;i.value=get();i.style.width='55%';
  i.oninput=()=>{set(+i.value);v.textContent=' '+fmt2(get());dirty=true;};i.onchange=()=>{save();render();};w.appendChild(sp);w.appendChild(i);w.appendChild(v);add(w);}
 function renderTk(P,add,h){h(T2('Modely tokenů','Token models'));
- add(E('p','hint',T2('Každému tokenu ve hře přiřaď tvar: lichoběžník (jako oficiální tokeny Engage a Conceal) nebo kruh. Šířka obou tvarů je 12 mm. Vybraný token vidíš vpravo, táhnutím otáčíš pohled.','Assign a shape to every token in the game: trapezoid (like the official Engage and Conceal tokens) or circle. Both are 12 mm wide. The selected token is shown on the right; drag to rotate the view.')));
- h(T2('Tokeny ve hře dnes','Tokens drawn in the game today'));
- for(const s of SL.filter(x=>x[3]))add(btn(nameOf(s[0])+' – '+shapeName(shapeOf(s[0])),()=>{tkSel=s[0];render();},s[0]===tkSel?'ok':''));
- h(T2('Tokeny týmů (zatím se nekreslí)','Team tokens (not drawn yet)'));
- for(const s of SL.filter(x=>!x[3]))add(btn(nameOf(s[0])+' – '+shapeName(shapeOf(s[0])),()=>{tkSel=s[0];render();},s[0]===tkSel?'ok':''));
+ add(E('p','hint',T2('Každému tokenu přiřaď tvar: zaoblený lichoběžník (výiseč z donutu, jako oficiální tokeny Engage a Conceal) nebo kruh. Šířka obou tvarů je 12 mm. Tečka ● značí tokeny, které hra dnes kreslí. Vybraný token vidíš vpravo, táhnutím otáčíš pohled.','Assign a shape to every token: rounded trapezoid (a cut-out of a donut, like the official Engage and Conceal tokens) or circle. Both are 12 mm wide. A dot ● marks the tokens the game draws today. The selected token is shown on the right; drag to rotate the view.')));
+ for(const g of G){h(T2(g.cs,g.en));for(const s of g.items)add(btn((s[3]?'● ':'')+nameOf(s[0])+' – '+shapeName(shapeOf(s[0])),()=>{tkSel=s[0];render();},s[0]===tkSel?'ok':''));}
  h(nameOf(tkSel));const cur=shapeOf(tkSel),row=E('div','row');
  for(const sh of['trap','circle'])row.appendChild(btn((sh===cur?'✔ ':'')+shapeName(sh),()=>{TK.shapes[tkSel]=sh;save();render();},sh===cur?'ok':''));add(row);
  if(tkSel==='engage'||tkSel==='conceal')add(btn(tkReady?T2('Náhled: připravený (světlá strana)','Preview: ready (light side)'):T2('Náhled: vyčerpaný (tmavá strana)','Preview: expended (dark side)'),()=>{tkReady=!tkReady;render();}));
@@ -67,8 +77,8 @@ function renderTk(P,add,h){h(T2('Modely tokenů','Token models'));
  h(T2('Rozměry','Size'));
  numField(add,T2('šířka lichoběžníku','trapezoid width'),()=>TK.wTrap,v=>{TK.wTrap=v;},4,40,0.5);
  numField(add,T2('průměr kruhu','circle width'),()=>TK.wCirc,v=>{TK.wCirc=v;},4,40,0.5);
- slider(add,T2('Zkušení lichoběžníku (krátká / dlouhá strana)','Trapezoid taper (short / long side)'),()=>TK.taper,v=>{TK.taper=v;},0.4,0.95,0.01,v=>Math.round(v*100)+' %');
- slider(add,T2('Výška lichoběžníku (z šířky)','Trapezoid height (of the width)'),()=>TK.hr,v=>{TK.hr=v;},0.5,1.2,0.01,v=>Math.round(v*100)+' %');
+ slider(add,T2('Úhel výseče (rozevření)','Span of the cut-out'),()=>TK.span,v=>{TK.span=v;},40,140,1,v=>Math.round(v)+'°');
+ slider(add,T2('Vnitřní poloměr (z vnějšího)','Inner radius (of the outer one)'),()=>TK.inner,v=>{TK.inner=v;},0.2,0.8,0.01,v=>Math.round(v*100)+' %');
  slider(add,T2('Tloušťka','Thickness'),()=>TK.th,v=>{TK.th=v;},0.5,4,0.1,v=>v.toFixed(1)+' mm');
  h(T2('Ve hře','In the game'));
  add(btn(T2('Použít modely tokenů ve hře: ','Use token models in the game: ')+(TK.on?T2('zapnuto','on'):T2('vypnuto (staré kulaté tokeny)','off (old round discs)')),()=>{TK.on=!TK.on;save();dirty=true;render();},TK.on?'ok':''));
@@ -82,7 +92,7 @@ const _rm=renderModels;renderModels=function(P,add,h){if(tkMode){try{renderTk(P,
 // ---- the button in the settings ----
 try{const mm=document.getElementById('mmop');
  if(mm&&mm.parentNode){const b=document.createElement('button');b.id='mmtk';b.setAttribute('data-close','1');const sp=document.createElement('span'),sm=document.createElement('small');b.appendChild(sp);b.appendChild(sm);mm.parentNode.appendChild(b);
-  const lab=()=>{sp.textContent=T2('Modely tokenů','Token models');sm.textContent=T2('Tvary tokenů: lichoběžník a kruh, 12 mm','Token shapes: trapezoid and circle, 12 mm');};lab();
+  const lab=()=>{sp.textContent=T2('Modely tokenů','Token models');sm.textContent=T2('Tvary tokenů podle frakcí: zaoblený lichoběžník a kruh, 12 mm','Token shapes by faction: rounded trapezoid and circle, 12 mm');};lab();
   b.onclick=()=>{inGame=true;opMode=false;tkMode=true;mode='models';pend=null;path=[];tkCam();render();};
   const ls=document.getElementById('lsel');if(ls)ls.addEventListener('change',()=>setTimeout(lab,0));
   for(const id of['mmod','mmop']){const e2=document.getElementById(id);if(e2)e2.addEventListener('click',()=>{tkMode=false;},true);}}}catch(e){rep('ui-117 button',e);}
