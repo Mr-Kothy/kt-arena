@@ -3,6 +3,7 @@
 // The tokens are divided by factions: General, Sanctifiers, Canoptek Circle, Battleclade, Vespid Stingwings, XV26 Stealth Battlesuits, Equipment. A dot marks the tokens that demo-ui-18 draws in the game today (Engage, Conceal, Injured, Reduced APL, Blaze, Doused, Orator).
 // Defaults: Engage and Conceal = ring segment, all other tokens = circle. Stored in localStorage (kt-arena-tokenmodels-v2); export / import as JSON.
 // Arrows in the preview: circle = where UP is (in the game up points away from the operative); rounded trapezoid = the side that adjoins the operative (the inner, concave arc) with the base it hugs drawn dashed.
+// Build 194: window.__tk = {on, sel} (is the editor open, which token is selected) for the token roster of demo-ui-120, which also puts itself in front of window.KT_TOKART (the art of a token).
 (()=>{
 const rep=(t,e)=>{try{window.__ktReport&&window.__ktReport(t,e);}catch(x){}};
 const KEY='kt-arena-tokenmodels-v2',TZ=16;
@@ -106,4 +107,5 @@ try{const mm=document.getElementById('mmop');
   b.onclick=()=>{inGame=true;opMode=false;tkMode=true;mode='models';pend=null;path=[];tkCam();render();};
   const ls=document.getElementById('lsel');if(ls)ls.addEventListener('change',()=>setTimeout(lab,0));
   for(const id of['mmod','mmop']){const e2=document.getElementById(id);if(e2)e2.addEventListener('click',()=>{tkMode=false;},true);}}}catch(e){rep('ui-117 button',e);}
+window.__tk={on:()=>tkMode,sel:()=>tkSel};
 })();
