@@ -6878,8 +6878,10 @@ window.__fly = { has: defFly, range: mvOf, check: flyCheck, FK, LB };
 // BUILD 165: every entry handed over is [operative, lines, lift, info]; info = {enemy, dist, valid, why, order, cover, obscured, both} (a friend: {enemy:false, dist}). A target is VALID only when the game's shootTargets lists it AND at least one ranged weapon of the viewer can reach it:
 //    weaponReach() goes through the ranged weapons (wrMap of dice.js, like shootOpts in game.js): a weapon with the rule Range X reaches only up to X inches (geo.distance), a weapon without Range reaches as far as the target is visible; on a Conceal order of the ACTIVE operative only Silent weapons count.
 //    The engine already filters by Range when it offers the shoot action (shootOpts); this makes the preview agree with it. When nothing is drawn, window.__ktInfoHide() hides the cards.
-// BUILD 167: a REASON for every invalid target (info.why is never empty or "?"): the shooter is in enemy control range; the target is in the control range of the shooter / of a friend of the shooter; the target is Concealed in cover; the viewer is not the active operative;
+// BUILD 167: a REASON for every invalid target: the shooter is in enemy control range; the target is in the control range of the shooter / of a friend of the shooter; the target is Concealed in cover; the viewer is not the active operative;
 //    for a weapon out of range every ranged weapon is named with its Range and the distance (weaponReach); the last resort says that the game does not offer the target (line of sight or a rule).
+// BUILD 168: an enemy that is NOT visible also gets an info ({enemy:true, valid:false, vis:false, why: not visible}); no card is drawn for it (lines are empty), but window.__ktTargetInfo(id) returns the info of any operative relative to the current viewer,
+//    which demo-ui-105 appends to the hover pop-up of the operative (#oppop of demo-ui-15): that is where the reason of an invalid target is shown.
 // The switch is the button "Sight" in the top bar (demo-ui-89); the old button of this file is hidden but still pressed by it.
 // Build 87: the whole file runs in a function scope. Before, it was a plain block, and its function draw(B) was copied into the global name draw (a sloppy-mode rule), which replaced the core draw() that
 // renderMain calls without arguments; render then failed with "undefined is not an object (evaluating 'B.eye')" and the rest of the screen (panels, End activation) was not drawn.
@@ -6945,10 +6947,12 @@ function labels(V){const t=performance.now();if(info&&info.id===V.o.id&&(info.k=
    if(c.both)lines.push([T2('cover + obscured (vybírá obránce)','cover + obscured (defender picks)'),'#fc6']);else{if(c.cover)lines.push([T2('v krytu (cover)','in cover'),'#fc6']);if(c.obscured)lines.push(['obscured','#fc6']);}
    const inV=valids.includes(tg.id),rc=weaponReach(vo,tg,d,active),valid=inV&&rc.ok,whyT=valid?'':(!inV?whyNot(vo,tg,S2,c,active):rc.why);
    lines.push(valid?[T2('platný cíl','valid target'),'#9f9']:[T2('neplatný cíl: ','not a valid target: ')+whyT,'#f99']);
-   inf={enemy:true,dist:d,valid,why:whyT,order:tg.order,cover:!!c.cover,obscured:!!c.obscured,both:!!c.both};}}
+   inf={enemy:true,dist:d,valid,why:whyT,order:tg.order,cover:!!c.cover,obscured:!!c.obscured,both:!!c.both};}
+   else{let d=0;try{d=geo.distance(S2,vo.id,tg.id);}catch(e){}inf={enemy:true,dist:d,valid:false,vis:false,why:T2('není vidět (zakrývá ho terén nebo je mimo zorné pole)','not visible (terrain is in the way)'),order:tg.order,cover:false,obscured:false,both:false};}}
   else if(vis&&ints().has(tg.id)){const d=geo.distance(S2,vo.id,tg.id);lines.push([T2('vidí','visible')+' · '+d.toFixed(1)+'″','#9f9']);inf={enemy:false,dist:d};}
   list.push({t:tg,vis,lines,info:inf});}
  info={id:V.o.id,k:V.key,t,list};return list;}
+window.__ktTargetInfo=id=>{try{if(!on||mode!=='game'||PG)return null;const V=viewer();if(!V)return null;const it=labels(V).find(x=>x.t.id===id);return it?it.info:null;}catch(e){return null;}};
 // stats line as on the card
 function statsOf(o){const inj=o.wounds<o.maxWounds/2,apl=o.apl+(o.aplBonus||0)-(o.stun?1:0),mv=inj?Math.max(4,o.move-2):o.move;
  return loc('stat.apl')+' '+apl+' · '+loc('stat.move')+' '+mv+'″ · '+loc('stat.save')+' '+o.save+'+ · '+loc('stat.wounds')+' '+o.wounds+'/'+o.maxWounds;}
@@ -8829,18 +8833,21 @@ function process(){const P=document.getElementById('panel');if(!P||typeof S==='u
 const _uc=unitCard;unitCard=function(add,h,L){const r=_uc(add,h,L);try{process();}catch(e){}return r;};
 })();
 
-// BUILD 164/165. FOUR THINGS, all independent.
+// BUILD 164/165/168. FOUR THINGS, all independent.
 // 1) The Engage half of a row in the list of ready operatives (demo-ui-98 / 104) is ORANGE (#f47d44) in every theme: before, it used the accent colour (var(--acc)), which turns blue when the blue player has the turn.
 // 2) The two team boxes in the top bar (.tmbox, demo-ui-45) have the SAME width: the natural width of the longer team name (measured with the ellipsis switched off) plus the padding of the box. Measured after every chips() and when the fonts have loaded; on a phone at most 40 % of the width.
+//    Build 168: the names were cut ("Vespid Stingwi..."): the box .cpwrap is absolutely placed at left:50%, so its shrink-to-fit width was at most half of the bar and the flex items shrank. Now .cpwrap is width:max-content and .tmbox is flex:none.
 // 3) HOVER POP-UP OF TERRAIN (#terrTip). The mouse over a terrain piece (the 3D footprint, base and top, is projected to the screen and the convex hull is tested, so the roof of a tall building counts; the nearest piece wins) shows its name and what it is:
 //    Heavy cover / Light cover / Vantage point / Insignificant / Exposed (types of TERRAIN_RULES in packages/engine/terrain.js) and the line "Blocks line of sight" for an opaque piece. Not shown while a button is held, over an operative, outside the game or while the menu is open.
-// 4) INFO CARDS ABOVE THE VISIBLE OPERATIVES (the Sight view of demo-ui-70). Build 165: the cards are HTML elements in #infoLayer (z-index 14, under the windows of #hud), no longer drawn on the canvas: sharp text at any pixel ratio, an opaque background (the objective tokens no longer shine through), the look of the CP pop-up.
-//    demo-ui-70 hands over [operative, lines, lift, info] for each visible target. Card: the name with the DISTANCE on the right, the four stats, then the rows: 1. valid / not valid target, 2. the order of the target (Engage orange, Conceal blue), 3. cover / obscured. An enemy that is NOT a valid target has no card until the mouse is within 28 px of the model (then its card appears, with the reason at the bottom);
-//    so the valid targets are always labelled and the invalid ones only on hover (the pointer is tracked on the canvas; the anchors of all targets are remembered at each drawing).
-//    The cards do not overlap each other nor the open windows (panel, log, the cards of operatives, the Ploys drawer), keep under the top bar and inside the screen; farther from the model if need be; an SVG line leads from the card to a dot on the model.
+// 4) INFO CARDS ABOVE THE VISIBLE VALID TARGETS (the Sight view of demo-ui-70): HTML elements in #infoLayer (z-index 14, under the windows of #hud), the look of the CP pop-up, opaque. demo-ui-70 hands over [operative, lines, lift, info] for each visible target.
+//    Card: the name with the DISTANCE on the right, the four stats, then the rows: 1. valid target, 2. the order of the target (Engage orange, Conceal blue), 3. cover / obscured. The cards do not overlap each other nor the open windows, keep under the top bar and inside the screen; an SVG line leads from the card to a dot on the model.
+//    Build 168: an enemy that is NOT a valid target (not visible, out of range, in control range, Concealed in cover ...) has no card; instead the HOVER POP-UP OF THE OPERATIVE (#oppop of demo-ui-15, name and stats) gets rows under the stats: Not a valid target + distance, the order, cover / obscured and the REASON (window.__ktTargetInfo of demo-ui-70).
+//    The pop-up is made by demo-ui-15 on each pointermove of the canvas; this file listens later on the same element and appends the rows.
+// 5) Build 168: the big dice cards of a shot (bigDiceCard of demo-ui-5, called for each event by absorb) were shown twice; a card for an event that is identical to one handled during the last 2.5 seconds is suppressed.
 (()=>{
 const css=document.createElement('style');
 css.textContent='#panel .rdyrow .ordov button:first-child{background:#f47d44!important;border-color:#ffb487!important;color:#0c0d0f!important}#panel .rdyrow .ordov button:first-child:hover:not(:disabled){background:#ffb487!important}#panel .rdyrow .ordov button:first-child:disabled{background:#6b4a38!important;color:#1b1b1b!important}'
++'html body .cpwrap{width:max-content!important;max-width:none!important}html body .tmbox{flex:none!important}'
 +'#terrTip{position:fixed;z-index:44;pointer-events:none;display:none;min-width:150px;max-width:260px;padding:8px 12px 9px;background:rgba(14,16,19,.96);border:1px solid var(--line);border-top:3px solid var(--acc);box-shadow:0 6px 24px rgba(0,0,0,.5)}'
 +'#terrTip .tt{font-family:var(--hd);font-size:19px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text);line-height:1.1}'
 +'#terrTip .tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}#terrTip .tg span{font-family:var(--hd);font-size:13px;letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border:1px solid var(--c,var(--line));color:var(--c,var(--text));background:rgba(255,255,255,.04)}'
@@ -8849,9 +8856,9 @@ css.textContent='#panel .rdyrow .ordov button:first-child{background:#f47d44!imp
 +'.icard{position:absolute;left:0;top:0;min-width:176px;max-width:270px;padding:7px 12px 8px;background:rgba(14,16,19,.98);border:1px solid var(--line);border-top:3px solid var(--c,var(--acc));box-shadow:0 6px 24px rgba(0,0,0,.55);color:var(--text)}'
 +'.icard .ich{display:flex;justify-content:space-between;align-items:baseline;gap:16px}.icard .inm{font-family:var(--hd);font-size:19px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.1}.icard .idist{font-family:var(--mono);font-size:13px;white-space:nowrap}'
 +'.icard .ist{display:flex;gap:12px;margin-top:3px;font-family:var(--hd)}.icard .ist i{font-style:normal;font-size:11px;letter-spacing:.14em;color:var(--dim);margin-right:4px}.icard .ist b{font-size:16px}.icard .ist .low b{color:var(--bad)}'
-+'.icard .irows{margin-top:6px;padding-top:5px;border-top:1px solid var(--line)}.icard .ir{display:flex;align-items:center;gap:7px;font-size:13px;line-height:1.5}.icard .ir:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--k,var(--dim));flex:none}'
-+'.icard .ir.ok{--k:#7fdc8a;color:#bff0c6;font-weight:600}.icard .ir.bad{--k:#e5534b;color:#f4a8a3;font-weight:600}.icard .ir.eng{--k:#f47d44}.icard .ir.con{--k:#6fb4f0}.icard .ir.warn{--k:#e8c34a;color:#f0dc9a}'
-+'.icard .iwhy{margin-top:5px;padding-top:5px;border-top:1px solid var(--line);font-size:12px;line-height:1.35;color:#f4a8a3}';
++'.irows{margin-top:6px;padding-top:5px;border-top:1px solid var(--line);font-family:var(--body);letter-spacing:0;text-transform:none}.irows .ir{display:flex;align-items:center;gap:7px;font-size:13px;line-height:1.5}.irows .ir:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--k,var(--dim));flex:none}'
++'.irows .ir.ok{--k:#7fdc8a;color:#bff0c6;font-weight:600}.irows .ir.bad{--k:#e5534b;color:#f4a8a3;font-weight:600}.irows .ir.eng{--k:#f47d44;color:var(--text)}.irows .ir.con{--k:#6fb4f0;color:var(--text)}.irows .ir.warn{--k:#e8c34a;color:#f0dc9a}'
++'.iwhy{margin-top:5px;padding-top:5px;border-top:1px solid var(--line);font:12.5px/1.35 var(--body);letter-spacing:0;text-transform:none;color:#f4a8a3}#oppop .tgt{margin-top:2px}';
 document.head.appendChild(css);
 
 // ---- 2) equal team boxes ----
@@ -8859,7 +8866,7 @@ function eqTeams(){try{const bx=[...document.querySelectorAll('.tmbox')];if(bx.l
  for(const b of bx){const tn=b.querySelector('.tn');if(!tn)continue;const sv=[tn.style.overflow,tn.style.textOverflow,tn.style.display,tn.style.width];
   tn.style.overflow='visible';tn.style.textOverflow='clip';tn.style.display='inline-block';tn.style.width='auto';
   const cs=getComputedStyle(b),pad=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+parseFloat(cs.borderLeftWidth)+parseFloat(cs.borderRightWidth);
-  w=Math.max(w,tn.getBoundingClientRect().width+pad+2);tn.style.overflow=sv[0];tn.style.textOverflow=sv[1];tn.style.display=sv[2];tn.style.width=sv[3];}
+  w=Math.max(w,tn.getBoundingClientRect().width+pad+4);tn.style.overflow=sv[0];tn.style.textOverflow=sv[1];tn.style.display=sv[2];tn.style.width=sv[3];}
  if(!w)return;if(document.body.classList.contains('mob'))w=Math.min(w,innerWidth*0.4);
  for(const b of bx)b.style.width=Math.ceil(w)+'px';}catch(e){}}
 const _ch=chips;chips=function(){const r=_ch.apply(this,arguments);eqTeams();return r;};
@@ -8893,28 +8900,28 @@ cv.addEventListener('pointermove',e=>{try{
  tip.style.display='block';const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+16,y=e.clientY+16;if(x+w>innerWidth-8)x=e.clientX-w-12;if(y+h>innerHeight-8)y=e.clientY-h-12;tip.style.left=Math.max(8,x)+'px';tip.style.top=Math.max(8,y)+'px';
 }catch(x){hideTip();}});
 
-// ---- 4) info cards (HTML) ----
+// ---- 4) info cards (HTML) for visible VALID targets ----
 const layer=document.createElement('div');layer.id='infoLayer';const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');svg.id='infoSvg';layer.appendChild(svg);document.body.appendChild(layer);
-const els=new Map();let hov=null,anchors=[];
-function hide(){layer.style.display='none';for(const[,v]of els)v.el.remove();els.clear();svg.innerHTML='';anchors=[];}
+const els=new Map();
+function hide(){layer.style.display='none';for(const[,v]of els)v.el.remove();els.clear();svg.innerHTML='';}
 window.__ktInfoHide=hide;
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function rowsHtml(tg,inf){let h='<div class="irows">';
+ h+='<div class="ir '+(inf.valid?'ok':'bad')+'">'+(inf.valid?T2('Platn\u00fd c\u00edl','Valid target'):T2('Neplatn\u00fd c\u00edl','Not a valid target'))+(inf.vis===false?'':'')+'</div>';
+ if(inf.vis!==false){if(tg.order==='engage'||tg.order==='conceal')h+='<div class="ir '+(tg.order==='engage'?'eng':'con')+'">'+esc(loc('order.'+tg.order))+'</div>';
+  if(inf.both)h+='<div class="ir warn">'+T2('Cover + Obscured (vyb\u00edr\u00e1 obr\u00e1nce)','Cover + Obscured (defender picks)')+'</div>';else{if(inf.cover)h+='<div class="ir warn">'+T2('V krytu (Cover)','In cover')+'</div>';if(inf.obscured)h+='<div class="ir warn">Obscured</div>';}}
+ h+='</div>';if(!inf.valid&&inf.why)h+='<div class="iwhy">'+esc(inf.why)+'</div>';return h;}
 function cardHtml(tg,inf){const inj=tg.wounds<tg.maxWounds/2,apl=tg.apl+(tg.aplBonus||0)-(tg.stun?1:0),mv=inj?Math.max(4,tg.move-2):tg.move;
  let h='<div class="ich"><span class="inm">'+esc(tg.name)+'</span><span class="idist">'+inf.dist.toFixed(1)+'\u2033</span></div>'
- +'<div class="ist"><span><i>'+esc(loc('stat.apl'))+'</i><b>'+apl+'</b></span><span class="'+(inj?'low':'')+'"><i>'+esc(loc('stat.move'))+'</i><b>'+mv+'\u2033</b></span><span><i>'+esc(loc('stat.save'))+'</i><b>'+tg.save+'+</b></span><span class="'+(inj?'low':'')+'"><i>'+esc(loc('stat.wounds'))+'</i><b>'+tg.wounds+'/'+tg.maxWounds+'</b></span></div><div class="irows">';
- if(inf.enemy){h+='<div class="ir '+(inf.valid?'ok':'bad')+'">'+(inf.valid?T2('Platn\u00fd c\u00edl','Valid target'):T2('Neplatn\u00fd c\u00edl','Not a valid target'))+'</div>';
-  if(tg.order==='engage'||tg.order==='conceal')h+='<div class="ir '+(tg.order==='engage'?'eng':'con')+'">'+esc(loc('order.'+tg.order))+'</div>';
-  if(inf.both)h+='<div class="ir warn">'+T2('Cover + Obscured (vyb\u00edr\u00e1 obr\u00e1nce)','Cover + Obscured (defender picks)')+'</div>';else{if(inf.cover)h+='<div class="ir warn">'+T2('V krytu (Cover)','In cover')+'</div>';if(inf.obscured)h+='<div class="ir warn">Obscured</div>';}
-  h+='</div>';if(!inf.valid&&inf.why)h+='<div class="iwhy">'+esc(inf.why)+'</div>';}
- else h+='<div class="ir ok">'+T2('Spojenec \u2013 lze pou\u017e\u00edt akci','Friendly \u2013 an action can target it')+'</div></div>';
+ +'<div class="ist"><span><i>'+esc(loc('stat.apl'))+'</i><b>'+apl+'</b></span><span class="'+(inj?'low':'')+'"><i>'+esc(loc('stat.move'))+'</i><b>'+mv+'\u2033</b></span><span><i>'+esc(loc('stat.save'))+'</i><b>'+tg.save+'+</b></span><span class="'+(inj?'low':'')+'"><i>'+esc(loc('stat.wounds'))+'</i><b>'+tg.wounds+'/'+tg.maxWounds+'</b></span></div>';
+ if(inf.enemy)h+=rowsHtml(tg,inf);else h+='<div class="irows"><div class="ir ok">'+T2('Spojenec \u2013 lze pou\u017e\u00edt akci','Friendly \u2013 an action can target it')+'</div></div>';
  return h;}
 const isShown=(id,cls)=>{const e=document.getElementById(id);if(!e||!e.classList.contains(cls)||e.classList.contains('fold')||e.classList.contains('mc'))return null;const r=e.getBoundingClientRect();return r.width>0&&r.right>0&&r.left<innerWidth?{x:r.left,y:r.top,w:r.width,h:r.height}:null;};
 window.__ktInfoBoxes=function(boxes,B){try{
  if(mode!=='game'||PG){hide();return;}
- const k=innerWidth/(cv.width||innerWidth),cards=[];anchors=[];
- for(const[tg,lines,z,inf]of boxes){if(!inf)continue;const a=proj([tg.pos.x,tg.pos.y,opH(tg)+z+0.4],B),b=proj([tg.pos.x,tg.pos.y,opH(tg)/2+z],B);if(a[2]<0.4)continue;
-  const ax=a[0]*k,ay=a[1]*k;anchors.push({id:tg.id,x:b[0]*k,y:b[1]*k,bad:inf.enemy&&!inf.valid});
-  if(inf.enemy&&!inf.valid&&hov!==tg.id)continue;cards.push({tg,inf,ax,ay,col:(OWN[tg.owner]||{}).c||'#fff'});}
+ const k=innerWidth/(cv.width||innerWidth),cards=[];
+ for(const[tg,lines,z,inf]of boxes){if(!inf)continue;if(inf.enemy&&!inf.valid)continue;const a=proj([tg.pos.x,tg.pos.y,opH(tg)+z+0.4],B);if(a[2]<0.4)continue;
+  cards.push({tg,inf,ax:a[0]*k,ay:a[1]*k,col:(OWN[tg.owner]||{}).c||'#fff'});}
  if(!cards.length){layer.style.display='block';for(const[,v]of els)v.el.remove();els.clear();svg.innerHTML='';return;}
  layer.style.display='block';
  const live=new Set();
@@ -8923,7 +8930,7 @@ window.__ktInfoBoxes=function(boxes,B){try{
   if(v.key!==key){v.el.innerHTML=cardHtml(c.tg,c.inf);v.key=key;}v.el.style.setProperty('--c',c.col);c.el=v.el;c.w=v.el.offsetWidth;c.h=v.el.offsetHeight;}
  for(const[id,v]of els)if(!live.has(id)){v.el.remove();els.delete(id);}
  const tp=document.getElementById('top'),top=(tp?tp.getBoundingClientRect().bottom:60)+6,M=6,placed=[];
- for(const[i,c]of[['wPanel','open'],['cardL','show'],['cardR','show'],['wLog','open'],['ployDr','open']].map(q=>[q[0],isShown(q[0],q[1])]).filter(q=>q[1]))placed.push(c);
+ for(const c of[['wPanel','open'],['cardL','show'],['cardR','show'],['wLog','open'],['ployDr','open']].map(q=>isShown(q[0],q[1])).filter(Boolean))placed.push(c);
  const ov=(a,b,p)=>Math.max(0,Math.min(a.x+a.w+p,b.x+b.w)-Math.max(a.x-p,b.x))*Math.max(0,Math.min(a.y+a.h+p,b.y+b.h)-Math.max(a.y-p,b.y));
  for(const c of cards.slice().sort((a,b)=>b.ay-a.ay)){const cand=[];
   for(const g of[26,60,100,150,210])for(const dx of[0,-0.62,0.62,-1.15,1.15])cand.push([c.ax-c.w/2+dx*c.w,c.ay-g-c.h]);
@@ -8934,9 +8941,17 @@ window.__ktInfoBoxes=function(boxes,B){try{
  let sv='';for(const c of cards){const ex=Math.max(c.x+10,Math.min(c.x+c.w-10,c.ax)),inY=c.ay>=c.y&&c.ay<=c.y+c.h,sx=inY?(c.ax<c.x?c.x:c.x+c.w):ex,sy=c.ay<c.y?c.y:(c.ay>c.y+c.h?c.y+c.h:c.ay);
   sv+='<line x1="'+c.ax.toFixed(1)+'" y1="'+c.ay.toFixed(1)+'" x2="'+sx.toFixed(1)+'" y2="'+sy.toFixed(1)+'" stroke="'+c.col+'" stroke-width="1.8" opacity=".9"/><circle cx="'+c.ax.toFixed(1)+'" cy="'+c.ay.toFixed(1)+'" r="4" fill="'+c.col+'" stroke="#0e1013" stroke-width="1.5"/>';}
  svg.innerHTML=sv;}catch(e){}};
-cv.addEventListener('pointermove',e=>{if(!anchors.length&&hov===null)return;let id=null,bd=28;if(!e.buttons)for(const a of anchors){if(!a.bad)continue;const d=Math.hypot(a.x-e.clientX,a.y-e.clientY);if(d<bd){bd=d;id=a.id;}}if(id!==hov){hov=id;dirty=true;}});
-cv.addEventListener('pointerleave',()=>{if(hov!==null){hov=null;dirty=true;}});
 setInterval(()=>{if((mode!=='game'||PG)&&layer.style.display!=='none')hide();},500);
+
+// ---- 4b) reason of an invalid target in the hover pop-up of the operative ----
+cv.addEventListener('pointermove',e=>{try{if(e.buttons)return;const pop=document.getElementById('oppop');if(!pop||pop.style.display!=='block')return;
+ const id=window.__ui15&&window.__ui15.hit?window.__ui15.hit(e):null;if(!id||!window.__ktTargetInfo)return;const o=S&&S.operatives&&S.operatives[id],inf=window.__ktTargetInfo(id);if(!o||!inf||!inf.enemy)return;
+ for(const old of pop.querySelectorAll('.tgt'))old.remove();
+ const box=document.createElement('div');box.className='tgt';box.innerHTML=rowsHtml(o,inf).replace('<div class="irows">','<div class="irows"><div class="ir" style="color:var(--dim)">'+inf.dist.toFixed(1)+'\u2033 '+T2('od aktivn\u00edho','from the viewer')+'</div>');pop.appendChild(box);
+ const w=pop.offsetWidth,hgt=pop.offsetHeight;pop.style.left=Math.min(innerWidth-w-8,e.clientX+16)+'px';pop.style.top=Math.min(innerHeight-hgt-8,e.clientY+16)+'px';}catch(x){}});
+
+// ---- 5) duplicate dice cards ----
+try{if(typeof bigDiceCard==='function'){const _b=bigDiceCard,seen=new Map();bigDiceCard=function(e){try{const k=JSON.stringify(e),t=performance.now();for(const[kk,tt]of seen)if(t-tt>2500)seen.delete(kk);if(seen.has(k))return;seen.set(k,t);}catch(x){}return _b.apply(this,arguments);};}}catch(e){}
 })();
 
 // BUILD 166. TWO THINGS.
