@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=181;
+const KT_BUILD=182;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -9026,51 +9026,34 @@ cv.addEventListener('pointermove',e=>{try{if(e.buttons)return;const pop=document
 try{if(typeof bigDiceCard==='function'){const _b=bigDiceCard,seen=new Map();bigDiceCard=function(e){try{const k=JSON.stringify(e),t=performance.now();for(const[kk,tt]of seen)if(t-tt>2500)seen.delete(kk);if(seen.has(k))return;seen.set(k,t);}catch(x){}return _b.apply(this,arguments);};}}catch(e){}
 })();
 
-// BUILD 166. TWO THINGS.
+// BUILD 166/182. TWO THINGS.
 // 1) THE PANEL "Průběh" IS CALLED "Akce" (CS) / "Actions" (EN): the tab on the edge (#panTab, made by demo-ui-22) and the title of the window #wPanel. The data-i18n attribute of the title is removed so that applyLoca() does not bring the old name back; checked every 0.7 s (idempotent).
-// 2) RESULT OF A SPECIAL ACTION. doApply is wrapped: for a special action (performAction other than the six basic ones, a ploy, a gambit) the state before is kept (state objects are replaced, never changed in place: applyAction clones), and after the action has been applied (polled up to 3 s) the two states are compared:
-//    wounds (damage / healing), incapacitated, Stun, APL bonus or penalty, a change of order, a move of more than 0.05 inch, Blaze, CP of both players, VP, the number of equipment markers / smoke clouds and the new lines of the game log.
-//    The result is shown as a card at the top of the panel (what the action was, one line per change, red = harm, green = help, yellow = other; "no visible effect" when nothing changed; a cross closes it; it also goes away at the next turning point) and every affected operative gets a pulsing ring and an arrow on the map for 6 seconds (the actor in white).
+// 2) RINGS ON THE UNITS AFFECTED BY A SPECIAL ACTION. doApply is wrapped: for a special action (performAction other than the six basic ones, a ploy, a gambit) the state before is kept (state objects are replaced, never changed in place: applyAction clones), and after the action has been applied (polled up to 3 s) the two states are compared:
+//    wounds (damage / healing), incapacitated, Stun, APL bonus or penalty, a change of order, a move of more than 0.05 inch, Blaze. Every affected operative gets a pulsing ring and an arrow on the map for 6 seconds (red = harm, green = help, yellow = other, the actor in white).
+//    Build 182: the result CARD in the panel (.actres, with the list of changes and the new log lines) was removed: demo-ui-111 writes the same text for every action into the card at the log and into the log itself.
 //    The RANGE of an action is not drawn (the engine does not return it with the action); only the units it affected are marked.
 (()=>{
-const css=document.createElement('style');
-css.textContent='.actres{margin:0 0 8px;padding:7px 10px 8px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--acc)}.actres .at{display:flex;justify-content:space-between;align-items:center;font-family:var(--hd);letter-spacing:.08em;text-transform:uppercase;color:var(--acc);font-size:15px}'
-+'.actres .at button{padding:0 8px;font-size:14px;line-height:18px;clip-path:none;background:transparent;border:1px solid var(--line)}.actres .al{font-size:13px;line-height:1.45}.actres .al.bad{color:#f4a8a3}.actres .al.good{color:#bff0c6}.actres .al.warn{color:#f0dc9a}.actres .ad{font:11px/1.35 var(--mono);color:var(--dim);margin-top:4px}';
-document.head.appendChild(css);
-
-// ---- 1) rename ----
 function ren(){try{const t=document.getElementById('panTab');if(t&&t.textContent!==T2('AKCE','ACTIONS'))t.textContent=T2('AKCE','ACTIONS');
- const h=document.querySelector('#wPanel .wh');if(h){const w=document.createTreeWalker(h,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){const s=n.nodeValue.trim();if(/^(Pr\u016fb\u011bh|Pr\u016fb\u011bh hry|Game|Game panel)$/i.test(s)){n.nodeValue=T2('Akce','Actions');if(n.parentNode&&n.parentNode.removeAttribute)n.parentNode.removeAttribute('data-i18n');}}}}catch(e){}}
+ const h=document.querySelector('#wPanel .wh');if(h){const w=document.createTreeWalker(h,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){const s=n.nodeValue.trim();if(/^(Průběh|Průběh hry|Game|Game panel)$/i.test(s)){n.nodeValue=T2('Akce','Actions');if(n.parentNode&&n.parentNode.removeAttribute)n.parentNode.removeAttribute('data-i18n');}}}}catch(e){}}
 ren();setInterval(ren,700);
 
-// ---- 2) result of a special action ----
 const BASIC=['reposition','dash','fallBack','charge','shoot','fight'];
 let res=null;
 const colr={bad:'#e5534b',good:'#5fb27a',warn:'#ffd24a'};
-function summarize(b,a,act,log0){const L=[],ids=new Map(),mark=(id,k)=>{if(!ids.has(id)||k==='bad')ids.set(id,k);};
- for(const id in a.operatives){const o0=b.operatives[id],o1=a.operatives[id];if(!o0)continue;const n=o1.name+' ('+id+')';
-  if(!o0.removed&&o1.removed){L.push([n+': '+T2('vyřazen','incapacitated'),'bad']);mark(id,'bad');continue;}
-  const dw=o1.wounds-o0.wounds;if(dw<0){L.push([n+': '+dw+' '+T2('zranění','wounds')+' ('+o0.wounds+' \u2192 '+o1.wounds+')','bad']);mark(id,'bad');}else if(dw>0){L.push([n+': +'+dw+' '+T2('zranění','wounds')+' ('+o0.wounds+' \u2192 '+o1.wounds+')','good']);mark(id,'good');}
-  if(!!o1.stun!==!!o0.stun){L.push([n+': '+(o1.stun?'Stun (\u22121 APL)':T2('Stun pryč','Stun removed')),o1.stun?'bad':'good']);mark(id,o1.stun?'bad':'good');}
-  const da=(o1.aplBonus||0)-(o0.aplBonus||0)-((o1.aplPen||0)-(o0.aplPen||0));if(da){L.push([n+': APL '+(da>0?'+':'')+da,da>0?'good':'bad']);mark(id,da>0?'good':'bad');}
-  if(o1.order!==o0.order&&id!==act.operativeId){L.push([n+': '+T2('příkaz ','order ')+loc('order.'+o1.order),'warn']);mark(id,'warn');}
-  const mv=Math.hypot(o1.pos.x-o0.pos.x,o1.pos.y-o0.pos.y);if(mv>0.05&&id!==act.operativeId){L.push([n+': '+T2('přesunut o ','moved by ')+mv.toFixed(1)+'\u2033','warn']);mark(id,'warn');}
-  if(!!o1.blaze!==!!o0.blaze){L.push([n+': Blaze '+(o1.blaze?T2('hoří','burning'):T2('zhasnul','out')),o1.blaze?'bad':'good']);mark(id,o1.blaze?'bad':'good');}}
- for(const p in a.cp){const d=a.cp[p]-(b.cp[p]||0);if(d)L.push(['CP '+p+': '+(d>0?'+':'')+d+' ('+(b.cp[p]||0)+' \u2192 '+a.cp[p]+')','warn']);}
- try{if(a.mission&&b.mission)for(const p in a.mission.vp){const d=a.mission.vp[p]-(b.mission.vp[p]||0);if(d)L.push(['VP '+p+': '+(d>0?'+':'')+d,'good']);}}catch(e){}
- try{const c=(s,k)=>((s.eq&&s.eq[k])||[]).length,dm=c(a,'markers')-c(b,'markers'),ds=c(a,'smokes')-c(b,'smokes');if(dm)L.push([dm>0?T2('Položen marker vybavení','Equipment marker placed'):T2('Odebrán marker vybavení','Equipment marker removed'),'warn']);if(ds)L.push([ds>0?T2('Vznikl kouř','Smoke created'):T2('Kouř zmizel','Smoke gone'),'warn']);}catch(e){}
- let extra=[];try{const nl=(typeof log!=='undefined'&&log.length>=log0)?log.slice(log0):log.slice(-3);extra=nl.map(e=>{try{return fmt(e);}catch(x){return'';}}).filter(Boolean).slice(0,4);}catch(e){}
- return{L,ids,extra};}
-function watch(before,log0,act,title){let n=0;const iv=setInterval(()=>{n++;if(S!==before||n>25){clearInterval(iv);if(S===before)return;
-  try{const r=summarize(before,S,act,log0);res={title,L:r.L,extra:r.extra,ids:r.ids,actor:act.operativeId,t0:performance.now(),tp:S.tp};dirty=true;render();}catch(e){}}},120);}
-const _doB=doApply;doApply=function(a,k){let special=false,title='';try{special=!!a&&((a.type==='performAction'&&!BASIC.includes(a.kind))||a.type==='ploy'||a.type==='useGambit');if(special)title=lbl(a);}catch(e){}
- const before=special?S:null,log0=special&&typeof log!=='undefined'?log.length:0;const r=_doB.apply(this,arguments);if(special)watch(before,log0,a,title);return r;};
-const _uc=unitCard;unitCard=function(add,h,L){try{if(res&&res.tp!==S.tp)res=null;if(res){const c=E('div','actres'),t=E('div','at');t.appendChild(E('span','',res.title));const x=document.createElement('button');x.textContent='\u2715';x.onclick=()=>{res=null;dirty=true;render();};t.appendChild(x);c.appendChild(t);
-  if(!res.L.length)c.appendChild(E('div','al',T2('Akce proběhla, ale na jednotky neměla viditelný vliv.','The action was carried out, but it had no visible effect on the units.')));
-  for(const[s,k]of res.L)c.appendChild(E('div','al '+k,s));
-  if(res.extra.length&&res.L.length<3)for(const s of res.extra)c.appendChild(E('div','ad',s));
-  add(c);}}catch(e){}
- return _uc(add,h,L);};
+function marks(b,a,act){const ids=new Map(),mark=(id,k)=>{if(!ids.has(id)||k==='bad')ids.set(id,k);};
+ for(const id in a.operatives){const o0=b.operatives[id],o1=a.operatives[id];if(!o0)continue;
+  if(!o0.removed&&o1.removed){mark(id,'bad');continue;}
+  const dw=o1.wounds-o0.wounds;if(dw<0)mark(id,'bad');else if(dw>0)mark(id,'good');
+  if(!!o1.stun!==!!o0.stun)mark(id,o1.stun?'bad':'good');
+  const da=(o1.aplBonus||0)-(o0.aplBonus||0)-((o1.aplPen||0)-(o0.aplPen||0));if(da)mark(id,da>0?'good':'bad');
+  if(o1.order!==o0.order&&id!==act.operativeId)mark(id,'warn');
+  if(Math.hypot(o1.pos.x-o0.pos.x,o1.pos.y-o0.pos.y)>0.05&&id!==act.operativeId)mark(id,'warn');
+  if(!!o1.blaze!==!!o0.blaze)mark(id,o1.blaze?'bad':'good');}
+ return ids;}
+function watch(before,act){let n=0;const iv=setInterval(()=>{n++;if(S!==before||n>25){clearInterval(iv);if(S===before)return;
+  try{res={ids:marks(before,S,act),actor:act.operativeId,t0:performance.now()};dirty=true;}catch(e){}}},120);}
+const _doB=doApply;doApply=function(a,k){let special=false;try{special=!!a&&((a.type==='performAction'&&!BASIC.includes(a.kind))||a.type==='ploy'||a.type==='useGambit');}catch(e){}
+ const before=special?S:null;const r=_doB.apply(this,arguments);if(special)watch(before,a);return r;};
 const _p=paint;paint=function(now){_p(now);try{if(!res||mode!=='game'||PG||!S||!S.operatives)return;const age=(performance.now()-res.t0)/1000;if(age>6)return;dirty=true;
  const B=basis(),al=age<4?1:(6-age)/2,pulse=0.65+0.35*Math.sin(age*7);cx.save();cx.lineCap='round';
  const show=[...res.ids.entries()];if(res.actor&&S.operatives[res.actor]&&!res.ids.has(res.actor))show.push([res.actor,'actor']);
@@ -9141,26 +9124,19 @@ try{const P=document.getElementById('panel');if(P)new MutationObserver(fixAp).ob
 setInterval(fixAp,500);
 })();
 
-// BUILD 170/172/176/177/178. TWO THINGS ABOUT A SHOT (build 178: the step bar and the "Pass" button of the reaction windows are gone, the shot window is demo-ui-110).
-// 1) SHOT ANIMATION WITH A FOCUSED CAMERA (build 177: BOLDER). When a shot is resolved (event 'shoot' reaches absorb of demo-ui-5) the camera glides to the middle between the shooter and the target and zooms so that both are in view; then (3 s in all):
-//    a bright muzzle flash at the shooter, three glowing tracers in a row (width 7 px, white core, glow in the colour of the shooter), a flash disc and two expanding rings at the target (red when it was hurt, grey when not), sparks when there is damage and a big number (44 px, with a thick outline) that rises above the target: "-n", "bez zraneni" or "VYRAZEN". A thin dashed line between both stays for about 2 s.
-//    An identical event handled within 2.5 s is ignored. The ids of the event are read as attacker / attackerId / operativeId and target / targetId; an exception is reported by the red error box of demo-ui-90 (window.__ktReport).
-// 2) THE TARGET POPUPS (#infoLayer of demo-ui-105, the cards of valid targets and the reasons) are hidden as soon as a target is PICKED (build 177): doApply of an action with a target or of a shoot / fight sets body.tgtDone; it stays for as long as a reaction window (s.react) exists and for 3.5 s after the last such step (a check every 500 ms) and also during the animation (body.shotFx).
+// BUILD 170/177/178/182. SHOT ANIMATION WITH A FOCUSED CAMERA (the shot window itself is demo-ui-110).
+// When a shot is resolved (event 'shoot' reaches absorb of demo-ui-5) the camera glides to the middle between the shooter and the target and zooms so that both are in view; then (3 s in all):
+// a bright muzzle flash at the shooter, three glowing tracers in a row (width 7 px, white core, glow in the colour of the shooter), a flash disc and two expanding rings at the target (red when it was hurt, grey when not), sparks when there is damage and a big number (44 px, with a thick outline) that rises above the target: "-n", "bez zraneni" or "VYRAZEN". A thin dashed line between both stays for about 2 s.
+// An identical event handled within 2.5 s is ignored. The ids of the event are read as attacker / attackerId / operativeId and target / targetId; an exception is reported by the red error box of demo-ui-90 (window.__ktReport).
+// Build 182: the hiding of the target cards (body.tgtDone and body.shotFx) was removed from here: body.cardsHold of demo-ui-112 (until the action Shoot is chosen again) and body.sdOn of demo-ui-111 (while the shot window is open) do it.
 (()=>{
 const rep=(t,e)=>{try{window.__ktReport&&window.__ktReport(t,e);}catch(x){}};
-const css=document.createElement('style');
-css.textContent='body.shotFx #infoLayer,body.tgtDone #infoLayer{display:none!important}';
-document.head.appendChild(css);
-let pickT=0;
-const _da=doApply;doApply=function(a){try{if(a&&(a.target||a.kind==='shoot'||a.kind==='fight')){pickT=Date.now();document.body.classList.add('tgtDone');}}catch(e){}return _da.apply(this,arguments);};
-setInterval(()=>{try{const b=document.body;if(typeof S!=='undefined'&&S&&S.react)pickT=Date.now();if(b.classList.contains('tgtDone')&&Date.now()-pickT>3500)b.classList.remove('tgtDone');}catch(e){}},500);
-const FX=[],seen=new Map();let camTw=null,offT=0;
+const FX=[],seen=new Map();let camTw=null;
 function focus(a,b){try{const mx=(a.pos.x+b.pos.x)/2,my=(a.pos.y+b.pos.y)/2,d=Math.hypot(a.pos.x-b.pos.x,a.pos.y-b.pos.y),from=CAM.T.slice(),fd=CAM.dist,td=Math.min(60,Math.max(11,d*1.5+9)),t0=performance.now();camTw=t0;
   const step=now=>{if(camTw!==t0)return;const k=Math.min(1,(now-t0)/650),e=k<0.5?2*k*k:1-Math.pow(-2*k+2,2)/2;CAM.T=[from[0]+(mx-from[0])*e,from[1]+(my-from[1])*e,from[2]+(0-from[2])*e];CAM.dist=fd+(td-fd)*e;dirty=true;if(k<1)requestAnimationFrame(step);};requestAnimationFrame(step);}catch(e){rep('ui-109 focus',e);}}
 function startShot(e){if(mode!=='game'||PG||!S||!S.operatives)return;const aid=e.attacker||e.attackerId||e.operativeId,tid=e.target||e.targetId,A=S.operatives[aid],T=S.operatives[tid];if(!A||!T)return;
  const key=JSON.stringify(e),t=performance.now();for(const[k,tt]of seen)if(t-tt>2500)seen.delete(k);if(seen.has(key))return;seen.set(key,t);
- FX.push({a:aid,b:tid,t0:t,dmg:e.damage||0,out:T.removed||T.wounds<=0});focus(A,T);
- document.body.classList.add('shotFx');clearTimeout(offT);offT=setTimeout(()=>document.body.classList.remove('shotFx'),3400);dirty=true;}
+ FX.push({a:aid,b:tid,t0:t,dmg:e.damage||0,out:T.removed||T.wounds<=0});focus(A,T);dirty=true;}
 const _ab=absorb;absorb=function(events,before,now){const r=_ab.apply(this,arguments);try{for(const e of events)if(e&&e.t==='shoot')startShot(e);}catch(x){rep('ui-109 shot',x);}return r;};
 const _p=paint;paint=function(now){_p(now);try{if(!FX.length||mode!=='game'||PG||!S||!S.operatives)return;const B=basis(),tn=performance.now(),sc=cv.width/(innerWidth||cv.width);cx.save();cx.lineCap='round';
  for(let i=FX.length-1;i>=0;i--){const f=FX[i],age=(tn-f.t0)/1000;if(age>3.1){FX.splice(i,1);continue;}dirty=true;
@@ -9175,7 +9151,7 @@ const _p=paint;paint=function(now){_p(now);try{if(!FX.length||mode!=='game'||PG|
    if(ia<0.5){const s=ia/0.5;cx.globalAlpha=0.7*(1-s);cx.fillStyle=hitc;cx.shadowColor=hitc;cx.shadowBlur=40*sc;cx.beginPath();cx.arc(p1[0],p1[1],(18+56*s)*sc,0,7);cx.fill();cx.shadowBlur=0;}
    for(let rr=0;rr<2;rr++){const qq=q-rr*0.12;if(qq<0)continue;const ring=ringPts(T.pos.x,T.pos.y,r0+qq*2.2,B,0.07+zT);cx.globalAlpha=Math.max(0,1-qq*1.15);cx.strokeStyle=hitc;cx.lineWidth=Math.max(3,(f.out?9:6)*sc);cx.beginPath();ring.forEach((r,j)=>j?cx.lineTo(r[0],r[1]):cx.moveTo(r[0],r[1]));cx.closePath();cx.stroke();}
    if(f.dmg>0&&ia<0.7){const s=ia/0.7;cx.globalAlpha=1-s;cx.strokeStyle='#ffd27a';cx.lineWidth=Math.max(2,3*sc);for(let n=0;n<10;n++){const an=n*0.628+0.3,r1=(14+70*s)*sc,r2=(14+70*s+16*(1-s))*sc;cx.beginPath();cx.moveTo(p1[0]+Math.cos(an)*r1,p1[1]+Math.sin(an)*r1*0.7);cx.lineTo(p1[0]+Math.cos(an)*r2,p1[1]+Math.sin(an)*r2*0.7);cx.stroke();}}
-   const up=proj([T.pos.x,T.pos.y,zT+opH(T)+0.6+q*2.0],B),txt=f.out?T2('VY\u0158AZEN','INCAPACITATED'):(f.dmg>0?'\u2212'+f.dmg:T2('bez zran\u011bn\u00ed','no damage'));
+   const up=proj([T.pos.x,T.pos.y,zT+opH(T)+0.6+q*2.0],B),txt=f.out?T2('VYŘAZEN','INCAPACITATED'):(f.dmg>0?'−'+f.dmg:T2('bez zranění','no damage'));
    cx.globalAlpha=Math.max(0,Math.min(1,(2.6-ia)/0.7));const sz=Math.round((f.out?52:44)*sc),pop=ia<0.2?1+(0.2-ia)*3:1;cx.font='700 '+Math.round(sz*pop)+'px Barlow Condensed, Arial Narrow, sans-serif';cx.textAlign='center';cx.lineJoin='round';cx.lineWidth=Math.max(5,9*sc);cx.strokeStyle='rgba(0,0,0,.9)';cx.strokeText(txt,up[0],up[1]);cx.fillStyle=f.out?'#ff5a4d':(f.dmg>0?'#ffd27a':'#cfd6dd');cx.fillText(txt,up[0],up[1]);}}
  cx.restore();}catch(e){try{cx.restore();}catch(x){}rep('ui-109 paint',e);}};
 })();
@@ -9288,14 +9264,14 @@ if(sec){const lab=E('div','msec',T2('Reakce při střelbě','Reactions during a 
  bt=btn('',()=>{md=md==='win'?'skip':'win';try{localStorage.setItem(KEY,md);}catch(e){}refresh();});refresh();sec.appendChild(lab);sec.appendChild(bt);}
 })();
 
-// BUILD 173/175/179. FEEDBACK AFTER EVERY ACTION AND THE LIST OF INCAPACITATED UNITS.
-// 0) Build 179: the info cards of the valid targets (#infoLayer of demo-ui-105) are hidden for as long as the shot window #sd of demo-ui-110 exists (body.sdOn, also body.sdDec). Before, they only stayed hidden for 3.5 s after the pick (body.tgtDone of demo-ui-109) and came back while the result was still open.
+// BUILD 173/175/179/182. FEEDBACK AFTER EVERY ACTION AND THE LIST OF INCAPACITATED UNITS.
+// 0) Build 179: the info cards of the valid targets (#infoLayer of demo-ui-105) are hidden for as long as the shot window #sd of demo-ui-110 exists (body.sdOn, also body.sdDec). (After a shot they stay closed until the action Shoot is chosen again: body.cardsHold, demo-ui-112.)
 // 1) FEEDBACK CARD (#actFeed). Build 175: it sits at the LOG (top left, to the right of the LOG tab: left 44 px, top 62 px; while the log window is open it moves to the right of it) and EVERY message is also WRITTEN INTO THE LOG: a log event {t:'fb', text} is pushed after the events of the action and formatted by a wrapper of fmt as "> text" (the lines of one message are joined with a line break); the log text is refreshed at once.
 //    doApply is wrapped: the state before is kept (state objects are replaced, never changed in place), and when the action has been applied the two states are compared (at once; polled up to 2 s when the state has not changed yet).
 //    The result is a SHORT text, at most 4 lines, for example "Infiltrator dal jednotce Cherub 18 zranění." / "Cherub umírá." The actor is the operative of the action; for the last pass of a reaction window or a fight it is the attacker of the shot or fight kept in s.react / s.fight of the state before.
 //    Lines: damage ("A dal jednotce B n zranění" when B belongs to the other player, "B: −n zranění" otherwise), healing, incapacitation ("B umírá"), Stun, Blaze, a move ("A: Dash 3.0″"), CP and VP changes, equipment markers and smoke, a shot that ended without damage ("A střílel na B, bez zranění"),
 //    a special action without any visible effect. A step that changes nothing of this (a single pass of a reaction window, ordering, deploying) makes no card and no log line. At most 3 cards are shown, the newest on top, each fades out after 12 s or on a click.
-//    The pulsing rings on the affected units come from demo-ui-106; its card in the panel (.actres) is hidden because this one says the same for every action.
+//    The pulsing rings on the affected units come from demo-ui-106 (build 182: its result card in the panel was removed, this one says the same for every action).
 // 2) The window "Akce" lists the INCAPACITATED units under the units that have already played (under "Už hráli"): a dimmed, crossed-out name in the colour of its player.
 (()=>{
 const css=document.createElement('style');
@@ -9303,7 +9279,7 @@ css.textContent='body.sdOn #infoLayer,body.sdDec #infoLayer{display:none!importa
 +'#actFeed{position:fixed;left:calc(44px + var(--sal,0px));top:calc(62px + var(--sat,0px));z-index:17;display:flex;flex-direction:column;gap:6px;align-items:stretch;width:min(340px,70vw);pointer-events:none}body:has(#wLog.open) #actFeed{left:calc(356px + var(--sal,0px))}'
 +'#actFeed .fb{pointer-events:auto;cursor:pointer;background:rgba(14,16,19,.97);border:1px solid var(--line);border-left:4px solid var(--c,var(--acc));box-shadow:0 6px 24px rgba(0,0,0,.55);padding:6px 12px 7px;transition:opacity .5s;animation:fbin .25s ease-out}'
 +'#actFeed .fb.out{opacity:0}#actFeed .fb .l{font:14px/1.4 var(--body);color:var(--text)}#actFeed .fb .l.bad{color:#f4a8a3}#actFeed .fb .l.good{color:#bff0c6}#actFeed .fb .l.warn{color:#f0dc9a}#actFeed .fb .l.dim{color:var(--dim)}#actFeed .fb .l.dead{color:#ff8a80;font-weight:700}'
-+'@keyframes fbin{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}.actres{display:none!important}body.menuMode #actFeed{display:none}'
++'@keyframes fbin{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}body.menuMode #actFeed{display:none}'
 +'#panel .deadop{display:flex;align-items:center;height:30px;padding:0 10px;margin:0 0 4px;font-family:var(--hd);font-size:14px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);border:1px solid var(--line);border-left:3px solid var(--c,var(--line));background:rgba(255,255,255,.02);text-decoration:line-through;opacity:.8}';
 document.head.appendChild(css);
 const feed=document.createElement('div');feed.id='actFeed';document.body.appendChild(feed);
