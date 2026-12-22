@@ -1,4 +1,5 @@
-// BUILD 173/175. FEEDBACK AFTER EVERY ACTION AND THE LIST OF INCAPACITATED UNITS.
+// BUILD 173/175/179. FEEDBACK AFTER EVERY ACTION AND THE LIST OF INCAPACITATED UNITS.
+// 0) Build 179: the info cards of the valid targets (#infoLayer of demo-ui-105) are hidden for as long as the shot window #sd of demo-ui-110 exists (body.sdOn, also body.sdDec). Before, they only stayed hidden for 3.5 s after the pick (body.tgtDone of demo-ui-109) and came back while the result was still open.
 // 1) FEEDBACK CARD (#actFeed). Build 175: it sits at the LOG (top left, to the right of the LOG tab: left 44 px, top 62 px; while the log window is open it moves to the right of it) and EVERY message is also WRITTEN INTO THE LOG: a log event {t:'fb', text} is pushed after the events of the action and formatted by a wrapper of fmt as "> text" (the lines of one message are joined with a line break); the log text is refreshed at once.
 //    doApply is wrapped: the state before is kept (state objects are replaced, never changed in place), and when the action has been applied the two states are compared (at once; polled up to 2 s when the state has not changed yet).
 //    The result is a SHORT text, at most 4 lines, for example "Infiltrator dal jednotce Cherub 18 zranění." / "Cherub umírá." The actor is the operative of the action; for the last pass of a reaction window or a fight it is the attacker of the shot or fight kept in s.react / s.fight of the state before.
@@ -8,7 +9,8 @@
 // 2) The window "Akce" lists the INCAPACITATED units under the units that have already played (under "Už hráli"): a dimmed, crossed-out name in the colour of its player.
 (()=>{
 const css=document.createElement('style');
-css.textContent='#actFeed{position:fixed;left:calc(44px + var(--sal,0px));top:calc(62px + var(--sat,0px));z-index:17;display:flex;flex-direction:column;gap:6px;align-items:stretch;width:min(340px,70vw);pointer-events:none}body:has(#wLog.open) #actFeed{left:calc(356px + var(--sal,0px))}'
+css.textContent='body.sdOn #infoLayer,body.sdDec #infoLayer{display:none!important}'
++'#actFeed{position:fixed;left:calc(44px + var(--sal,0px));top:calc(62px + var(--sat,0px));z-index:17;display:flex;flex-direction:column;gap:6px;align-items:stretch;width:min(340px,70vw);pointer-events:none}body:has(#wLog.open) #actFeed{left:calc(356px + var(--sal,0px))}'
 +'#actFeed .fb{pointer-events:auto;cursor:pointer;background:rgba(14,16,19,.97);border:1px solid var(--line);border-left:4px solid var(--c,var(--acc));box-shadow:0 6px 24px rgba(0,0,0,.55);padding:6px 12px 7px;transition:opacity .5s;animation:fbin .25s ease-out}'
 +'#actFeed .fb.out{opacity:0}#actFeed .fb .l{font:14px/1.4 var(--body);color:var(--text)}#actFeed .fb .l.bad{color:#f4a8a3}#actFeed .fb .l.good{color:#bff0c6}#actFeed .fb .l.warn{color:#f0dc9a}#actFeed .fb .l.dim{color:var(--dim)}#actFeed .fb .l.dead{color:#ff8a80;font-weight:700}'
 +'@keyframes fbin{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}.actres{display:none!important}body.menuMode #actFeed{display:none}'
