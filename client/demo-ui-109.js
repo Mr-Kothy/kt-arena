@@ -1,23 +1,16 @@
-// BUILD 170/172/176/177/178. TWO THINGS ABOUT A SHOT (build 178: the step bar and the "Pass" button of the reaction windows are gone, the shot window is demo-ui-110).
-// 1) SHOT ANIMATION WITH A FOCUSED CAMERA (build 177: BOLDER). When a shot is resolved (event 'shoot' reaches absorb of demo-ui-5) the camera glides to the middle between the shooter and the target and zooms so that both are in view; then (3 s in all):
-//    a bright muzzle flash at the shooter, three glowing tracers in a row (width 7 px, white core, glow in the colour of the shooter), a flash disc and two expanding rings at the target (red when it was hurt, grey when not), sparks when there is damage and a big number (44 px, with a thick outline) that rises above the target: "-n", "bez zraneni" or "VYRAZEN". A thin dashed line between both stays for about 2 s.
-//    An identical event handled within 2.5 s is ignored. The ids of the event are read as attacker / attackerId / operativeId and target / targetId; an exception is reported by the red error box of demo-ui-90 (window.__ktReport).
-// 2) THE TARGET POPUPS (#infoLayer of demo-ui-105, the cards of valid targets and the reasons) are hidden as soon as a target is PICKED (build 177): doApply of an action with a target or of a shoot / fight sets body.tgtDone; it stays for as long as a reaction window (s.react) exists and for 3.5 s after the last such step (a check every 500 ms) and also during the animation (body.shotFx).
+// BUILD 170/177/178/182. SHOT ANIMATION WITH A FOCUSED CAMERA (the shot window itself is demo-ui-110).
+// When a shot is resolved (event 'shoot' reaches absorb of demo-ui-5) the camera glides to the middle between the shooter and the target and zooms so that both are in view; then (3 s in all):
+// a bright muzzle flash at the shooter, three glowing tracers in a row (width 7 px, white core, glow in the colour of the shooter), a flash disc and two expanding rings at the target (red when it was hurt, grey when not), sparks when there is damage and a big number (44 px, with a thick outline) that rises above the target: "-n", "bez zraneni" or "VYRAZEN". A thin dashed line between both stays for about 2 s.
+// An identical event handled within 2.5 s is ignored. The ids of the event are read as attacker / attackerId / operativeId and target / targetId; an exception is reported by the red error box of demo-ui-90 (window.__ktReport).
+// Build 182: the hiding of the target cards (body.tgtDone and body.shotFx) was removed from here: body.cardsHold of demo-ui-112 (until the action Shoot is chosen again) and body.sdOn of demo-ui-111 (while the shot window is open) do it.
 (()=>{
 const rep=(t,e)=>{try{window.__ktReport&&window.__ktReport(t,e);}catch(x){}};
-const css=document.createElement('style');
-css.textContent='body.shotFx #infoLayer,body.tgtDone #infoLayer{display:none!important}';
-document.head.appendChild(css);
-let pickT=0;
-const _da=doApply;doApply=function(a){try{if(a&&(a.target||a.kind==='shoot'||a.kind==='fight')){pickT=Date.now();document.body.classList.add('tgtDone');}}catch(e){}return _da.apply(this,arguments);};
-setInterval(()=>{try{const b=document.body;if(typeof S!=='undefined'&&S&&S.react)pickT=Date.now();if(b.classList.contains('tgtDone')&&Date.now()-pickT>3500)b.classList.remove('tgtDone');}catch(e){}},500);
-const FX=[],seen=new Map();let camTw=null,offT=0;
+const FX=[],seen=new Map();let camTw=null;
 function focus(a,b){try{const mx=(a.pos.x+b.pos.x)/2,my=(a.pos.y+b.pos.y)/2,d=Math.hypot(a.pos.x-b.pos.x,a.pos.y-b.pos.y),from=CAM.T.slice(),fd=CAM.dist,td=Math.min(60,Math.max(11,d*1.5+9)),t0=performance.now();camTw=t0;
   const step=now=>{if(camTw!==t0)return;const k=Math.min(1,(now-t0)/650),e=k<0.5?2*k*k:1-Math.pow(-2*k+2,2)/2;CAM.T=[from[0]+(mx-from[0])*e,from[1]+(my-from[1])*e,from[2]+(0-from[2])*e];CAM.dist=fd+(td-fd)*e;dirty=true;if(k<1)requestAnimationFrame(step);};requestAnimationFrame(step);}catch(e){rep('ui-109 focus',e);}}
 function startShot(e){if(mode!=='game'||PG||!S||!S.operatives)return;const aid=e.attacker||e.attackerId||e.operativeId,tid=e.target||e.targetId,A=S.operatives[aid],T=S.operatives[tid];if(!A||!T)return;
  const key=JSON.stringify(e),t=performance.now();for(const[k,tt]of seen)if(t-tt>2500)seen.delete(k);if(seen.has(key))return;seen.set(key,t);
- FX.push({a:aid,b:tid,t0:t,dmg:e.damage||0,out:T.removed||T.wounds<=0});focus(A,T);
- document.body.classList.add('shotFx');clearTimeout(offT);offT=setTimeout(()=>document.body.classList.remove('shotFx'),3400);dirty=true;}
+ FX.push({a:aid,b:tid,t0:t,dmg:e.damage||0,out:T.removed||T.wounds<=0});focus(A,T);dirty=true;}
 const _ab=absorb;absorb=function(events,before,now){const r=_ab.apply(this,arguments);try{for(const e of events)if(e&&e.t==='shoot')startShot(e);}catch(x){rep('ui-109 shot',x);}return r;};
 const _p=paint;paint=function(now){_p(now);try{if(!FX.length||mode!=='game'||PG||!S||!S.operatives)return;const B=basis(),tn=performance.now(),sc=cv.width/(innerWidth||cv.width);cx.save();cx.lineCap='round';
  for(let i=FX.length-1;i>=0;i--){const f=FX[i],age=(tn-f.t0)/1000;if(age>3.1){FX.splice(i,1);continue;}dirty=true;
@@ -32,7 +25,7 @@ const _p=paint;paint=function(now){_p(now);try{if(!FX.length||mode!=='game'||PG|
    if(ia<0.5){const s=ia/0.5;cx.globalAlpha=0.7*(1-s);cx.fillStyle=hitc;cx.shadowColor=hitc;cx.shadowBlur=40*sc;cx.beginPath();cx.arc(p1[0],p1[1],(18+56*s)*sc,0,7);cx.fill();cx.shadowBlur=0;}
    for(let rr=0;rr<2;rr++){const qq=q-rr*0.12;if(qq<0)continue;const ring=ringPts(T.pos.x,T.pos.y,r0+qq*2.2,B,0.07+zT);cx.globalAlpha=Math.max(0,1-qq*1.15);cx.strokeStyle=hitc;cx.lineWidth=Math.max(3,(f.out?9:6)*sc);cx.beginPath();ring.forEach((r,j)=>j?cx.lineTo(r[0],r[1]):cx.moveTo(r[0],r[1]));cx.closePath();cx.stroke();}
    if(f.dmg>0&&ia<0.7){const s=ia/0.7;cx.globalAlpha=1-s;cx.strokeStyle='#ffd27a';cx.lineWidth=Math.max(2,3*sc);for(let n=0;n<10;n++){const an=n*0.628+0.3,r1=(14+70*s)*sc,r2=(14+70*s+16*(1-s))*sc;cx.beginPath();cx.moveTo(p1[0]+Math.cos(an)*r1,p1[1]+Math.sin(an)*r1*0.7);cx.lineTo(p1[0]+Math.cos(an)*r2,p1[1]+Math.sin(an)*r2*0.7);cx.stroke();}}
-   const up=proj([T.pos.x,T.pos.y,zT+opH(T)+0.6+q*2.0],B),txt=f.out?T2('VY\u0158AZEN','INCAPACITATED'):(f.dmg>0?'\u2212'+f.dmg:T2('bez zran\u011bn\u00ed','no damage'));
+   const up=proj([T.pos.x,T.pos.y,zT+opH(T)+0.6+q*2.0],B),txt=f.out?T2('VYŘAZEN','INCAPACITATED'):(f.dmg>0?'−'+f.dmg:T2('bez zranění','no damage'));
    cx.globalAlpha=Math.max(0,Math.min(1,(2.6-ia)/0.7));const sz=Math.round((f.out?52:44)*sc),pop=ia<0.2?1+(0.2-ia)*3:1;cx.font='700 '+Math.round(sz*pop)+'px Barlow Condensed, Arial Narrow, sans-serif';cx.textAlign='center';cx.lineJoin='round';cx.lineWidth=Math.max(5,9*sc);cx.strokeStyle='rgba(0,0,0,.9)';cx.strokeText(txt,up[0],up[1]);cx.fillStyle=f.out?'#ff5a4d':(f.dmg>0?'#ffd27a':'#cfd6dd');cx.fillText(txt,up[0],up[1]);}}
  cx.restore();}catch(e){try{cx.restore();}catch(x){}rep('ui-109 paint',e);}};
 })();
