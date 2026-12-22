@@ -1,4 +1,4 @@
-// BUILD 180/181/183. TWO THINGS.
+// BUILD 180/181/183/184. TWO THINGS.
 // 1) THE INFO CARDS OF THE TARGETS (#infoLayer of demo-ui-105) STAY CLOSED AFTER A SHOT until the action SHOOT is chosen again: a shoot / counteract-shoot action sets body.cardsHold (a CSS rule hides #infoLayer), a click on the Shoot action in the panels removes it.
 //    Build 183: the Shoot action of the panel Akce (demo-ui-97) is a ROW (div.ar with the name in b.an), not a button; the click handler looked only for buttons, so after the first shot the cards never came back. Now a click on a button OR on a row that is not dimmed (.ar:not(.off)) counts when its name is Strelba / Shoot.
 //    (Build 179 hid them only while the shot window was open.)
@@ -8,6 +8,7 @@
 //    Where the mouse is over the empty part of the footprint (a courtyard, a gap in a wall) no pop-up is shown for the building itself.
 //    BUILD 181: pieces WITHOUT a voxel model (rubble, fire steps, other flat pieces) are tested next to the model with their own footprint (the same convex-hull test as demo-ui-105, but every piece, not only the nearest one to the camera). The rubble that lies inside a building was never shown, because the building was nearer to the camera and won,
 //    and the floor cubes of the building were hit under the mouse. Now such a piece wins when it is not farther from the camera than the cube under the mouse (plus 1.5 inch): a wall in front of it still wins, the floor and the empty space behind do not.
+//    BUILD 184: nothing of this is shown while the hover pop-up of an operative (#oppop) is open (demo-ui-105 hides the terrain pop-up then; the flat pieces would have brought it back).
 (()=>{
 const css=document.createElement('style');
 css.textContent='body.cardsHold #infoLayer{display:none!important}';
@@ -96,6 +97,7 @@ function show(t,e,res){const en=(typeof getLang==='function'&&getLang()==='en'),
  place(t,e);}
 let last={t:0,x:-99,y:-99,res:null,fl:null};
 cv.addEventListener('pointermove',e=>{try{if(e.buttons||mode!=='game'||typeof TERRAIN==='undefined')return;const t=tip();if(!t)return;
+ const op=document.getElementById('oppop');if(op&&op.style.display==='block')return;
  const now=performance.now();let res=last.res,fl=last.fl;
  if(now-last.t>50||Math.hypot(e.clientX-last.x,e.clientY-last.y)>3){const r=cv.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width,py=(e.clientY-r.top)*H/r.height,k=W/(innerWidth||W),B=basis();res=pick(px,py,B,9*k);fl=flatPick(px,py,B);last={t:now,x:e.clientX,y:e.clientY,res,fl};}
  if(fl&&(!res||fl.d<=res.d+1.5)){showFlat(t,e,fl.t);return;}
