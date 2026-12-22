@@ -1,35 +1,35 @@
-// BUILD 169. FIVE SMALL THINGS.
-// 1) THE MOVEMENT WINDOW (#kcalc, demo-ui-66 / 100) is shown only while a move is being made: a drag with a ghost (mdrag.ghost), a picked place (clickPrev.ghost) or an unfinished move (pend). The class body.kmove is set by this file (every 100 ms); outside of it #kcalc is hidden by CSS. With ?debug in the address it stays as before.
-// 2) THE CP POP-UP (the pop-up under the CP chip, demo-ui-22 / 45 / 80 and the Approved Ops files): the row "VP" is called "Victory points" and is the LAST row. The row "Communion" (demo-ui-80) belongs to the VESPID STINGWINGS: it exists only when a Vespid team plays and shows their Communion points
-//    (each turning point D3, +1 with a living Oversight Drone; a Vespid may shoot only the closest enemy within 8″, any other target costs 1 point; the Strain Leader once per activation for free). It is now labelled so and has a tooltip.
-// 3) THE MISSION IN THE TOP BAR: a chip "Mission: <crit op> · Kill op" (Joint Ops: the number of the mission) at the left of the bar, in the game only.
-// 4) THE BUTTON END ACTIVATION (#endAct, demo-ui-51) is smaller (font, padding, auto width) and lies UNDER the info cards of the Sight view (#endAct z-index 13; #infoLayer of demo-ui-105 z-index 34), so it no longer covers their pop-ups.
-// 5) IN THE PANEL "Akce" (demo-ui-97) a dimmed action does not say "not enough AP": the dimmed row is enough (other reasons stay).
+// BUILD 169. FOUR THINGS.
+// 1) THE WINDOW OF THE CALCULATION OF A MOVE (#kcalc, demo-ui-66 / 100) is shown ONLY WHILE A MOVE IS BEING MADE: a drag of the operative (mdrag), a clicked preview (clickPrev) or an unconfirmed move (pend). The rest of the time it carries the class ktOff (display none), checked 7 times a second.
+// 2) THE CP POP-UP (top, centre; made by demo-ui-22 block 3 / 27, extended by demo-ui-80): the row "VP" is renamed to "Victory points" and moved to the very BOTTOM; a MISSION row is added at the top (the Crit op of the game, or the Joint Ops mission), and the same text is a small label under the CP chip, visible while the pop-up is closed.
+//    The row "Communion" is the resource of the Vespid Stingwings (s.comm, demo-ui-80): points that a Vespid spends to shoot a target other than the closest one within 8 inches; every turning point the player gets D3 (+1 with a living Oversight Drone). It exists only when a Vespid team plays; the row is renamed "Communion (Vespid points)" so that it says what it is.
+// 3) THE PANEL "Akce": a dimmed row of an action no longer says "not enough AP" (the greyed row is enough). Other reasons stay.
+// 4) The small pieces of CSS for 1) and 2).
 (()=>{
 const css=document.createElement('style');
-css.textContent='body:not(.kmove):not(.ktdebug) #kcalc{display:none!important}'
-+'#endAct{font-size:14px!important;padding:4px 12px!important;line-height:1.2!important;min-height:0!important;height:auto!important;width:auto!important;min-width:0!important;z-index:13!important}'
-+'#infoLayer{z-index:34!important}'
-+'#chips .msn{font-family:var(--hd);letter-spacing:.08em;text-transform:uppercase;border-left-color:var(--acc)}';
+css.textContent='#kcalc.ktOff{display:none!important}'
++'.cpwrap .mlab{position:absolute;top:100%;left:50%;transform:translateX(-50%);margin-top:3px;white-space:nowrap;font:600 12px var(--hd);letter-spacing:.14em;text-transform:uppercase;color:var(--dim);pointer-events:none}.cpwrap:hover .mlab,.cpwrap.open .mlab{display:none}'
++'.cppop .cprow.mis .cpmv{font-family:var(--hd);font-size:18px;letter-spacing:.06em;text-transform:uppercase;color:var(--text)}';
 document.head.appendChild(css);
 
-// ---- 1) movement window only while moving ----
-const moving=()=>{try{return !!((typeof mdrag!=='undefined'&&mdrag&&mdrag.ghost)||(typeof clickPrev!=='undefined'&&clickPrev&&clickPrev.ghost)||(typeof pend!=='undefined'&&pend));}catch(e){return false;}};
-setInterval(()=>{try{document.body.classList.toggle('kmove',moving());}catch(e){}},100);
+// ---- 1) move window only while moving ----
+setInterval(()=>{try{const k=document.getElementById('kcalc');if(!k)return;const mv=!!((typeof mdrag!=='undefined'&&mdrag)||(typeof clickPrev!=='undefined'&&clickPrev)||(typeof pend!=='undefined'&&pend));k.classList.toggle('ktOff',!mv);}catch(e){}},140);
 
-// ---- 2) CP pop-up, 3) mission chip ----
-function cpTidy(){const pop=document.querySelector('#chips .cppop');if(!pop)return;let vp=null;
- for(const rw of pop.querySelectorAll('.cprow')){const l=rw.querySelector('.cplab');if(!l)continue;const t=l.textContent.trim();
-  if(t==='VP'||t==='Victory points'){l.textContent='Victory points';vp=rw;}
-  else if(/^Communion/.test(t)){l.textContent=T2('Communion (body Vespidů)','Communion (Vespid points)');rw.title=T2('Společenství Vespid Stingwings: každé kolo D3 bodů (+1 se živým Oversight Dronem). Vespid smí střílet jen na nejbližší cíl do 8″, jiný cíl stojí 1 bod.','Vespid Stingwings Communion: D3 points each turning point (+1 with a living Oversight Drone). A Vespid may shoot only the closest enemy within 8″; any other target costs 1 point.');}}
- if(vp)pop.appendChild(vp);}
-function missionName(){if(!S||PG||mode!=='game'||!S.operatives)return'';
- if(S.joint){let t='';try{t=loc('menu.j'+S.joint.mission);}catch(e){}if(!t||t==='menu.j'+S.joint.mission)t='Joint Ops '+S.joint.mission;return t;}
- const m=S.mission;if(!m)return'';const c=m.critOp;let t='';try{t=loc('crit.'+c);}catch(e){}if(!t||t==='crit.'+c)t=m.critName||('Crit op '+c);return t+' \u00b7 Kill op';}
-function missionChip(){const c=document.getElementById('chips');if(!c||c.querySelector('.msn'))return;const n=missionName();if(!n)return;const s=document.createElement('span');s.className='chip msn';s.textContent=T2('Mise: ','Mission: ')+n;c.insertBefore(s,c.firstChild);}
-const _ch=chips;chips=function(){const r=_ch.apply(this,arguments);try{cpTidy();missionChip();}catch(e){}return r;};
+// ---- 2) CP pop-up ----
+function missionName(){try{if(!S)return'';if(S.joint){const k='menu.j'+S.joint.mission,v=loc(k);return T2('Joint Ops: ','Joint Ops: ')+(v&&v!==k?v:T2('mise ','mission ')+S.joint.mission);}
+ if(S.mission){const c=S.mission.critOp,k='crit.'+c,v=loc(k);return 'Crit op: '+(v&&v!==k?v:c);}}catch(e){}return'';}
+const _ch=chips;chips=function(){const r=_ch.apply(this,arguments);
+ try{const c=document.getElementById('chips'),w=c&&c.querySelector('.cpwrap'),pop=c&&c.querySelector('.cppop');if(w&&pop){const m=missionName();
+  if(m&&!w.querySelector('.mlab')){const l=document.createElement('div');l.className='mlab';l.textContent=m;w.appendChild(l);}
+  for(const row of pop.querySelectorAll('.cprow')){const lab=row.querySelector('.cplab');if(!lab)continue;const t=lab.textContent.trim();
+   if(t==='VP'){lab.textContent='Victory points';pop.appendChild(row);}
+   else if(t==='Communion')lab.textContent=T2('Communion (body Vespid\u016f)','Communion (Vespid points)');}
+  if(m&&!pop.querySelector('.cprow.mis')){const row=document.createElement('div');row.className='cprow mis';const lab=document.createElement('div');lab.className='cplab';lab.textContent=T2('Mise','Mission');const v=document.createElement('div');v.className='cpmv';v.textContent=m;row.appendChild(lab);row.appendChild(v);
+   const h=pop.querySelector('.cpph');pop.insertBefore(row,h?h.nextSibling:pop.firstChild);}
+  const vp=[...pop.querySelectorAll('.cprow')].find(r=>{const l=r.querySelector('.cplab');return l&&l.textContent==='Victory points';});if(vp)pop.appendChild(vp);}}catch(e){}
+ return r;};
 
-// ---- 5) no "not enough AP" text in the panel Akce ----
-function clean(){try{for(const s of document.querySelectorAll('#panel .acts .ar.off .ab')){if(/^(nedost\. AP|not enough AP)/.test(s.textContent))s.textContent='';}}catch(e){}}
-const _uc=unitCard;unitCard=function(add,h,L){const r=_uc(add,h,L);clean();return r;};
+// ---- 3) no "not enough AP" text in the Akce panel ----
+const fixAp=()=>{try{for(const s of document.querySelectorAll('#panel .acts .ar.off .ab')){if(/^(nedost\. AP|not enough AP)/i.test(s.textContent))s.textContent='';}}catch(e){}};
+try{const P=document.getElementById('panel');if(P)new MutationObserver(fixAp).observe(P,{childList:true,subtree:true});}catch(e){}
+setInterval(fixAp,500);
 })();
