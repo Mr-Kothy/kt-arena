@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=165;
+const KT_BUILD=166;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -508,8 +508,11 @@ for(const p of picks){if(!allowed.includes(p.id))out.push({kind:'notAllowed',id:
 const def=EQUIP_UNIVERSAL.find(e=>e.id===p.id);if(def&&def.sub){const sub=p.sub||[];if(sub.length!==def.sub.n||sub.some(x=>!def.sub.opts.includes(x)))out.push({kind:'sub',id:p.id});}}
 return out;}
 const PG_PREFIX=/^(Sanctifier|Canoptek Macrocyte|Canoptek|Battleclade) /;
+// build 166: every operative keeps ONE melee and at most ONE ranged weapon (the first of each type in the order of the datacard, after the choice of the roster option). The profiles of one weapon, written "name (profile)", count as one weapon and stay together.
+const wBase=n=>String(n).replace(/\s*\(([^)]*)\)\s*$/,'');
+function oneOfEachType(ws){const first={},out=[];for(const w of ws){const b=wBase(w.name);if(first[w.type]===undefined){first[w.type]=b;out.push(w);}else if(first[w.type]===b)out.push(w);}return out;}
 function buildOperatives(team,roster,owner){const out=[];roster.forEach((e,i)=>{const d=team.operatives.find(o=>o.id===e.type);const opts=optionsOf(team,e.type),keep=opts&&opts[e.option]?opts[e.option]:null;
-const weapons=(keep?d.weapons.filter(w=>keep.some(k=>w.name.toLowerCase().startsWith(k))):d.weapons).map(w=>({...w,wr:[...(w.wr||[])]}));
+const weapons=oneOfEachType((keep?d.weapons.filter(w=>keep.some(k=>w.name.toLowerCase().startsWith(k))):d.weapons).map(w=>({...w,wr:[...(w.wr||[])]})));
 out.push({id:owner+i,owner,typeId:d.id,name:d.name.replace(PG_PREFIX,''),apl:d.apl,move:d.move,save:d.save,wounds:d.wounds,baseMm:d.baseMm,keywords:d.keywords,weapons,pos:{x:-10,y:-10}});});return out;}
 const PG_ORDER=['teams','roll','decide','objectives','crit','zone','roster','revealRoster','equip','revealEquip','ready'];
 function createPregame({seed=1,mode='pvp',fixedMarkers=null,teams={}}){const solo=mode==='joint';
@@ -8473,12 +8476,13 @@ function start(){
 setTimeout(()=>{try{start();}catch(e){console.error(e);}},700);
 })();
 
-// ACTION LIST IN THE PANEL "Průběh" (build 136). When the active operative is selected in the firefight, the panel shows what it can do now:
-// 1) A line with its weapons: ONE ranged and ONE melee weapon as they were chosen in the roster (buildOperatives keeps only the chosen ones). Profiles of one weapon, written as "name (profile)" (Plasma gun (standard) / (supercharge), Twin hand flamers (focused) / (twin torrent)),
+// ACTION LIST IN THE PANEL "Akce" (build 136; renamed from "Průběh" in build 166). When the active operative is selected in the firefight, the panel shows what it can do now:
+// 1) A line with its weapons: ONE ranged and ONE melee weapon as they were chosen in the roster (buildOperatives keeps only the chosen ones; build 166: engine pregame.js keeps one melee and at most one ranged weapon of every operative). Profiles of one weapon, written as "name (profile)" (Plasma gun (standard) / (supercharge), Twin hand flamers (focused) / (twin torrent)),
 //    are shown as ONE weapon with its profiles; the same name with a different TYPE in the brackets (Brazier of holy fire (ranged) / (melee)) is a ranged and a melee weapon, never merged.
 // 2) The six basic actions in a fixed order: Reposition, Dash, Fall Back, Charge, Shoot, Fight. An action the engine offers (legalActions) is lit; an action it does not offer is dimmed and says why (Conceal, control range of an enemy, no AP, already done, no target, no weapon).
-//    Movement actions are done by dragging the operative on the map (the preview chooses the combination, as before): a click on their row only reminds this. Shoot lists the profiles of the ranged weapon and under each the targets; Fight lists the targets.
-// 3) Everything else the engine offers in this activation (markers, mission and equipment actions, special actions of the operative or of the map) is listed under "Special actions", one button each.
+//    Movement actions are done by dragging the operative on the map (the preview chooses the combination, as before): a click on their row only reminds this.
+//    BUILD 166: SHOOT is a two-step choice. A click on the row opens the list of TARGETS (step 1/2); a click on a target opens the WEAPONS that can shoot it (step 2/2; when only one weapon can, the shot is made at once). "Other target" goes back. The mouse over a target highlights it on the map (demo-ui-22 hover). Fight lists its targets as before.
+// 3) Everything else the engine offers in this activation (markers, mission and equipment actions, special actions of the operative or of the map) is listed under "Special actions", one button each. BUILD 166: when such an action has several targets (or several weapons) the group is ONE button; its click shows the targets, then the weapons (the same two steps). A group with one possible target keeps its direct buttons.
 // 4) End activation, Undo and the ploy buttons stay as they were. Before the activation (choosing Engage / Conceal) and during reactions, fights and other decisions the old panel is used.
 (()=>{
 const KINDS=['reposition','dash','fallBack','charge','shoot','fight'],MOVE=['reposition','dash','fallBack','charge'];
@@ -8496,7 +8500,28 @@ function why(o,k,L){const has=r=>(o.done||[]).some(d=>r.test(String(d))),left=(t
  if(k==='shoot'){if(!o.weapons.some(w=>w.type==='ranged'))return T2('nemá střeleckou zbraň','no ranged weapon');if(o.order==='conceal')return T2('Conceal: střelba jen se zbraní Silent','Conceal: only Silent weapons shoot');if(inCr)return T2('v dosahu kontroly nepřítele','in enemy control range');return T2('žádný platný cíl','no valid target');}
  if(k==='fight'){if(!o.weapons.some(w=>w.type==='melee'))return T2('nemá zbraň na blízko','no melee weapon');if(!inCr)return T2('nikdo v dosahu kontroly','nobody in control range');}
  return T2('teď nelze','not available now');}
+// ---- build 166: two-step choice (target, then weapon) ----
+let pick=null,pkKey='';
+const tn=t=>(S.operatives[t]?nm(t):String(t));
+const tkey=a=>a.target||a.marker||'';
+const hv=(b,id)=>{if(!S.operatives[id])return;b.onmouseenter=()=>{try{window.__ui23.setHv(id);}catch(e){}};b.onmouseleave=()=>{try{window.__ui23.setHv(null);}catch(e){}};};
+const wLabel=(o,a)=>{const w=o.weapons[a.weapon];if(!w)return lbl(a);const p=prof(w.name,w.type);return base(w.name)+(p?' ('+p+')':'')+' · '+stats(w);};
+const runAct=a=>{pick=null;if(MOVEKINDS.includes(a.kind)){pend=a;path=[];render();}else if(a.kind==='smokeGrenade'){smokeMode=a;msg=loc('smoke.hint');render();}else doApply(a);};
+function picker(o,list,withBack){const box=E('div','');box.style.cssText='margin:2px 0 6px 26px';
+ const tg=[...new Set(list.map(tkey))];
+ if(!pick.t){box.appendChild(E('div','hint','1/2 · '+T2('Vyber cíl','Pick a target')));const rw=E('div','row');
+  for(const t of tg){const acts=list.filter(a=>tkey(a)===t),b=btn(tn(t),()=>{if(acts.length===1)runAct(acts[0]);else{pick.t=t;render();}});b.style.fontSize='14px';hv(b,t);rw.appendChild(b);}box.appendChild(rw);}
+ else{box.appendChild(E('div','hint','2/2 · '+T2('Vyber zbraň proti ','Pick a weapon against ')+tn(pick.t)));const rw=E('div','row');
+  for(const a of list.filter(a=>tkey(a)===pick.t)){const b=btn(a.weapon!==undefined?wLabel(o,a):lbl(a),()=>runAct(a));b.style.fontSize='14px';rw.appendChild(b);}box.appendChild(rw);
+  const bk=btn('‹ '+T2('Jiný cíl','Other target'),()=>{pick.t=null;render();},'ghost');bk.style.fontSize='13px';box.appendChild(bk);}
+ return box;}
+function groupUI(o,k,arr){const tks=[...new Set(arr.map(tkey).filter(Boolean))],ws=[...new Set(arr.map(a=>a.weapon).filter(w=>w!==undefined))];
+ if(tks.length<2&&ws.length<2)return null;if(!tks.length)return null;
+ const box=E('div',''),key='g:'+k,open=!!(pick&&pick.k===key);box.appendChild(E('div','hint',k));
+ const b=btn(k+(open?'':' …'),()=>{pick=open?null:{k:key,t:null};render();},open?'pri':'');b.style.fontSize='14px';box.appendChild(b);
+ if(open)box.appendChild(picker(o,arr,true));return box;}
 function build(o,L){const out=[],H=t=>out.push(['h',t]),A=e=>out.push(['e',e]);
+ const kk=o.id+'|'+(o.done||[]).length+'|'+o.spent+'|'+S.tp;if(kk!==pkKey){pkKey=kk;pick=null;}
  const left=(typeof aplEff==='function'?aplEff(o):o.apl)-o.spent;
  H(T2('Akce operativce','Operative actions')+' · AP '+left+' · '+(o.order==='conceal'?'Conceal':'Engage'));
  // weapons
@@ -8507,17 +8532,18 @@ function build(o,L){const out=[],H=t=>out.push(['h',t]),A=e=>out.push(['e',e]);
  // basic actions
  const cont=E('div','acts');
  for(const k of KINDS){const list=L.filter(a=>a.type==='performAction'&&a.kind===k&&a.operativeId===o.id),on=list.length>0;
-  const row=E('div','ar '+(on?'on':'off'));row.appendChild(E('span','az',on?'▶':'·'));row.appendChild(E('b','an',NAME(k)));row.appendChild(E('span','ab',on?(MOVE.includes(k)?T2('táhni operativce na mapě','drag the operative on the map'):''):why(o,k,L)));row.appendChild(E('span','ap',ap(k)+' AP'));cont.appendChild(row);
+  const row=E('div','ar '+(on?'on':'off'));row.appendChild(E('span','az',on?'▶':'·'));row.appendChild(E('b','an',NAME(k)));row.appendChild(E('span','ab',on?(MOVE.includes(k)?T2('táhni operativce na mapě','drag the operative on the map'):(k==='shoot'?T2('vyber cíl a zbraň','pick a target and a weapon'):'')):why(o,k,L)));row.appendChild(E('span','ap',ap(k)+' AP'));cont.appendChild(row);
   if(MOVE.includes(k)){if(on)row.onclick=()=>toast(T2('Pohyb: táhni operativce na mapě (nebo klikni na místo a potvrď druhým kliknutím).','Move: drag the operative on the map (or click a spot and confirm with a second click).'));continue;}
   if(!on)continue;
-  if(k==='shoot'){for(const g of families(o,'ranged')){for(const it of g.items){const acts=list.filter(a=>a.weapon===it.i);if(!acts.length)continue;const box=E('div','');box.style.cssText='margin:2px 0 6px 26px';box.appendChild(E('div','hint',g.base+(it.p?' ('+it.p+')':'')+' · '+stats(it.w)));const rw=E('div','row');for(const a of acts){const b=btn('→ '+nm(a.target),()=>doApply(a));b.style.fontSize='14px';rw.appendChild(b);}box.appendChild(rw);cont.appendChild(box);}}}
-  else{const box=E('div','');box.style.cssText='margin:2px 0 6px 26px';const rw=E('div','row');for(const a of list){const b=btn(a.target?'→ '+nm(a.target):lbl(a),()=>doApply(a));b.style.fontSize='14px';rw.appendChild(b);}box.appendChild(rw);cont.appendChild(box);}}
+  if(k==='shoot'){row.onclick=()=>{pick=(pick&&pick.k==='shoot')?null:{k:'shoot',t:null};render();};if(pick&&pick.k==='shoot')cont.appendChild(picker(o,list,true));}
+  else{const box=E('div','');box.style.cssText='margin:2px 0 6px 26px';const rw=E('div','row');for(const a of list){const b=btn(a.target?'→ '+nm(a.target):lbl(a),()=>doApply(a));b.style.fontSize='14px';hv(b,a.target);rw.appendChild(b);}box.appendChild(rw);cont.appendChild(box);}}
  A(cont);
  // special actions
  const rest=L.filter(a=>a.type!=='activate'&&a.type!=='ploy'&&a.type!=='endActivation'&&a.type!=='declineCounteract'&&!(a.type==='performAction'&&KINDS.includes(a.kind))&&!(a.kind&&MOVEKINDS.includes(a.kind)&&a.type==='performAction'));
  const groups={};for(const a of rest){const k=(a.type==='counteract'?'Counteract: ':'')+NAME(a.kind||a.type);(groups[k]=groups[k]||[]).push(a);}
  const keys=Object.keys(groups);
- if(keys.length){H(T2('Speciální akce','Special actions'));for(const k of keys){const box=E('div','');box.appendChild(E('div','hint',k));const rw=E('div','row');for(const a of groups[k]){const b=btn(lbl(a),()=>{if(MOVEKINDS.includes(a.kind)){pend=a;path=[];render();}else if(a.kind==='smokeGrenade'){smokeMode=a;msg=loc('smoke.hint');render();}else doApply(a);});b.style.fontSize='14px';rw.appendChild(b);}box.appendChild(rw);A(box);}}
+ if(keys.length){H(T2('Speciální akce','Special actions'));for(const k of keys){const g=groupUI(o,k,groups[k]);if(g){A(g);continue;}
+  const box=E('div','');box.appendChild(E('div','hint',k));const rw=E('div','row');for(const a of groups[k]){const b=btn(lbl(a),()=>runAct(a));b.style.fontSize='14px';rw.appendChild(b);}box.appendChild(rw);A(box);}}
  return out;}
 const _uc=unitCard;
 unitCard=function(add,h,L){
@@ -8890,6 +8916,61 @@ window.__ktInfoBoxes=function(boxes,B){try{
 cv.addEventListener('pointermove',e=>{if(!anchors.length&&hov===null)return;let id=null,bd=28;if(!e.buttons)for(const a of anchors){if(!a.bad)continue;const d=Math.hypot(a.x-e.clientX,a.y-e.clientY);if(d<bd){bd=d;id=a.id;}}if(id!==hov){hov=id;dirty=true;}});
 cv.addEventListener('pointerleave',()=>{if(hov!==null){hov=null;dirty=true;}});
 setInterval(()=>{if((mode!=='game'||PG)&&layer.style.display!=='none')hide();},500);
+})();
+
+// BUILD 166. TWO THINGS.
+// 1) THE PANEL "Průběh" IS CALLED "Akce" (CS) / "Actions" (EN): the tab on the edge (#panTab, made by demo-ui-22) and the title of the window #wPanel. The data-i18n attribute of the title is removed so that applyLoca() does not bring the old name back; checked every 0.7 s (idempotent).
+// 2) RESULT OF A SPECIAL ACTION. doApply is wrapped: for a special action (performAction other than the six basic ones, a ploy, a gambit) the state before is kept (state objects are replaced, never changed in place: applyAction clones), and after the action has been applied (polled up to 3 s) the two states are compared:
+//    wounds (damage / healing), incapacitated, Stun, APL bonus or penalty, a change of order, a move of more than 0.05 inch, Blaze, CP of both players, VP, the number of equipment markers / smoke clouds and the new lines of the game log.
+//    The result is shown as a card at the top of the panel (what the action was, one line per change, red = harm, green = help, yellow = other; "no visible effect" when nothing changed; a cross closes it; it also goes away at the next turning point) and every affected operative gets a pulsing ring and an arrow on the map for 6 seconds (the actor in white).
+//    The RANGE of an action is not drawn (the engine does not return it with the action); only the units it affected are marked.
+(()=>{
+const css=document.createElement('style');
+css.textContent='.actres{margin:0 0 8px;padding:7px 10px 8px;background:var(--panel2);border:1px solid var(--line);border-left:3px solid var(--acc)}.actres .at{display:flex;justify-content:space-between;align-items:center;font-family:var(--hd);letter-spacing:.08em;text-transform:uppercase;color:var(--acc);font-size:15px}'
++'.actres .at button{padding:0 8px;font-size:14px;line-height:18px;clip-path:none;background:transparent;border:1px solid var(--line)}.actres .al{font-size:13px;line-height:1.45}.actres .al.bad{color:#f4a8a3}.actres .al.good{color:#bff0c6}.actres .al.warn{color:#f0dc9a}.actres .ad{font:11px/1.35 var(--mono);color:var(--dim);margin-top:4px}';
+document.head.appendChild(css);
+
+// ---- 1) rename ----
+function ren(){try{const t=document.getElementById('panTab');if(t&&t.textContent!==T2('AKCE','ACTIONS'))t.textContent=T2('AKCE','ACTIONS');
+ const h=document.querySelector('#wPanel .wh');if(h){const w=document.createTreeWalker(h,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){const s=n.nodeValue.trim();if(/^(Pr\u016fb\u011bh|Pr\u016fb\u011bh hry|Game|Game panel)$/i.test(s)){n.nodeValue=T2('Akce','Actions');if(n.parentNode&&n.parentNode.removeAttribute)n.parentNode.removeAttribute('data-i18n');}}}}catch(e){}}
+ren();setInterval(ren,700);
+
+// ---- 2) result of a special action ----
+const BASIC=['reposition','dash','fallBack','charge','shoot','fight'];
+let res=null;
+const colr={bad:'#e5534b',good:'#5fb27a',warn:'#ffd24a'};
+function summarize(b,a,act,log0){const L=[],ids=new Map(),mark=(id,k)=>{if(!ids.has(id)||k==='bad')ids.set(id,k);};
+ for(const id in a.operatives){const o0=b.operatives[id],o1=a.operatives[id];if(!o0)continue;const n=o1.name+' ('+id+')';
+  if(!o0.removed&&o1.removed){L.push([n+': '+T2('vyřazen','incapacitated'),'bad']);mark(id,'bad');continue;}
+  const dw=o1.wounds-o0.wounds;if(dw<0){L.push([n+': '+dw+' '+T2('zranění','wounds')+' ('+o0.wounds+' \u2192 '+o1.wounds+')','bad']);mark(id,'bad');}else if(dw>0){L.push([n+': +'+dw+' '+T2('zranění','wounds')+' ('+o0.wounds+' \u2192 '+o1.wounds+')','good']);mark(id,'good');}
+  if(!!o1.stun!==!!o0.stun){L.push([n+': '+(o1.stun?'Stun (\u22121 APL)':T2('Stun pryč','Stun removed')),o1.stun?'bad':'good']);mark(id,o1.stun?'bad':'good');}
+  const da=(o1.aplBonus||0)-(o0.aplBonus||0)-((o1.aplPen||0)-(o0.aplPen||0));if(da){L.push([n+': APL '+(da>0?'+':'')+da,da>0?'good':'bad']);mark(id,da>0?'good':'bad');}
+  if(o1.order!==o0.order&&id!==act.operativeId){L.push([n+': '+T2('příkaz ','order ')+loc('order.'+o1.order),'warn']);mark(id,'warn');}
+  const mv=Math.hypot(o1.pos.x-o0.pos.x,o1.pos.y-o0.pos.y);if(mv>0.05&&id!==act.operativeId){L.push([n+': '+T2('přesunut o ','moved by ')+mv.toFixed(1)+'\u2033','warn']);mark(id,'warn');}
+  if(!!o1.blaze!==!!o0.blaze){L.push([n+': Blaze '+(o1.blaze?T2('hoří','burning'):T2('zhasnul','out')),o1.blaze?'bad':'good']);mark(id,o1.blaze?'bad':'good');}}
+ for(const p in a.cp){const d=a.cp[p]-(b.cp[p]||0);if(d)L.push(['CP '+p+': '+(d>0?'+':'')+d+' ('+(b.cp[p]||0)+' \u2192 '+a.cp[p]+')','warn']);}
+ try{if(a.mission&&b.mission)for(const p in a.mission.vp){const d=a.mission.vp[p]-(b.mission.vp[p]||0);if(d)L.push(['VP '+p+': '+(d>0?'+':'')+d,'good']);}}catch(e){}
+ try{const c=(s,k)=>((s.eq&&s.eq[k])||[]).length,dm=c(a,'markers')-c(b,'markers'),ds=c(a,'smokes')-c(b,'smokes');if(dm)L.push([dm>0?T2('Položen marker vybavení','Equipment marker placed'):T2('Odebrán marker vybavení','Equipment marker removed'),'warn']);if(ds)L.push([ds>0?T2('Vznikl kouř','Smoke created'):T2('Kouř zmizel','Smoke gone'),'warn']);}catch(e){}
+ let extra=[];try{const nl=(typeof log!=='undefined'&&log.length>=log0)?log.slice(log0):log.slice(-3);extra=nl.map(e=>{try{return fmt(e);}catch(x){return'';}}).filter(Boolean).slice(0,4);}catch(e){}
+ return{L,ids,extra};}
+function watch(before,log0,act,title){let n=0;const iv=setInterval(()=>{n++;if(S!==before||n>25){clearInterval(iv);if(S===before)return;
+  try{const r=summarize(before,S,act,log0);res={title,L:r.L,extra:r.extra,ids:r.ids,actor:act.operativeId,t0:performance.now(),tp:S.tp};dirty=true;render();}catch(e){}}},120);}
+const _doB=doApply;doApply=function(a,k){let special=false,title='';try{special=!!a&&((a.type==='performAction'&&!BASIC.includes(a.kind))||a.type==='ploy'||a.type==='useGambit');if(special)title=lbl(a);}catch(e){}
+ const before=special?S:null,log0=special&&typeof log!=='undefined'?log.length:0;const r=_doB.apply(this,arguments);if(special)watch(before,log0,a,title);return r;};
+const _uc=unitCard;unitCard=function(add,h,L){try{if(res&&res.tp!==S.tp)res=null;if(res){const c=E('div','actres'),t=E('div','at');t.appendChild(E('span','',res.title));const x=document.createElement('button');x.textContent='\u2715';x.onclick=()=>{res=null;dirty=true;render();};t.appendChild(x);c.appendChild(t);
+  if(!res.L.length)c.appendChild(E('div','al',T2('Akce proběhla, ale na jednotky neměla viditelný vliv.','The action was carried out, but it had no visible effect on the units.')));
+  for(const[s,k]of res.L)c.appendChild(E('div','al '+k,s));
+  if(res.extra.length&&res.L.length<3)for(const s of res.extra)c.appendChild(E('div','ad',s));
+  add(c);}}catch(e){}
+ return _uc(add,h,L);};
+const _p=paint;paint=function(now){_p(now);try{if(!res||mode!=='game'||PG||!S||!S.operatives)return;const age=(performance.now()-res.t0)/1000;if(age>6)return;dirty=true;
+ const B=basis(),al=age<4?1:(6-age)/2,pulse=0.65+0.35*Math.sin(age*7);cx.save();cx.lineCap='round';
+ const show=[...res.ids.entries()];if(res.actor&&S.operatives[res.actor]&&!res.ids.has(res.actor))show.push([res.actor,'actor']);
+ for(const[id,k]of show){const o=S.operatives[id];if(!o||o.removed||o.placed===false)continue;const col=k==='actor'?'#ffffff':colr[k]||'#ffd24a',r=o.baseMm/2/25.4,z=(typeof opLift==='function'?opLift(o):0);cx.strokeStyle=col;
+  for(const[kk,w,a]of[[0.9,12,0.14],[0.6,7,0.32],[0.32,4,0.95]]){cx.globalAlpha=a*al*pulse;cx.lineWidth=w;cx.beginPath();for(let i=0;i<=32;i++){const t=i/32*Math.PI*2,q=proj([o.pos.x+Math.cos(t)*(r+kk),o.pos.y+Math.sin(t)*(r+kk),0.06+z],B);i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);}cx.closePath();cx.stroke();}
+  const p0=proj([o.pos.x,o.pos.y,opH(o)+z],B),p1=proj([o.pos.x,o.pos.y,opH(o)+z+2],B);cx.globalAlpha=0.9*al;cx.lineWidth=3;cx.beginPath();cx.moveTo(p0[0],p0[1]);cx.lineTo(p1[0],p1[1]);cx.stroke();
+  cx.fillStyle=col;cx.beginPath();cx.moveTo(p0[0],p0[1]);cx.lineTo(p0[0]-9,p0[1]-15);cx.lineTo(p0[0]+9,p0[1]-15);cx.closePath();cx.fill();}
+ cx.restore();}catch(e){}};
 })();
 
 </script></html>
