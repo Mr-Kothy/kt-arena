@@ -4,7 +4,10 @@
 // its stats as on the card (APL, Move, Save, Wounds) and below it, in the same style, how it is seen: distance, cover, obscured, valid target (and why not); an enemy that is not seen has only its red ring, no box. A friend gets a box only when
 // the viewer can use an ability or action on it right now (it is the active operative and the game offers an action with that friend as the target); otherwise only the ring is drawn. While the move reach of the active operative is shown (demo-ui-73)
 // only the boxes are drawn; once a place is picked (drag or click) everything is shown from the new place, recomputed about 7 times a second.
-// BUILD 164: the boxes are no longer drawn here: drawVis hands the list [operative, lines, lift] to window.__ktInfoBoxes (demo-ui-105), which draws cards that do not overlap and have a leader line to the model. infoBox below is the old drawing, used only when demo-ui-105 is missing.
+// BUILD 164: the boxes are no longer drawn here: drawVis hands the list to window.__ktInfoBoxes (demo-ui-105). infoBox below is the old canvas drawing, used only when demo-ui-105 is missing.
+// BUILD 165: every entry handed over is [operative, lines, lift, info]; info = {enemy, dist, valid, why, order, cover, obscured, both} (a friend: {enemy:false, dist}). A target is VALID only when the game's shootTargets lists it AND at least one ranged weapon of the viewer can reach it:
+//    weaponReach() goes through the ranged weapons (wrMap of dice.js, like shootOpts in game.js): a weapon with the rule Range X reaches only up to X inches (geo.distance), a weapon without Range reaches as far as the target is visible; on a Conceal order of the ACTIVE operative only Silent weapons count.
+//    The engine already filters by Range when it offers the shoot action (shootOpts); this makes the preview agree with it. When nothing is drawn, window.__ktInfoHide() hides the cards.
 // The switch is the button "Sight" in the top bar (demo-ui-89); the old button of this file is hidden but still pressed by it.
 // Build 87: the whole file runs in a function scope. Before, it was a plain block, and its function draw(B) was copied into the global name draw (a sloppy-mode rule), which replaced the core draw() that
 // renderMain calls without arguments; render then failed with "undefined is not an object (evaluating 'B.eye')" and the rest of the screen (panels, End activation) was not drawn.
@@ -44,22 +47,34 @@ const _p=paint;paint=function(now){try{drive();}catch(e){}_p(now);};
 function why(vo,t){try{if(geo.controlRange(t,vo))return T2('střelec je v jeho dosahu kontroly','the shooter is in its control range');
   if(Object.values(S.operatives).some(f=>!f.removed&&f.owner===vo.owner&&f.id!==vo.id&&geo.controlRange(t,f)))return T2('u cíle je spojenec střelce','a friend of the shooter is in its control range');
   if(t.order==='conceal')return T2('Conceal a v krytu','Conceal and in cover');}catch(e){}return'?';}
+// can any ranged weapon of the viewer reach the target? (Range X = at most X inches; no Range = as far as it is visible; Conceal = only Silent weapons)
+function weaponReach(vo,tg,d,active){const ws=(vo.weapons||[]).filter(w=>w.type==='ranged');
+ if(!ws.length)return{ok:false,why:T2('nemá střeleckou zbraň','has no ranged weapon')};
+ let far=null,quiet=0;
+ for(const w of ws){let m={};try{m=wrMap(w)||{};}catch(e){}
+  if(active&&vo.order!=='engage'&&!m.silent){quiet++;continue;}
+  if(m.range!==undefined&&d>m.range+1e-9){far=far===null?m.range:Math.max(far,m.range);continue;}
+  return{ok:true};}
+ if(far!==null)return{ok:false,why:T2('mimo dosah zbraní (Range '+far+'″, cíl je '+d.toFixed(1)+'″ daleko)','out of weapon range (Range '+far+'″, the target is '+d.toFixed(1)+'″ away)')};
+ return{ok:false,why:quiet?T2('Conceal: střelba jen se zbraní Silent','Conceal: only Silent weapons shoot'):'?'};}
 function labels(V){const t=performance.now();if(info&&info.id===V.o.id&&(info.k===V.key||(V.pre&&t-info.t<150)))return info.list;
  const vo=V.vo,S2=V.pre?{...S,operatives:{...S.operatives,[vo.id]:vo}}:S,list=[];let valids=[];try{valids=geo.shootTargets(S2,vo.id);}catch(e){}
  let _ints=null;const ints=()=>{if(_ints)return _ints;_ints=new Set();try{if(S.current===vo.id){for(const a of legalActions(S,geo))if(a.operativeId===vo.id)for(const k of['target','targetId','ally','friend'])if(a[k])_ints.add(a[k]);}}catch(e){}return _ints;};
  for(const tg of Object.values(S.operatives)){if(tg.id===vo.id||tg.removed||tg.placed===false)continue;const enemy=tg.owner!==vo.owner;let vis=false;try{vis=geo.visible(vo,tg);}catch(e){}
-  const lines=[];
-  if(enemy){if(vis){lines.push([T2('vidí','visible')+' · '+geo.distance(S2,vo.id,tg.id).toFixed(1)+'″'+(tg.order==='conceal'?' · Conceal':''),'#9f9']);
+  const lines=[];let inf=null;
+  if(enemy){if(vis){const d=geo.distance(S2,vo.id,tg.id);lines.push([T2('vidí','visible')+' · '+d.toFixed(1)+'″'+(tg.order==='conceal'?' · Conceal':''),'#9f9']);
    let c={};try{c=geo.cover(S2,vo.id,tg.id)||{};}catch(e){}
    if(c.both)lines.push([T2('cover + obscured (vybírá obránce)','cover + obscured (defender picks)'),'#fc6']);else{if(c.cover)lines.push([T2('v krytu (cover)','in cover'),'#fc6']);if(c.obscured)lines.push(['obscured','#fc6']);}
-   lines.push(valids.includes(tg.id)?[T2('platný cíl','valid target'),'#9f9']:[T2('neplatný cíl: ','not a valid target: ')+why(vo,tg),'#f99']);}}
-  else if(vis&&ints().has(tg.id))lines.push([T2('vidí','visible')+' · '+geo.distance(S2,vo.id,tg.id).toFixed(1)+'″','#9f9']);
-  list.push({t:tg,vis,lines});}
+   const inV=valids.includes(tg.id),rc=weaponReach(vo,tg,d,S.current===vo.id),valid=inV&&rc.ok,whyT=!inV?why(vo,tg):(rc.ok?'':rc.why);
+   lines.push(valid?[T2('platný cíl','valid target'),'#9f9']:[T2('neplatný cíl: ','not a valid target: ')+whyT,'#f99']);
+   inf={enemy:true,dist:d,valid,why:whyT,order:tg.order,cover:!!c.cover,obscured:!!c.obscured,both:!!c.both};}}
+  else if(vis&&ints().has(tg.id)){const d=geo.distance(S2,vo.id,tg.id);lines.push([T2('vidí','visible')+' · '+d.toFixed(1)+'″','#9f9']);inf={enemy:false,dist:d};}
+  list.push({t:tg,vis,lines,info:inf});}
  info={id:V.o.id,k:V.key,t,list};return list;}
 // stats line as on the card
 function statsOf(o){const inj=o.wounds<o.maxWounds/2,apl=o.apl+(o.aplBonus||0)-(o.stun?1:0),mv=inj?Math.max(4,o.move-2):o.move;
  return loc('stat.apl')+' '+apl+' · '+loc('stat.move')+' '+mv+'″ · '+loc('stat.save')+' '+o.save+'+ · '+loc('stat.wounds')+' '+o.wounds+'/'+o.maxWounds;}
-// small box above the model: name, stats, then the lines of how it is seen
+// old canvas box (fallback only)
 function infoBox(tg,lines,B,z){const base=proj([tg.pos.x,tg.pos.y,opH(tg)+z+0.4],B);if(base[2]<0.4)return;
  const sc=cv.width/(innerWidth||cv.width),f1=Math.max(11,Math.round(13*sc)),f2=Math.max(10,Math.round(11*sc)),pad=6*sc,col=(OWN[tg.owner]||{}).c||'#fff',st=statsOf(tg);
  cx.save();cx.textAlign='left';
@@ -73,7 +88,8 @@ function infoBox(tg,lines,B,z){const base=proj([tg.pos.x,tg.pos.y,opH(tg)+z+0.4]
  if(lines.length){y+=2*sc;cx.strokeStyle='rgba(255,255,255,.15)';cx.beginPath();cx.moveTo(x0+pad,y);cx.lineTo(x0+bw-pad,y);cx.stroke();y+=2*sc;
   for(const[s,c]of lines){y+=lh;cx.fillStyle=c;cx.fillText(s,x0+pad+3*sc,y-2*sc);}}
  cx.restore();}
-function drawVis(B){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)return;const vo=V.vo,lift=q=>(typeof opLift==='function'?opLift(q):0),K=window.__ktClip;
+function hideInfo(){try{if(window.__ktInfoHide)window.__ktInfoHide();}catch(e){}}
+function drawVis(B){if(!on||mode!=='game'||PG){hideInfo();return;}const V=viewer();if(!V){hideInfo();return;}const vo=V.vo,lift=q=>(typeof opLift==='function'?opLift(q):0),K=window.__ktClip;
  if(done&&done.id===V.o.id&&K&&!window.__ktReachShown){const n=done.n,ox=done.ox,oy=done.oy,z0=0.03,O=[ox,oy,z0],Pp=[],Ep=[];
   for(let i=0;i<n;i++){const th=i*2*Math.PI/n,c=Math.cos(th),s=Math.sin(th);Pp.push([ox+c*done.d[i],oy+s*done.d[i],z0]);Ep.push([ox+c*done.m[i],oy+s*done.m[i],z0]);}
   cx.save();
@@ -86,7 +102,7 @@ function drawVis(B){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)retu
   const pts=ringPts(vo.pos.x,vo.pos.y,pr,B,0.06+(V.pre?(vo.lv&&geo.walk&&geo.walk.pieces[vo.lv.piece]&&geo.walk.pieces[vo.lv.piece].levels[vo.lv.level]?geo.walk.pieces[vo.lv.piece].levels[vo.lv.level].yCm/2.54:0):z));cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.strokeStyle='#7fd1ff';cx.lineWidth=3;cx.stroke();}
  const boxes=[];
  for(const it of labels(V)){const tg=it.t,z=lift(tg),pr=tg.baseMm/2/25.4,pts=ringPts(tg.pos.x,tg.pos.y,pr+0.12,B,0.06+z);cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.strokeStyle=it.vis?'#6f6':'#f66';cx.lineWidth=2;cx.stroke();
-  if(it.lines.length)boxes.push([tg,it.lines,z]);}
+  if(it.lines.length)boxes.push([tg,it.lines,z,it.info]);}
  cx.restore();
  if(window.__ktInfoBoxes)window.__ktInfoBoxes(boxes,B);else for(const[tg,lines,z]of boxes)infoBox(tg,lines,B,z);}
 const _del=drawEqLabels;drawEqLabels=function(B){_del(B);try{drawVis(B);}catch(e){}};

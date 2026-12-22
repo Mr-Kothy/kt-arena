@@ -1,18 +1,26 @@
-// BUILD 164. FOUR THINGS, all independent.
+// BUILD 164/165. FOUR THINGS, all independent.
 // 1) The Engage half of a row in the list of ready operatives (demo-ui-98 / 104) is ORANGE (#f47d44) in every theme: before, it used the accent colour (var(--acc)), which turns blue when the blue player has the turn.
 // 2) The two team boxes in the top bar (.tmbox, demo-ui-45) have the SAME width: the natural width of the longer team name (measured with the ellipsis switched off) plus the padding of the box. Measured after every chips() and when the fonts have loaded; on a phone at most 40 % of the width.
 // 3) HOVER POP-UP OF TERRAIN (#terrTip). The mouse over a terrain piece (the 3D footprint, base and top, is projected to the screen and the convex hull is tested, so the roof of a tall building counts; the nearest piece wins) shows its name and what it is:
 //    Heavy cover / Light cover / Vantage point / Insignificant / Exposed (types of TERRAIN_RULES in packages/engine/terrain.js) and the line "Blocks line of sight" for an opaque piece. Not shown while a button is held, over an operative, outside the game or while the menu is open.
-// 4) INFO CARDS ABOVE THE VISIBLE OPERATIVES (the Sight view of demo-ui-70). demo-ui-70 gathers the boxes and now hands them to window.__ktInfoBoxes (here) instead of drawing them itself. The new cards: dark panel with a cut corner, a stripe of the colour of the owner at the top, the name in the heading font,
-//    the four stats as label + value (wounds red when the operative is injured), a divider and the lines of how it is seen with a coloured dot. The cards do not overlap: for each card the free place is searched (above the model, higher up, up-left / up-right, aside, below), farther from the model if need be, always inside the screen and under the top bar;
-//    a line leads from the card to a dot on the model. When no free place exists the one with the smallest overlap is used.
+// 4) INFO CARDS ABOVE THE VISIBLE OPERATIVES (the Sight view of demo-ui-70). Build 165: the cards are HTML elements in #infoLayer (z-index 14, under the windows of #hud), no longer drawn on the canvas: sharp text at any pixel ratio, an opaque background (the objective tokens no longer shine through), the look of the CP pop-up.
+//    demo-ui-70 hands over [operative, lines, lift, info] for each visible target. Card: the name with the DISTANCE on the right, the four stats, then the rows: 1. valid / not valid target, 2. the order of the target (Engage orange, Conceal blue), 3. cover / obscured. An enemy that is NOT a valid target has no card until the mouse is within 28 px of the model (then its card appears, with the reason at the bottom);
+//    so the valid targets are always labelled and the invalid ones only on hover (the pointer is tracked on the canvas; the anchors of all targets are remembered at each drawing).
+//    The cards do not overlap each other nor the open windows (panel, log, the cards of operatives, the Ploys drawer), keep under the top bar and inside the screen; farther from the model if need be; an SVG line leads from the card to a dot on the model.
 (()=>{
 const css=document.createElement('style');
 css.textContent='#panel .rdyrow .ordov button:first-child{background:#f47d44!important;border-color:#ffb487!important;color:#0c0d0f!important}#panel .rdyrow .ordov button:first-child:hover:not(:disabled){background:#ffb487!important}#panel .rdyrow .ordov button:first-child:disabled{background:#6b4a38!important;color:#1b1b1b!important}'
 +'#terrTip{position:fixed;z-index:44;pointer-events:none;display:none;min-width:150px;max-width:260px;padding:8px 12px 9px;background:rgba(14,16,19,.96);border:1px solid var(--line);border-top:3px solid var(--acc);box-shadow:0 6px 24px rgba(0,0,0,.5)}'
 +'#terrTip .tt{font-family:var(--hd);font-size:19px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text);line-height:1.1}'
 +'#terrTip .tg{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}#terrTip .tg span{font-family:var(--hd);font-size:13px;letter-spacing:.08em;text-transform:uppercase;padding:1px 8px;border:1px solid var(--c,var(--line));color:var(--c,var(--text));background:rgba(255,255,255,.04)}'
-+'#terrTip .ts{font:12px/1.3 var(--body);color:var(--dim);margin-top:6px}';
++'#terrTip .ts{font:12px/1.3 var(--body);color:var(--dim);margin-top:6px}'
++'#infoLayer{position:fixed;inset:0;z-index:14;pointer-events:none;display:none}body.menuMode #infoLayer{display:none!important}#infoSvg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible}'
++'.icard{position:absolute;left:0;top:0;min-width:176px;max-width:270px;padding:7px 12px 8px;background:rgba(14,16,19,.98);border:1px solid var(--line);border-top:3px solid var(--c,var(--acc));box-shadow:0 6px 24px rgba(0,0,0,.55);color:var(--text)}'
++'.icard .ich{display:flex;justify-content:space-between;align-items:baseline;gap:16px}.icard .inm{font-family:var(--hd);font-size:19px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;line-height:1.1}.icard .idist{font-family:var(--mono);font-size:13px;white-space:nowrap}'
++'.icard .ist{display:flex;gap:12px;margin-top:3px;font-family:var(--hd)}.icard .ist i{font-style:normal;font-size:11px;letter-spacing:.14em;color:var(--dim);margin-right:4px}.icard .ist b{font-size:16px}.icard .ist .low b{color:var(--bad)}'
++'.icard .irows{margin-top:6px;padding-top:5px;border-top:1px solid var(--line)}.icard .ir{display:flex;align-items:center;gap:7px;font-size:13px;line-height:1.5}.icard .ir:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--k,var(--dim));flex:none}'
++'.icard .ir.ok{--k:#7fdc8a;color:#bff0c6;font-weight:600}.icard .ir.bad{--k:#e5534b;color:#f4a8a3;font-weight:600}.icard .ir.eng{--k:#f47d44}.icard .ir.con{--k:#6fb4f0}.icard .ir.warn{--k:#e8c34a;color:#f0dc9a}'
++'.icard .iwhy{margin-top:5px;padding-top:5px;border-top:1px solid var(--line);font-size:12px;line-height:1.35;color:#f4a8a3}';
 document.head.appendChild(css);
 
 // ---- 2) equal team boxes ----
@@ -54,42 +62,48 @@ cv.addEventListener('pointermove',e=>{try{
  tip.style.display='block';const w=tip.offsetWidth,h=tip.offsetHeight;let x=e.clientX+16,y=e.clientY+16;if(x+w>innerWidth-8)x=e.clientX-w-12;if(y+h>innerHeight-8)y=e.clientY-h-12;tip.style.left=Math.max(8,x)+'px';tip.style.top=Math.max(8,y)+'px';
 }catch(x){hideTip();}});
 
-// ---- 4) info cards ----
-const FH='"Barlow Condensed","DIN Condensed","Arial Narrow",sans-serif',FB='Barlow,"Segoe UI",Arial,sans-serif';
-function card(tg,lines,B,z,sc){const base=proj([tg.pos.x,tg.pos.y,opH(tg)+z+0.4],B);if(base[2]<0.4)return null;
- const f1=Math.round(17*sc),f2=Math.round(11*sc),f3=Math.round(13*sc),pad=9*sc,lh=Math.round(17*sc),gap=14*sc,col=(OWN[tg.owner]||{}).c||'#fff';
- const inj=tg.wounds<tg.maxWounds/2,apl=tg.apl+(tg.aplBonus||0)-(tg.stun?1:0),mv=inj?Math.max(4,tg.move-2):tg.move;
- const st=[[loc('stat.apl'),String(apl),false],[loc('stat.move'),mv+'\u2033',inj],[loc('stat.save'),tg.save+'+',false],[loc('stat.wounds'),tg.wounds+'/'+tg.maxWounds,inj]];
- cx.save();cx.textAlign='left';
- cx.font='700 '+f1+'px '+FH;const nameW=cx.measureText(String(tg.name).toUpperCase()).width;let rowW=0;const cw=[];
- for(const[l,v]of st){cx.font='600 '+f2+'px '+FH;const a=cx.measureText(String(l).toUpperCase()).width;cx.font='700 '+f1+'px '+FH;const b=cx.measureText(v).width;cw.push([a,b]);rowW+=a+4*sc+b;}rowW+=gap*(st.length-1);
- cx.font=f3+'px '+FB;let lw=0;for(const[s]of lines)lw=Math.max(lw,cx.measureText(s).width+12*sc);
- const bw=Math.ceil(Math.max(nameW,rowW,lw)+pad*2),bh=Math.ceil(pad+f1+5*sc+f1+(lines.length?7*sc+lines.length*lh:0)+pad);cx.restore();
- return{tg,lines,ax:base[0],ay:base[1],bw,bh,col,f1,f2,f3,pad,lh,gap,st,cw,sc,x0:0,y0:0};}
-function place(cards){const sc=cards.length?cards[0].sc:1,top=(()=>{const t=document.getElementById('top');return((t?t.getBoundingClientRect().bottom:60)+6)*sc;})(),M=4*sc,placed=[];
+// ---- 4) info cards (HTML) ----
+const layer=document.createElement('div');layer.id='infoLayer';const NS='http://www.w3.org/2000/svg',svg=document.createElementNS(NS,'svg');svg.id='infoSvg';layer.appendChild(svg);document.body.appendChild(layer);
+const els=new Map();let hov=null,anchors=[];
+function hide(){layer.style.display='none';for(const[,v]of els)v.el.remove();els.clear();svg.innerHTML='';anchors=[];}
+window.__ktInfoHide=hide;
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function cardHtml(tg,inf){const inj=tg.wounds<tg.maxWounds/2,apl=tg.apl+(tg.aplBonus||0)-(tg.stun?1:0),mv=inj?Math.max(4,tg.move-2):tg.move;
+ let h='<div class="ich"><span class="inm">'+esc(tg.name)+'</span><span class="idist">'+inf.dist.toFixed(1)+'\u2033</span></div>'
+ +'<div class="ist"><span><i>'+esc(loc('stat.apl'))+'</i><b>'+apl+'</b></span><span class="'+(inj?'low':'')+'"><i>'+esc(loc('stat.move'))+'</i><b>'+mv+'\u2033</b></span><span><i>'+esc(loc('stat.save'))+'</i><b>'+tg.save+'+</b></span><span class="'+(inj?'low':'')+'"><i>'+esc(loc('stat.wounds'))+'</i><b>'+tg.wounds+'/'+tg.maxWounds+'</b></span></div><div class="irows">';
+ if(inf.enemy){h+='<div class="ir '+(inf.valid?'ok':'bad')+'">'+(inf.valid?T2('Platn\u00fd c\u00edl','Valid target'):T2('Neplatn\u00fd c\u00edl','Not a valid target'))+'</div>';
+  if(tg.order==='engage'||tg.order==='conceal')h+='<div class="ir '+(tg.order==='engage'?'eng':'con')+'">'+esc(loc('order.'+tg.order))+'</div>';
+  if(inf.both)h+='<div class="ir warn">'+T2('Cover + Obscured (vyb\u00edr\u00e1 obr\u00e1nce)','Cover + Obscured (defender picks)')+'</div>';else{if(inf.cover)h+='<div class="ir warn">'+T2('V krytu (Cover)','In cover')+'</div>';if(inf.obscured)h+='<div class="ir warn">Obscured</div>';}
+  h+='</div>';if(!inf.valid&&inf.why)h+='<div class="iwhy">'+esc(inf.why)+'</div>';}
+ else h+='<div class="ir ok">'+T2('Spojenec \u2013 lze pou\u017e\u00edt akci','Friendly \u2013 an action can target it')+'</div></div>';
+ return h;}
+const isShown=(id,cls)=>{const e=document.getElementById(id);if(!e||!e.classList.contains(cls)||e.classList.contains('fold')||e.classList.contains('mc'))return null;const r=e.getBoundingClientRect();return r.width>0&&r.right>0&&r.left<innerWidth?{x:r.left,y:r.top,w:r.width,h:r.height}:null;};
+window.__ktInfoBoxes=function(boxes,B){try{
+ if(mode!=='game'||PG){hide();return;}
+ const k=innerWidth/(cv.width||innerWidth),cards=[];anchors=[];
+ for(const[tg,lines,z,inf]of boxes){if(!inf)continue;const a=proj([tg.pos.x,tg.pos.y,opH(tg)+z+0.4],B),b=proj([tg.pos.x,tg.pos.y,opH(tg)/2+z],B);if(a[2]<0.4)continue;
+  const ax=a[0]*k,ay=a[1]*k;anchors.push({id:tg.id,x:b[0]*k,y:b[1]*k,bad:inf.enemy&&!inf.valid});
+  if(inf.enemy&&!inf.valid&&hov!==tg.id)continue;cards.push({tg,inf,ax,ay,col:(OWN[tg.owner]||{}).c||'#fff'});}
+ if(!cards.length){layer.style.display='block';for(const[,v]of els)v.el.remove();els.clear();svg.innerHTML='';return;}
+ layer.style.display='block';
+ const live=new Set();
+ for(const c of cards){live.add(c.tg.id);const key=JSON.stringify([c.inf.dist.toFixed(1),c.inf.valid,c.inf.why,c.tg.order,c.inf.cover,c.inf.obscured,c.inf.both,c.tg.wounds,c.tg.name,loc('stat.apl')]);let v=els.get(c.tg.id);
+  if(!v){const el=document.createElement('div');el.className='icard';layer.appendChild(el);v={el,key:''};els.set(c.tg.id,v);}
+  if(v.key!==key){v.el.innerHTML=cardHtml(c.tg,c.inf);v.key=key;}v.el.style.setProperty('--c',c.col);c.el=v.el;c.w=v.el.offsetWidth;c.h=v.el.offsetHeight;}
+ for(const[id,v]of els)if(!live.has(id)){v.el.remove();els.delete(id);}
+ const tp=document.getElementById('top'),top=(tp?tp.getBoundingClientRect().bottom:60)+6,M=6,placed=[];
+ for(const[i,c]of[['wPanel','open'],['cardL','show'],['cardR','show'],['wLog','open'],['ployDr','open']].map(q=>[q[0],isShown(q[0],q[1])]).filter(q=>q[1]))placed.push(c);
  const ov=(a,b,p)=>Math.max(0,Math.min(a.x+a.w+p,b.x+b.w)-Math.max(a.x-p,b.x))*Math.max(0,Math.min(a.y+a.h+p,b.y+b.h)-Math.max(a.y-p,b.y));
  for(const c of cards.slice().sort((a,b)=>b.ay-a.ay)){const cand=[];
-  for(const g of[30,70,115,165,220])for(const dx of[0,-0.62,0.62,-1.15,1.15])cand.push([c.ax-c.bw/2+dx*c.bw,c.ay-g*sc-c.bh]);
-  for(const dx of[-1.05,1.05])for(const dy of[0.5,0,-0.5,-1])cand.push([c.ax-c.bw/2+dx*c.bw,c.ay-c.bh/2+dy*c.bh]);
-  for(const dx of[0,-0.62,0.62])cand.push([c.ax-c.bw/2+dx*c.bw,c.ay+60*sc]);
-  let best=null;for(const q of cand){const x=Math.max(M,Math.min(W-c.bw-M,q[0])),y=Math.max(top,Math.min(H-c.bh-M,q[1])),r={x,y,w:c.bw,h:c.bh};let a=0;for(const p of placed)a+=ov(r,p,5*sc);
-   const away=Math.hypot(x+c.bw/2-c.ax,y+c.bh/2-c.ay);if(!best||a<best.a-1e-6||(a===0&&best.a===0&&false)){best={a,x,y};if(a===0)break;}}
-  c.x0=best.x;c.y0=best.y;placed.push({x:c.x0,y:c.y0,w:c.bw,h:c.bh});}}
-function drawCard(c){const{x0,y0,bw,bh,sc,col}=c,ch=7*sc;cx.save();
- const ex=Math.max(x0+8*sc,Math.min(x0+bw-8*sc,c.ax)),ey=c.ay<y0?y0:(c.ay>y0+bh?y0+bh:y0+bh/2),sx=(c.ay>=y0&&c.ay<=y0+bh)?(c.ax<x0?x0:x0+bw):ex;
- cx.strokeStyle=col;cx.lineWidth=Math.max(1.5,1.7*sc);cx.globalAlpha=0.9;cx.beginPath();cx.moveTo(c.ax,c.ay);cx.lineTo(sx,ey);cx.stroke();cx.globalAlpha=1;
- cx.fillStyle=col;cx.strokeStyle='rgba(10,12,14,.95)';cx.lineWidth=Math.max(1,1.5*sc);cx.beginPath();cx.arc(c.ax,c.ay,3.6*sc,0,7);cx.fill();cx.stroke();
- cx.shadowColor='rgba(0,0,0,.6)';cx.shadowBlur=14*sc;cx.shadowOffsetY=3*sc;
- cx.beginPath();cx.moveTo(x0,y0);cx.lineTo(x0+bw,y0);cx.lineTo(x0+bw,y0+bh-ch);cx.lineTo(x0+bw-ch,y0+bh);cx.lineTo(x0,y0+bh);cx.closePath();cx.fillStyle='rgba(14,16,19,.95)';cx.fill();
- cx.shadowColor='transparent';cx.shadowBlur=0;cx.shadowOffsetY=0;cx.strokeStyle='rgba(255,255,255,.14)';cx.lineWidth=Math.max(1,sc);cx.stroke();
- cx.fillStyle=col;cx.fillRect(x0,y0,bw,3*sc);
- cx.textAlign='left';let y=y0+3*sc+c.pad*0.7+c.f1*0.78;
- cx.font='700 '+c.f1+'px '+FH;cx.fillStyle='#e9e5dc';try{cx.letterSpacing=(1*sc)+'px';}catch(e){}cx.fillText(String(c.tg.name).toUpperCase(),x0+c.pad,y);try{cx.letterSpacing='0px';}catch(e){}
- y+=5*sc+c.f1*0.95;let x=x0+c.pad;
- c.st.forEach(([l,v,bad],i)=>{cx.font='600 '+c.f2+'px '+FH;cx.fillStyle='#98a0a8';cx.fillText(String(l).toUpperCase(),x,y);x+=c.cw[i][0]+4*sc;cx.font='700 '+c.f1+'px '+FH;cx.fillStyle=bad?'#e5534b':'#e9e5dc';cx.fillText(v,x,y);x+=c.cw[i][1]+c.gap;});
- if(c.lines.length){y+=7*sc;cx.strokeStyle='rgba(255,255,255,.14)';cx.lineWidth=Math.max(1,sc);cx.beginPath();cx.moveTo(x0+c.pad,y-c.lh*0.55);cx.lineTo(x0+bw-c.pad,y-c.lh*0.55);cx.stroke();
-  cx.font=c.f3+'px '+FB;for(const[s,k]of c.lines){y+=c.lh;cx.fillStyle=k;cx.beginPath();cx.arc(x0+c.pad+2.5*sc,y-c.f3*0.35,2.5*sc,0,7);cx.fill();cx.fillStyle='#d6dbe0';cx.fillText(s,x0+c.pad+10*sc,y);}}
- cx.restore();}
-window.__ktInfoBoxes=function(boxes,B){try{const sc=cv.width/(innerWidth||cv.width),cards=[];for(const[tg,lines,z]of boxes){const c=card(tg,lines,B,z,sc);if(c)cards.push(c);}
- if(!cards.length)return;place(cards);for(const c of cards)drawCard(c);}catch(e){}};
+  for(const g of[26,60,100,150,210])for(const dx of[0,-0.62,0.62,-1.15,1.15])cand.push([c.ax-c.w/2+dx*c.w,c.ay-g-c.h]);
+  for(const dx of[-1.05,1.05])for(const dy of[0.5,0,-0.5,-1])cand.push([c.ax-c.w/2+dx*c.w,c.ay-c.h/2+dy*c.h]);
+  for(const dx of[0,-0.62,0.62])cand.push([c.ax-c.w/2+dx*c.w,c.ay+54]);
+  let best=null;for(const q of cand){const x=Math.max(M,Math.min(innerWidth-c.w-M,q[0])),y=Math.max(top,Math.min(innerHeight-c.h-M,q[1])),r={x,y,w:c.w,h:c.h};let a=0;for(const p of placed)a+=ov(r,p,6);if(!best||a<best.a){best={a,x,y};if(a===0)break;}}
+  c.x=best.x;c.y=best.y;placed.push({x:c.x,y:c.y,w:c.w,h:c.h});c.el.style.transform='translate('+Math.round(c.x)+'px,'+Math.round(c.y)+'px)';}
+ let sv='';for(const c of cards){const ex=Math.max(c.x+10,Math.min(c.x+c.w-10,c.ax)),inY=c.ay>=c.y&&c.ay<=c.y+c.h,sx=inY?(c.ax<c.x?c.x:c.x+c.w):ex,sy=c.ay<c.y?c.y:(c.ay>c.y+c.h?c.y+c.h:c.ay);
+  sv+='<line x1="'+c.ax.toFixed(1)+'" y1="'+c.ay.toFixed(1)+'" x2="'+sx.toFixed(1)+'" y2="'+sy.toFixed(1)+'" stroke="'+c.col+'" stroke-width="1.8" opacity=".9"/><circle cx="'+c.ax.toFixed(1)+'" cy="'+c.ay.toFixed(1)+'" r="4" fill="'+c.col+'" stroke="#0e1013" stroke-width="1.5"/>';}
+ svg.innerHTML=sv;}catch(e){}};
+cv.addEventListener('pointermove',e=>{if(!anchors.length&&hov===null)return;let id=null,bd=28;if(!e.buttons)for(const a of anchors){if(!a.bad)continue;const d=Math.hypot(a.x-e.clientX,a.y-e.clientY);if(d<bd){bd=d;id=a.id;}}if(id!==hov){hov=id;dirty=true;}});
+cv.addEventListener('pointerleave',()=>{if(hov!==null){hov=null;dirty=true;}});
+setInterval(()=>{if((mode!=='game'||PG)&&layer.style.display!=='none')hide();},500);
 })();
