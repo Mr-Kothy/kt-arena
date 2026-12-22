@@ -1,19 +1,23 @@
-// BUILD 173. FEEDBACK AFTER EVERY ACTION AND THE LIST OF INCAPACITATED UNITS.
-// 1) FEEDBACK CARD (#actFeed, bottom centre, z-index 30). doApply is wrapped: the state before is kept (state objects are replaced, never changed in place), and when the action has been applied the two states are compared (at once; polled up to 2 s when the state has not changed yet).
+// BUILD 173/175. FEEDBACK AFTER EVERY ACTION AND THE LIST OF INCAPACITATED UNITS.
+// 1) FEEDBACK CARD (#actFeed). Build 175: it sits at the LOG (top left, to the right of the LOG tab: left 44 px, top 62 px; while the log window is open it moves to the right of it) and EVERY message is also WRITTEN INTO THE LOG: a log event {t:'fb', text} is pushed after the events of the action and formatted by a wrapper of fmt as "> text" (the lines of one message are joined with a line break); the log text is refreshed at once.
+//    doApply is wrapped: the state before is kept (state objects are replaced, never changed in place), and when the action has been applied the two states are compared (at once; polled up to 2 s when the state has not changed yet).
 //    The result is a SHORT text, at most 4 lines, for example "Infiltrator dal jednotce Cherub 18 zranění." / "Cherub umírá." The actor is the operative of the action; for the last pass of a reaction window or a fight it is the attacker of the shot or fight kept in s.react / s.fight of the state before.
 //    Lines: damage ("A dal jednotce B n zranění" when B belongs to the other player, "B: −n zranění" otherwise), healing, incapacitation ("B umírá"), Stun, Blaze, a move ("A: Dash 3.0″"), CP and VP changes, equipment markers and smoke, a shot that ended without damage ("A střílel na B, bez zranění"),
-//    a special action without any visible effect. A step that changes nothing of this (a single pass of a reaction window, ordering, deploying) makes no card. At most 3 cards are shown, the newest on top, each fades out after 12 s or on a click.
+//    a special action without any visible effect. A step that changes nothing of this (a single pass of a reaction window, ordering, deploying) makes no card and no log line. At most 3 cards are shown, the newest on top, each fades out after 12 s or on a click.
 //    The pulsing rings on the affected units come from demo-ui-106; its card in the panel (.actres) is hidden because this one says the same for every action.
 // 2) The window "Akce" lists the INCAPACITATED units under the units that have already played (under "Už hráli"): a dimmed, crossed-out name in the colour of its player.
 (()=>{
 const css=document.createElement('style');
-css.textContent='#actFeed{position:fixed;left:50%;bottom:calc(14px + var(--sab,0px));transform:translateX(-50%);z-index:30;display:flex;flex-direction:column-reverse;gap:6px;align-items:stretch;width:min(460px,92vw);pointer-events:none}'
+css.textContent='#actFeed{position:fixed;left:calc(44px + var(--sal,0px));top:calc(62px + var(--sat,0px));z-index:17;display:flex;flex-direction:column;gap:6px;align-items:stretch;width:min(340px,70vw);pointer-events:none}body:has(#wLog.open) #actFeed{left:calc(356px + var(--sal,0px))}'
 +'#actFeed .fb{pointer-events:auto;cursor:pointer;background:rgba(14,16,19,.97);border:1px solid var(--line);border-left:4px solid var(--c,var(--acc));box-shadow:0 6px 24px rgba(0,0,0,.55);padding:6px 12px 7px;transition:opacity .5s;animation:fbin .25s ease-out}'
 +'#actFeed .fb.out{opacity:0}#actFeed .fb .l{font:14px/1.4 var(--body);color:var(--text)}#actFeed .fb .l.bad{color:#f4a8a3}#actFeed .fb .l.good{color:#bff0c6}#actFeed .fb .l.warn{color:#f0dc9a}#actFeed .fb .l.dim{color:var(--dim)}#actFeed .fb .l.dead{color:#ff8a80;font-weight:700}'
-+'@keyframes fbin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}.actres{display:none!important}'
++'@keyframes fbin{from{opacity:0;transform:translateX(-8px)}to{opacity:1;transform:none}}.actres{display:none!important}body.menuMode #actFeed{display:none}'
 +'#panel .deadop{display:flex;align-items:center;height:30px;padding:0 10px;margin:0 0 4px;font-family:var(--hd);font-size:14px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim);border:1px solid var(--line);border-left:3px solid var(--c,var(--line));background:rgba(255,255,255,.02);text-decoration:line-through;opacity:.8}';
 document.head.appendChild(css);
 const feed=document.createElement('div');feed.id='actFeed';document.body.appendChild(feed);
+// the log line
+const _fmt=fmt;fmt=function(e){if(e&&e.t==='fb')return '\u25b8 '+e.text;return _fmt(e);};
+const refreshLog=()=>{try{const lg=document.getElementById('log');if(lg){lg.textContent=log.slice(-60).map(fmt).join('\n');lg.scrollTop=lg.scrollHeight;}}catch(e){}};
 const nmOf=(s,o)=>{const dup=Object.values(s.operatives).some(q=>q.id!==o.id&&q.name===o.name&&q.owner===o.owner&&!q.removed);return dup?o.name+' ('+o.id+')':o.name;};
 const MOVEK=['reposition','dash','fallBack','charge'];
 function narrate(b,a,act){const L=[];const rb=b.react,fb=b.fight;
@@ -35,7 +39,8 @@ function narrate(b,a,act){const L=[];const rb=b.react,fb=b.fight;
  if(!L.length&&act&&act.type==='performAction'&&!['reposition','dash','fallBack','charge','shoot','fight'].includes(act.kind)&&A){let t='';try{t=lbl(act);}catch(e){t=act.kind;}L.push([nmOf(a,A)+': '+t+T2(' \u2013 bez viditeln\u00e9ho \u00fa\u010dinku.',' \u2013 no visible effect.'),'dim']);}
  return{L:L.slice(0,4),owner:A?A.owner:null};}
 function push(r){if(!r.L.length)return;const c=document.createElement('div');c.className='fb';c.style.setProperty('--c',(OWN[r.owner]||{}).c||'#f47d44');for(const[t,k]of r.L){const l=document.createElement('div');l.className='l '+k;l.textContent=t;c.appendChild(l);}
- const kill=()=>{c.classList.add('out');setTimeout(()=>c.remove(),520);};c.onclick=kill;feed.appendChild(c);while(feed.children.length>3)feed.firstChild.remove();setTimeout(kill,12000);}
+ const kill=()=>{c.classList.add('out');setTimeout(()=>c.remove(),520);};c.onclick=kill;feed.insertBefore(c,feed.firstChild);while(feed.children.length>3)feed.lastChild.remove();setTimeout(kill,12000);
+ try{log.push({t:'fb',text:r.L.map(x=>x[0]).join('\n   ')});refreshLog();}catch(e){}}
 const _doB=doApply;doApply=function(a,k){const before=(typeof S!=='undefined')?S:null;const r=_doB.apply(this,arguments);
  try{if(before&&mode==='game'&&!PG){let n=0;const go=()=>{if(S!==before){push(narrate(before,S,a));return true;}return false;};if(!go()){const iv=setInterval(()=>{n++;if(go()||n>20)clearInterval(iv);},100);}}}catch(e){}
  return r;};
