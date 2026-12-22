@@ -34,12 +34,15 @@ const controlRange=(a,b)=>gap(base(a),base(b))<=1&&(visible(a,b)||visible(b,a));
 const enemiesOf=(s,a)=>alive(s,a).filter(x=>x.owner!==a.owner);
 // mo.ignore: 'light' / 'all' (Seek); mo.only: only terrain of this type counts (e.g. 'protective' to ask whether a Portable barricade gives cover).
 // Portable terrain (portable barricade) gives cover only while the target is connected to it (touching it).
+// Build 180: opts.cover3(a,b,mo,origins,tg,A,B) (walkvis.js, createCover3) answers the same question in 3D for the pieces that carry v3 (a voxel model): {cov,obs} = one boolean per origin;
+// those pieces are then left out of the 2D footprint test (a stronghold is no longer one solid block) and an origin counts when either test says so.
 const cover=(s,aid,tid,mo={})=>{const a=s.operatives[aid],t=s.operatives[tid],A=base(a),B=base(t),tg=facing(B,A.c),origins=[A.c,...ring(A)];
+const x3=opts.cover3?opts.cover3(a,t,mo,origins,tg,A,B):null,flat=x=>!(x3&&x.v3);
 const crossed=(o,t2)=>tg.some(q=>polyX(o,q,t2.poly));
-const cp=terrain.filter(x=>(x.types.includes('heavy')||x.types.includes('light'))&&!x.types.includes('exposed')&&mo.ignore!=='all'&&!(mo.ignore==='light'&&x.types.includes('light'))&&(!mo.only||x.types.includes(mo.only))&&(!x.types.includes('portable')||near(B,x,0.15))&&near(B,x,1));
-const op=terrain.filter(x=>x.types.includes('heavy')&&!x.types.includes('exposed')&&!near(A,x,1)&&!near(B,x,1));
-let c=gap(A,B)>2&&origins.every(o=>cp.some(x=>crossed(o,x)));
-const ob=origins.every(o=>op.some(x=>crossed(o,x)));
+const cp=terrain.filter(x=>flat(x)&&(x.types.includes('heavy')||x.types.includes('light'))&&!x.types.includes('exposed')&&mo.ignore!=='all'&&!(mo.ignore==='light'&&x.types.includes('light'))&&(!mo.only||x.types.includes(mo.only))&&(!x.types.includes('portable')||near(B,x,0.15))&&near(B,x,1));
+const op=terrain.filter(x=>flat(x)&&x.types.includes('heavy')&&!x.types.includes('exposed')&&!near(A,x,1)&&!near(B,x,1));
+let c=gap(A,B)>2&&origins.every((o,i)=>cp.some(x=>crossed(o,x))||!!(x3&&x3.cov[i]));
+const ob=origins.every((o,i)=>op.some(x=>crossed(o,x))||!!(x3&&x3.obs[i]));
 const both=c&&ob;
 return{cover:c,obscured:both?false:ob,both};};
 const crAt=(s,a,pos,e)=>controlRange({...a,pos:{x:pos[0],y:pos[1]}},e);

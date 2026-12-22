@@ -1,10 +1,11 @@
 // Geometry with walkable floors: pieces that have walk data (walkgeo.js) stop being solid blocks. Everything else (visibility, cover,
 // enemies, control range) is still the 2D geometry of geo2d.js. Operatives remember their floor in o.lv = {piece,level} (null = table);
 // validateMove / validateDeploy return the end floor as v.lv (game.js stores it).
+// Build 180: with voxel data (vis) the COVER and OBSCURED test is also done in 3D for those pieces (createCover3 of walkvis.js, passed to geo2d.js as opts.cover3): a stronghold is no longer one solid block for cover.
 import { createGeo } from './geo2d.js';
 import { walkPlacements, standOptions } from './walkgeo.js';
 import { routeWalk } from './walkmove.js';
-import { createVis } from './walkvis.js';
+import { createVis, createCover3 } from './walkvis.js';
 const MM = 25.4;
 // vis (optional): voxel data of the pieces (walkvis.js). With it, visibility between operatives is a 3D line of sight: from the head of the
 // active operative to points of the target (centre and ring of its body at several heights, never the base), through the pieces' surfaces.
@@ -23,7 +24,8 @@ export function createWalkGeo(terrain, opts, walk, layout, vis) {
     for (const q of pts) if (!blocked2(ec, [q[0], q[1]]) && !vv.blocked(from, q, A, B)) return true;
     return false;
   };
-  const geo = createGeo(terrain.map((t) => (ids.has(t.id) ? { ...t, standable: true, ...(vv && vis.pieces[t.id] ? { v3: true } : {}) } : t)), vv ? { ...opts, vis3d } : opts);
+  const cover3 = vv ? createCover3(vv, terrain, { floorIn, heightIn, eyeOf }) : null;
+  const geo = createGeo(terrain.map((t) => (ids.has(t.id) ? { ...t, standable: true, ...(vv && vis.pieces[t.id] ? { v3: true } : {}) } : t)), vv ? { ...opts, vis3d, cover3 } : opts);
   const floor = (lv) => (lv ? { piece: lv.piece, level: lv.level, yCm: walk.pieces[lv.piece].levels[lv.level].yCm } : { piece: null, level: 0, yCm: 0 });
   const startOf = (a) => {
     if (a.lv !== undefined) return floor(a.lv);
