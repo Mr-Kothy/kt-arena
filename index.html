@@ -8363,8 +8363,6 @@ setTimeout(() => { try { check(); } catch (e) { console.error('contract', e); } 
 window.__ktCheck = check;
 }
 
-// REMOVED in build 131. This file held the old rule that let a ladder stand at the edges painted in the editor in build 111 (VOLKUS_NOTES) and the old snapping. The placing of ladders is now only in demo-ui-93.js, based on the ladder spots exported from the tool "Pieces".
-
 // EQUIPMENT PLACEMENT BY THE MODEL (build 114; the ladder rule was removed in build 131, ladders are placed by demo-ui-93). eqCheck of equip.js asks the rectangle of a piece (inPoly / ptPoly). For the pieces that have walk data (stronghold A and B, large ruins, small ruins: the ones that are no solid blocks
 // for movement) the answer for the other equipment now comes from the model itself:
 // - FLOOR: the ground level of the walk mask (VOLKUS_WALK, with the edits of demo-ui-79 baked in). 255 = no floor (wall, closed space), anything else = a base can stand there. A marker (ammo cache, mines, comms device) needs at least 80 % of its disk
