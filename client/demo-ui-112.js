@@ -1,5 +1,6 @@
-// BUILD 180/181. TWO THINGS.
-// 1) THE INFO CARDS OF THE TARGETS (#infoLayer of demo-ui-105) STAY CLOSED AFTER A SHOT until the action SHOOT is chosen again: a shoot / counteract-shoot action sets body.cardsHold (a CSS rule hides #infoLayer), a click on a button whose text is the Shoot action (Strelba / Shoot) in the panels removes it.
+// BUILD 180/181/183. TWO THINGS.
+// 1) THE INFO CARDS OF THE TARGETS (#infoLayer of demo-ui-105) STAY CLOSED AFTER A SHOT until the action SHOOT is chosen again: a shoot / counteract-shoot action sets body.cardsHold (a CSS rule hides #infoLayer), a click on the Shoot action in the panels removes it.
+//    Build 183: the Shoot action of the panel Akce (demo-ui-97) is a ROW (div.ar with the name in b.an), not a button; the click handler looked only for buttons, so after the first shot the cards never came back. Now a click on a button OR on a row that is not dimmed (.ar:not(.off)) counts when its name is Strelba / Shoot.
 //    (Build 179 hid them only while the shot window was open.)
 // 2) THE HOVER POP-UP OF THE TERRAIN, FROM THE MODEL (it replaces the answer of demo-ui-105 for the pieces that have a voxel model, i.e. strongholds and ruins).
 //    The pieces are no longer blocks: the mouse is matched against the SURFACE OF THE MODEL (the set cubes of VOLKUS_VIS, their centres projected to the screen, the nearest one to the camera within about 9 px wins; the cubes are cached per piece and rebuilt when the piece is moved),
@@ -14,7 +15,9 @@ document.head.appendChild(css);
 const isShoot=a=>a&&a.kind==='shoot'&&(a.type==='performAction'||a.type==='counteract');
 const _da=doApply;doApply=function(a){try{if(isShoot(a))document.body.classList.add('cardsHold');}catch(e){}return _da.apply(this,arguments);};
 const RE=/st[\u0159r]elb|shoot/i;
-const onPick=e=>{try{const b=e.target&&e.target.closest?e.target.closest('button'):null;if(!b||b.closest('#sd')||b.closest('#actFeed'))return;if(RE.test(b.textContent||''))document.body.classList.remove('cardsHold');}catch(x){}};
+const onPick=e=>{try{const t=e.target&&e.target.closest?e.target.closest('button,.ar'):null;if(!t||t.closest('#sd')||t.closest('#actFeed'))return;
+ if(t.classList.contains('ar')){if(t.classList.contains('off'))return;const n=t.querySelector('.an');if(n&&RE.test(n.textContent||''))document.body.classList.remove('cardsHold');return;}
+ if(RE.test(t.textContent||''))document.body.classList.remove('cardsHold');}catch(x){}};
 document.addEventListener('click',onPick,true);
 // ---- 2) terrain pop-up ----
 const WK=typeof VOLKUS_WALK!=='undefined'?VOLKUS_WALK:null,VS=typeof VOLKUS_VIS!=='undefined'?VOLKUS_VIS:null;
@@ -57,7 +60,6 @@ function pick(px,py,B,rad){let best=null;const r2=rad*rad;
   if(all&&(px<x0-rad||px>x1+rad||py<y0-rad||py>y1+rad))continue;
   for(let i=0;i<C.n;i++){const p=proj([C.bx[i],C.by[i],C.bz[i]],B);if(p[2]<0.4)continue;const dx=p[0]-px,dy=p[1]-py;if(dx*dx+dy*dy<=r2&&(!best||p[2]<best.d))best={C,i,d:p[2]};}}
  return best;}
-// ---- build 181: pieces without a voxel model (rubble, fire steps, ...) by their footprint ----
 function hull(P){P=P.slice().sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],up=[];
  for(const p of P){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}
  for(let i=P.length-1;i>=0;i--){const p=P[i];while(up.length>1&&cr(up[up.length-2],up[up.length-1],p)<=0)up.pop();up.push(p);}
@@ -89,7 +91,7 @@ function show(t,e,res){const en=(typeof getLang==='function'&&getLang()==='en'),
  const note=txt=>{const s=document.createElement('div');s.className='ts';s.textContent=txt;t.appendChild(s);};
  if(d.kind==='wall'&&T.opaque)note(T2('Blokuje v\u00fdhled','Blocks line of sight'));
  if(d.kind==='bar')note(T2('P\u0159es m\u0159\u00ed\u017ee je vid\u011bt jen ze vzd\u00e1lenosti do 1\u2033 od z\u00e1kladny','You can see through the bars only from within 1\u2033 of a base'));
- if(d.kind==='low')note(T2('Lze p\u0159elézt (v\u00fd\u0161ka '+Math.round(d.low)+' mm, nejv\u00edce 78 mm)','Can be climbed over (height '+Math.round(d.low)+' mm, at most 78 mm)'));
+ if(d.kind==='low')note(T2('Lze p\u0159el\u00e9zt (v\u00fd\u0161ka '+Math.round(d.low)+' mm, nejv\u00edce 78 mm)','Can be climbed over (height '+Math.round(d.low)+' mm, at most 78 mm)'));
  if(d.door)note(T2('Vstup do dve\u0159\u00ed ze zem\u011b stoj\u00ed 1\u2033 nav\u00edc','Entering a door from the ground costs 1\u2033 extra'));
  place(t,e);}
 let last={t:0,x:-99,y:-99,res:null,fl:null};
