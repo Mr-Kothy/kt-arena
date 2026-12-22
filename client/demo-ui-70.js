@@ -8,6 +8,8 @@
 // BUILD 165: every entry handed over is [operative, lines, lift, info]; info = {enemy, dist, valid, why, order, cover, obscured, both} (a friend: {enemy:false, dist}). A target is VALID only when the game's shootTargets lists it AND at least one ranged weapon of the viewer can reach it:
 //    weaponReach() goes through the ranged weapons (wrMap of dice.js, like shootOpts in game.js): a weapon with the rule Range X reaches only up to X inches (geo.distance), a weapon without Range reaches as far as the target is visible; on a Conceal order of the ACTIVE operative only Silent weapons count.
 //    The engine already filters by Range when it offers the shoot action (shootOpts); this makes the preview agree with it. When nothing is drawn, window.__ktInfoHide() hides the cards.
+// BUILD 167: a REASON for every invalid target (info.why is never empty or "?"): the shooter is in enemy control range; the target is in the control range of the shooter / of a friend of the shooter; the target is Concealed in cover; the viewer is not the active operative;
+//    for a weapon out of range every ranged weapon is named with its Range and the distance (weaponReach); the last resort says that the game does not offer the target (line of sight or a rule).
 // The switch is the button "Sight" in the top bar (demo-ui-89); the old button of this file is hidden but still pressed by it.
 // Build 87: the whole file runs in a function scope. Before, it was a plain block, and its function draw(B) was copied into the global name draw (a sloppy-mode rule), which replaced the core draw() that
 // renderMain calls without arguments; render then failed with "undefined is not an object (evaluating 'B.eye')" and the rest of the screen (panels, End activation) was not drawn.
@@ -44,28 +46,34 @@ function drive(){if(!on||mode!=='game'||PG||window.__ktReachShown)return;const V
  else if(cur.pre&&cur.n===FAST&&cur.i>=cur.n&&t-cur.t0>350){start(V,FULL);}
  step(8);}
 const _p=paint;paint=function(now){try{drive();}catch(e){}_p(now);};
-function why(vo,t){try{if(geo.controlRange(t,vo))return T2('střelec je v jeho dosahu kontroly','the shooter is in its control range');
-  if(Object.values(S.operatives).some(f=>!f.removed&&f.owner===vo.owner&&f.id!==vo.id&&geo.controlRange(t,f)))return T2('u cíle je spojenec střelce','a friend of the shooter is in its control range');
-  if(t.order==='conceal')return T2('Conceal a v krytu','Conceal and in cover');}catch(e){}return'?';}
+// why the game does not offer the target at all (shootTargets does not list it)
+function whyNot(vo,tg,S2,cover,active){try{
+  if(geo.inEnemyControlRange(S2,vo.id))return T2('střelec je v dosahu kontroly nepřítele','the shooter is in enemy control range');
+  if(geo.controlRange(tg,vo))return T2('střelec je v dosahu kontroly cíle','the shooter is in the control range of the target');
+  if(Object.values(S.operatives).some(f=>!f.removed&&f.owner===vo.owner&&f.id!==vo.id&&geo.controlRange(tg,f)))return T2('u cíle je spojenec střelce (dosah kontroly)','a friend of the shooter is in control range of the target');
+  if(tg.order==='conceal'&&cover&&cover.cover)return T2('cíl je na Conceal v krytu (lze jen z do 2″ nebo zbraní Seek)','the target is on Conceal in cover (only within 2″ or with a Seek weapon)');
+ }catch(e){}
+ if(!active)return T2('operativec teď není aktivní; hra cíl nenabízí','the operative is not the active one; the game does not offer the target');
+ return T2('hra tento cíl nenabízí (dohled nebo pravidlo cíle)','the game does not offer this target (line of sight or a target rule)');}
 // can any ranged weapon of the viewer reach the target? (Range X = at most X inches; no Range = as far as it is visible; Conceal = only Silent weapons)
 function weaponReach(vo,tg,d,active){const ws=(vo.weapons||[]).filter(w=>w.type==='ranged');
  if(!ws.length)return{ok:false,why:T2('nemá střeleckou zbraň','has no ranged weapon')};
- let far=null,quiet=0;
+ const far=[];let quiet=0;
  for(const w of ws){let m={};try{m=wrMap(w)||{};}catch(e){}
   if(active&&vo.order!=='engage'&&!m.silent){quiet++;continue;}
-  if(m.range!==undefined&&d>m.range+1e-9){far=far===null?m.range:Math.max(far,m.range);continue;}
+  if(m.range!==undefined&&d>m.range+1e-9){far.push(String(w.name).replace(/\s*\(([^)]*)\)\s*$/,'')+' Range '+m.range+'″');continue;}
   return{ok:true};}
- if(far!==null)return{ok:false,why:T2('mimo dosah zbraní (Range '+far+'″, cíl je '+d.toFixed(1)+'″ daleko)','out of weapon range (Range '+far+'″, the target is '+d.toFixed(1)+'″ away)')};
- return{ok:false,why:quiet?T2('Conceal: střelba jen se zbraní Silent','Conceal: only Silent weapons shoot'):'?'};}
+ if(far.length)return{ok:false,why:T2('mimo dosah: '+far.join(', ')+'; cíl je '+d.toFixed(1)+'″ daleko','out of range: '+far.join(', ')+'; the target is '+d.toFixed(1)+'″ away')};
+ return{ok:false,why:quiet?T2('Conceal: střelba jen se zbraní Silent','Conceal: only Silent weapons shoot'):T2('žádná zbraň nemůže střílet','no weapon can shoot')};}
 function labels(V){const t=performance.now();if(info&&info.id===V.o.id&&(info.k===V.key||(V.pre&&t-info.t<150)))return info.list;
  const vo=V.vo,S2=V.pre?{...S,operatives:{...S.operatives,[vo.id]:vo}}:S,list=[];let valids=[];try{valids=geo.shootTargets(S2,vo.id);}catch(e){}
  let _ints=null;const ints=()=>{if(_ints)return _ints;_ints=new Set();try{if(S.current===vo.id){for(const a of legalActions(S,geo))if(a.operativeId===vo.id)for(const k of['target','targetId','ally','friend'])if(a[k])_ints.add(a[k]);}}catch(e){}return _ints;};
  for(const tg of Object.values(S.operatives)){if(tg.id===vo.id||tg.removed||tg.placed===false)continue;const enemy=tg.owner!==vo.owner;let vis=false;try{vis=geo.visible(vo,tg);}catch(e){}
   const lines=[];let inf=null;
-  if(enemy){if(vis){const d=geo.distance(S2,vo.id,tg.id);lines.push([T2('vidí','visible')+' · '+d.toFixed(1)+'″'+(tg.order==='conceal'?' · Conceal':''),'#9f9']);
+  if(enemy){if(vis){const d=geo.distance(S2,vo.id,tg.id),active=S.current===vo.id;lines.push([T2('vidí','visible')+' · '+d.toFixed(1)+'″'+(tg.order==='conceal'?' · Conceal':''),'#9f9']);
    let c={};try{c=geo.cover(S2,vo.id,tg.id)||{};}catch(e){}
    if(c.both)lines.push([T2('cover + obscured (vybírá obránce)','cover + obscured (defender picks)'),'#fc6']);else{if(c.cover)lines.push([T2('v krytu (cover)','in cover'),'#fc6']);if(c.obscured)lines.push(['obscured','#fc6']);}
-   const inV=valids.includes(tg.id),rc=weaponReach(vo,tg,d,S.current===vo.id),valid=inV&&rc.ok,whyT=!inV?why(vo,tg):(rc.ok?'':rc.why);
+   const inV=valids.includes(tg.id),rc=weaponReach(vo,tg,d,active),valid=inV&&rc.ok,whyT=valid?'':(!inV?whyNot(vo,tg,S2,c,active):rc.why);
    lines.push(valid?[T2('platný cíl','valid target'),'#9f9']:[T2('neplatný cíl: ','not a valid target: ')+whyT,'#f99']);
    inf={enemy:true,dist:d,valid,why:whyT,order:tg.order,cover:!!c.cover,obscured:!!c.obscured,both:!!c.both};}}
   else if(vis&&ints().has(tg.id)){const d=geo.distance(S2,vo.id,tg.id);lines.push([T2('vidí','visible')+' · '+d.toFixed(1)+'″','#9f9']);inf={enemy:false,dist:d};}
