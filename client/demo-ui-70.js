@@ -8,8 +8,10 @@
 // BUILD 165: every entry handed over is [operative, lines, lift, info]; info = {enemy, dist, valid, why, order, cover, obscured, both} (a friend: {enemy:false, dist}). A target is VALID only when the game's shootTargets lists it AND at least one ranged weapon of the viewer can reach it:
 //    weaponReach() goes through the ranged weapons (wrMap of dice.js, like shootOpts in game.js): a weapon with the rule Range X reaches only up to X inches (geo.distance), a weapon without Range reaches as far as the target is visible; on a Conceal order of the ACTIVE operative only Silent weapons count.
 //    The engine already filters by Range when it offers the shoot action (shootOpts); this makes the preview agree with it. When nothing is drawn, window.__ktInfoHide() hides the cards.
-// BUILD 167: a REASON for every invalid target (info.why is never empty or "?"): the shooter is in enemy control range; the target is in the control range of the shooter / of a friend of the shooter; the target is Concealed in cover; the viewer is not the active operative;
+// BUILD 167: a REASON for every invalid target: the shooter is in enemy control range; the target is in the control range of the shooter / of a friend of the shooter; the target is Concealed in cover; the viewer is not the active operative;
 //    for a weapon out of range every ranged weapon is named with its Range and the distance (weaponReach); the last resort says that the game does not offer the target (line of sight or a rule).
+// BUILD 168: an enemy that is NOT visible also gets an info ({enemy:true, valid:false, vis:false, why: not visible}); no card is drawn for it (lines are empty), but window.__ktTargetInfo(id) returns the info of any operative relative to the current viewer,
+//    which demo-ui-105 appends to the hover pop-up of the operative (#oppop of demo-ui-15): that is where the reason of an invalid target is shown.
 // The switch is the button "Sight" in the top bar (demo-ui-89); the old button of this file is hidden but still pressed by it.
 // Build 87: the whole file runs in a function scope. Before, it was a plain block, and its function draw(B) was copied into the global name draw (a sloppy-mode rule), which replaced the core draw() that
 // renderMain calls without arguments; render then failed with "undefined is not an object (evaluating 'B.eye')" and the rest of the screen (panels, End activation) was not drawn.
@@ -75,10 +77,12 @@ function labels(V){const t=performance.now();if(info&&info.id===V.o.id&&(info.k=
    if(c.both)lines.push([T2('cover + obscured (vybírá obránce)','cover + obscured (defender picks)'),'#fc6']);else{if(c.cover)lines.push([T2('v krytu (cover)','in cover'),'#fc6']);if(c.obscured)lines.push(['obscured','#fc6']);}
    const inV=valids.includes(tg.id),rc=weaponReach(vo,tg,d,active),valid=inV&&rc.ok,whyT=valid?'':(!inV?whyNot(vo,tg,S2,c,active):rc.why);
    lines.push(valid?[T2('platný cíl','valid target'),'#9f9']:[T2('neplatný cíl: ','not a valid target: ')+whyT,'#f99']);
-   inf={enemy:true,dist:d,valid,why:whyT,order:tg.order,cover:!!c.cover,obscured:!!c.obscured,both:!!c.both};}}
+   inf={enemy:true,dist:d,valid,why:whyT,order:tg.order,cover:!!c.cover,obscured:!!c.obscured,both:!!c.both};}
+   else{let d=0;try{d=geo.distance(S2,vo.id,tg.id);}catch(e){}inf={enemy:true,dist:d,valid:false,vis:false,why:T2('není vidět (zakrývá ho terén nebo je mimo zorné pole)','not visible (terrain is in the way)'),order:tg.order,cover:false,obscured:false,both:false};}}
   else if(vis&&ints().has(tg.id)){const d=geo.distance(S2,vo.id,tg.id);lines.push([T2('vidí','visible')+' · '+d.toFixed(1)+'″','#9f9']);inf={enemy:false,dist:d};}
   list.push({t:tg,vis,lines,info:inf});}
  info={id:V.o.id,k:V.key,t,list};return list;}
+window.__ktTargetInfo=id=>{try{if(!on||mode!=='game'||PG)return null;const V=viewer();if(!V)return null;const it=labels(V).find(x=>x.t.id===id);return it?it.info:null;}catch(e){return null;}};
 // stats line as on the card
 function statsOf(o){const inj=o.wounds<o.maxWounds/2,apl=o.apl+(o.aplBonus||0)-(o.stun?1:0),mv=inj?Math.max(4,o.move-2):o.move;
  return loc('stat.apl')+' '+apl+' · '+loc('stat.move')+' '+mv+'″ · '+loc('stat.save')+' '+o.save+'+ · '+loc('stat.wounds')+' '+o.wounds+'/'+o.maxWounds;}
