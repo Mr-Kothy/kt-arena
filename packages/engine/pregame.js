@@ -30,8 +30,11 @@ for(const p of picks){if(!allowed.includes(p.id))out.push({kind:'notAllowed',id:
 const def=EQUIP_UNIVERSAL.find(e=>e.id===p.id);if(def&&def.sub){const sub=p.sub||[];if(sub.length!==def.sub.n||sub.some(x=>!def.sub.opts.includes(x)))out.push({kind:'sub',id:p.id});}}
 return out;}
 const PG_PREFIX=/^(Sanctifier|Canoptek Macrocyte|Canoptek|Battleclade) /;
+// build 166: every operative keeps ONE melee and at most ONE ranged weapon (the first of each type in the order of the datacard, after the choice of the roster option). The profiles of one weapon, written "name (profile)", count as one weapon and stay together.
+const wBase=n=>String(n).replace(/\s*\(([^)]*)\)\s*$/,'');
+export function oneOfEachType(ws){const first={},out=[];for(const w of ws){const b=wBase(w.name);if(first[w.type]===undefined){first[w.type]=b;out.push(w);}else if(first[w.type]===b)out.push(w);}return out;}
 export function buildOperatives(team,roster,owner){const out=[];roster.forEach((e,i)=>{const d=team.operatives.find(o=>o.id===e.type);const opts=optionsOf(team,e.type),keep=opts&&opts[e.option]?opts[e.option]:null;
-const weapons=(keep?d.weapons.filter(w=>keep.some(k=>w.name.toLowerCase().startsWith(k))):d.weapons).map(w=>({...w,wr:[...(w.wr||[])]}));
+const weapons=oneOfEachType((keep?d.weapons.filter(w=>keep.some(k=>w.name.toLowerCase().startsWith(k))):d.weapons).map(w=>({...w,wr:[...(w.wr||[])]})));
 out.push({id:owner+i,owner,typeId:d.id,name:d.name.replace(PG_PREFIX,''),apl:d.apl,move:d.move,save:d.save,wounds:d.wounds,baseMm:d.baseMm,keywords:d.keywords,weapons,pos:{x:-10,y:-10}});});return out;}
 const PG_ORDER=['teams','roll','decide','objectives','crit','zone','roster','revealRoster','equip','revealEquip','ready'];
 export function createPregame({seed=1,mode='pvp',fixedMarkers=null,teams={}}){const solo=mode==='joint';
