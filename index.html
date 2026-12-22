@@ -6864,6 +6864,7 @@ window.__fly = { has: defFly, range: mvOf, check: flyCheck, FK, LB };
 // its stats as on the card (APL, Move, Save, Wounds) and below it, in the same style, how it is seen: distance, cover, obscured, valid target (and why not); an enemy that is not seen has only its red ring, no box. A friend gets a box only when
 // the viewer can use an ability or action on it right now (it is the active operative and the game offers an action with that friend as the target); otherwise only the ring is drawn. While the move reach of the active operative is shown (demo-ui-73)
 // only the boxes are drawn; once a place is picked (drag or click) everything is shown from the new place, recomputed about 7 times a second.
+// BUILD 164: the boxes are no longer drawn here: drawVis hands the list [operative, lines, lift] to window.__ktInfoBoxes (demo-ui-105), which draws cards that do not overlap and have a leader line to the model. infoBox below is the old drawing, used only when demo-ui-105 is missing.
 // The switch is the button "Sight" in the top bar (demo-ui-89); the old button of this file is hidden but still pressed by it.
 // Build 87: the whole file runs in a function scope. Before, it was a plain block, and its function draw(B) was copied into the global name draw (a sloppy-mode rule), which replaced the core draw() that
 // renderMain calls without arguments; render then failed with "undefined is not an object (evaluating 'B.eye')" and the rest of the screen (panels, End activation) was not drawn.
@@ -6947,7 +6948,7 @@ function drawVis(B){if(!on||mode!=='game'||PG)return;const V=viewer();if(!V)retu
  for(const it of labels(V)){const tg=it.t,z=lift(tg),pr=tg.baseMm/2/25.4,pts=ringPts(tg.pos.x,tg.pos.y,pr+0.12,B,0.06+z);cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]));cx.strokeStyle=it.vis?'#6f6':'#f66';cx.lineWidth=2;cx.stroke();
   if(it.lines.length)boxes.push([tg,it.lines,z]);}
  cx.restore();
- for(const[tg,lines,z]of boxes)infoBox(tg,lines,B,z);}
+ if(window.__ktInfoBoxes)window.__ktInfoBoxes(boxes,B);else for(const[tg,lines,z]of boxes)infoBox(tg,lines,B,z);}
 const _del=drawEqLabels;drawEqLabels=function(B){_del(B);try{drawVis(B);}catch(e){}};
 })();
 
