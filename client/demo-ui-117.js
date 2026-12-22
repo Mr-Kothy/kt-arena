@@ -1,12 +1,11 @@
-// BUILD 190. TOKEN MODELS (editor next to the terrain and operative models: Menu > Settings > Token models), second version.
+// BUILD 191. TOKEN MODELS (editor next to the terrain and operative models: Menu > Settings > Token models), second version.
 // Every token of the game has a SHAPE: the official ROUNDED TRAPEZOID of the Engage / Conceal tokens - a cut-out of a donut (a ring segment: a convex outer arc, a concave inner arc, two straight sides) - or a CIRCLE. Both are 12 mm wide by default (the width of each shape can be changed). The ring segment has a span (the angle of the cut) and an inner radius (as a part of the outer one).
 // The tokens are divided by factions: General, Sanctifiers, Canoptek Circle, Battleclade, Vespid Stingwings, XV26 Stealth Battlesuits, Equipment. A dot marks the tokens that demo-ui-18 draws in the game today (Engage, Conceal, Injured, Reduced APL, Blaze, Doused, Orator).
 // Defaults: Engage and Conceal = ring segment, all other tokens = circle. Stored in localStorage (kt-arena-tokenmodels-v2); export / import as JSON.
-// The shot window #sd (demo-ui-110) is drawn 20 percent smaller (zoom .8).
+// Arrows in the preview: circle = where UP is (in the game up points away from the operative); rounded trapezoid = the side that adjoins the operative (the inner, concave arc) with the base it hugs drawn dashed.
 (()=>{
 const rep=(t,e)=>{try{window.__ktReport&&window.__ktReport(t,e);}catch(x){}};
 const KEY='kt-arena-tokenmodels-v2',TZ=16;
-try{const st=document.createElement('style');st.textContent='#sd{zoom:.8}';document.head.appendChild(st);}catch(e){}
 const G=[
 {id:'all',cs:'Obecné (všechny týmy)',en:'General (all teams)',items:[['engage','Engage (příkaz)','Engage (order)',1,'trap'],['conceal','Conceal (příkaz)','Conceal (order)',1,'trap'],['injured','Injured','Injured',1],['stun','Snížené APL (Stun)','Reduced APL (Stun)',1]]},
 {id:'sanct',cs:'Sanctifiers',en:'Sanctifiers',items:[['blaze','Blaze','Blaze',1],['doused','Doused','Doused',1],['orator','Orator','Orator',1],['commanding-declamation','Commanding Declamation','Commanding Declamation',0],['burning-hands','Burning Hands','Burning Hands',0],['holy-light','Holy Light','Holy Light',0],['miracle','Miracle','Miracle',0],['wreathe-in-fire','Wreathe in Fire','Wreathe in Fire',0],['imperial-cult-devotion','Imperial Cult Devotion','Imperial Cult Devotion',0],['purity-seals','Purity Seals','Purity Seals',0],['imperial-cult-symbols','Imperial Cult Symbols','Imperial Cult Symbols',0],['sanctification-orbs','Sanctification Orbs','Sanctification Orbs',0]]},
@@ -44,7 +43,7 @@ function artOrGlyph(c,k,sh,cl,ready){const U=window.__ui18||{},art=window.KT_TOK
 
 // ---- in the game (called by demo-ui-18) ----
 window.__tkDraw=function(B,x,y,rad,t,col,th){try{if(!TK.on||!window.__ui18||!window.__ui18.glyph)return null;
- const sh=shapeOf(t.k),half=wOf(sh)/25.4/2,ang=Number.isFinite(th)?th:0,ex=[Math.sin(ang),-Math.cos(ang)],ey=[Math.cos(ang),Math.sin(ang)];
+ const sh=shapeOf(t.k),half=wOf(sh)/25.4/2,ang=Number.isFinite(th)?th:0,sg=sh==='circle'?-1:1,ex=[sg*Math.sin(ang),-sg*Math.cos(ang)],ey=[sg*Math.cos(ang),sg*Math.sin(ang)];
  const c=proj([x,y,0.05],B),px=proj([x+half*ex[0],y+half*ex[1],0.05],B),py=proj([x+half*ey[0],y+half*ey[1],0.05],B);
  const a=px[0]-c[0],b=px[1]-c[1],cc=py[0]-c[0],d=py[1]-c[1],ready=t.ready===undefined?true:!!t.ready,cl=colsOf(t.k,ready);
  cx.save();cx.transform(a,b,cc,d,c[0],c[1]);cx.globalAlpha=0.97;pathOf(cx,sh);cx.fillStyle=cl.fill;cx.fill();artOrGlyph(cx,t.k,sh,cl,ready);
@@ -53,12 +52,23 @@ window.__tkDraw=function(B,x,y,rad,t,col,th){try{if(!TK.on||!window.__ui18||!win
 
 // ---- the editor ----
 function tkCam(){Object.assign(CAM,{yaw:0.6,pitch:0.85,dist:15});CAM.T=[15,11,0.2];}
+function ring(){const al=Math.min(75,Math.max(20,TK.span/2))*Math.PI/180,R=1/Math.sin(al),r=R*Math.min(0.9,Math.max(0.1,TK.inner));return{al,R,r,y0:(R+r*Math.cos(al))/2,H:R-r*Math.cos(al)};}
+function guide(B,zt,half,sh){const P=(x,y)=>proj([15+x*half,11+y*half,zt+0.03],B);
+ const seg=(a,b,col,w,dash)=>{const p=P(a[0],a[1]),q=P(b[0],b[1]);cx.setLineDash(dash||[]);cx.strokeStyle=col;cx.lineWidth=w;cx.beginPath();cx.moveTo(p[0],p[1]);cx.lineTo(q[0],q[1]);cx.stroke();};
+ const head=(a,b,col)=>{const p=P(a[0],a[1]),q=P(b[0],b[1]),an=Math.atan2(q[1]-p[1],q[0]-p[0]),L=16;cx.setLineDash([]);cx.fillStyle=col;cx.beginPath();cx.moveTo(q[0],q[1]);cx.lineTo(q[0]-L*Math.cos(an-0.4),q[1]-L*Math.sin(an-0.4));cx.lineTo(q[0]-L*Math.cos(an+0.4),q[1]-L*Math.sin(an+0.4));cx.closePath();cx.fill();};
+ const txt=(a,t,col)=>{const p=P(a[0],a[1]);cx.setLineDash([]);cx.fillStyle=col;cx.font='bold 13px sans-serif';cx.textAlign='center';cx.fillText(t,p[0],p[1]-10);};
+ cx.save();cx.lineCap='round';cx.lineJoin='round';
+ if(sh==='circle'){const a=[0,0.3],b=[0,-1.9];seg(a,b,'#ffd23f',4);head(a,b,'#ffd23f');txt(b,T2('NAHORU (ve hře směřuje od operativce)','UP (points away from the operative in the game)'),'#ffd23f');}
+ else{const g=ring(),c=[0,-g.y0];cx.setLineDash([6,5]);cx.strokeStyle='#8fd0ff';cx.lineWidth=2;cx.beginPath();for(let i=0;i<=48;i++){const t=i/48*Math.PI*2,q=P(c[0]+g.r*Math.cos(t),c[1]+g.r*Math.sin(t));i?cx.lineTo(q[0],q[1]):cx.moveTo(q[0],q[1]);}cx.stroke();
+  const a=[0,0],b=[0,c[1]];seg(a,b,'#ffd23f',4);head(a,b,'#ffd23f');txt([0,c[1]-g.r-0.6],T2('K OPERATIVCI (touto stranou přilehne)','TOWARDS THE OPERATIVE (this side adjoins it)'),'#ffd23f');}
+ cx.restore();}
 function paintTk(){const B=basis();studioFill();zb.fill(0);if(B.eye[2]>-0.32)prism([[8,4],[22,4],[22,18],[8,18]],-0.66,-0.32,[58,60,70],B);
  prism([[10,6],[20,6],[20,16],[10,16]],-0.32,0,[62,66,86],B);
  const sh=shapeOf(tkSel),half=wOf(sh)/25.4/2*TZ,thk=TK.th/25.4*TZ,cl=colsOf(tkSel,tkReady),pts=poly(sh,48).map(q=>[15+q[0]*half,11+q[1]*half]);
  prism(pts,0,thk,hexRgb(cl.fill),B);cx.putImageData(img,0,0);
  const zt=thk+0.004,c=proj([15,11,zt],B),px=proj([15+half,11,zt],B),py=proj([15,11+half,zt],B);
  cx.save();cx.transform(px[0]-c[0],px[1]-c[1],py[0]-c[0],py[1]-c[1],c[0],c[1]);artOrGlyph(cx,tkSel,sh,cl,tkReady);pathOf(cx,sh);cx.strokeStyle=cl.ring;cx.lineWidth=0.08;cx.lineJoin='round';cx.stroke();cx.restore();
+ guide(B,zt,half,sh);
  const w=wOf(sh),hmm=sh==='trap'?w/2*heightUnits():w;
  cx.save();cx.fillStyle='#fff';cx.font='bold 14px sans-serif';cx.textAlign='left';cx.fillText(nameOf(tkSel)+' · '+shapeName(sh),60,86);cx.font='12px sans-serif';
  cx.fillText(T2('šířka ','width ')+w.toFixed(1)+' mm · '+T2('výška ','height ')+hmm.toFixed(1)+' mm · '+T2('tloušťka ','thickness ')+TK.th.toFixed(1)+' mm',60,104);cx.restore();}
@@ -68,7 +78,7 @@ function numField(add,label,get,set,mn,mx,st){const w=E('div',''),i=document.cre
 function slider(add,label,get,set,mn,mx,st,fmt2){const w=E('div',''),sp=E('span','',label+' '),i=document.createElement('input'),v=E('span','',' '+fmt2(get()));i.type='range';i.min=mn;i.max=mx;i.step=st;i.value=get();i.style.width='55%';
  i.oninput=()=>{set(+i.value);v.textContent=' '+fmt2(get());dirty=true;};i.onchange=()=>{save();render();};w.appendChild(sp);w.appendChild(i);w.appendChild(v);add(w);}
 function renderTk(P,add,h){h(T2('Modely tokenů','Token models'));
- add(E('p','hint',T2('Každému tokenu přiřaď tvar: zaoblený lichoběžník (výiseč z donutu, jako oficiální tokeny Engage a Conceal) nebo kruh. Šířka obou tvarů je 12 mm. Tečka ● značí tokeny, které hra dnes kreslí. Vybraný token vidíš vpravo, táhnutím otáčíš pohled.','Assign a shape to every token: rounded trapezoid (a cut-out of a donut, like the official Engage and Conceal tokens) or circle. Both are 12 mm wide. A dot ● marks the tokens the game draws today. The selected token is shown on the right; drag to rotate the view.')));
+ add(E('p','hint',T2('Každému tokenu přiřaď tvar: zaoblený lichoběžník (výiseč z donutu, jako oficiální tokeny Engage a Conceal) nebo kruh. Šířka obou tvarů je 12 mm. Tečka ● značí tokeny, které hra dnes kreslí. Vybraný token vidíš vpravo, šípka ukazuje, kde je nahoru (kruh) a která strana přilehne k operativci (lichoběžník). Táhnutím otáčíš pohled.','Assign a shape to every token: rounded trapezoid (a cut-out of a donut, like the official Engage and Conceal tokens) or circle. Both are 12 mm wide. A dot ● marks the tokens the game draws today. The selected token is shown on the right; the arrow shows where up is (circle) and which side adjoins the operative (trapezoid). Drag to rotate the view.')));
  for(const g of G){h(T2(g.cs,g.en));for(const s of g.items)add(btn((s[3]?'● ':'')+nameOf(s[0])+' – '+shapeName(shapeOf(s[0])),()=>{tkSel=s[0];render();},s[0]===tkSel?'ok':''));}
  h(nameOf(tkSel));const cur=shapeOf(tkSel),row=E('div','row');
  for(const sh of['trap','circle'])row.appendChild(btn((sh===cur?'✔ ':'')+shapeName(sh),()=>{TK.shapes[tkSel]=sh;save();render();},sh===cur?'ok':''));add(row);
