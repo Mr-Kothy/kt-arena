@@ -1,4 +1,4 @@
-# Sanctifiers - stav pravidel (build 187)
+# Sanctifiers - stav pravidel (build 188)
 
 Zdroj: Wahapedia Sanctifiers (únor 2026). Audit 22. 12. 2026, čtením kódu; nic nebylo spuštěno ve hře.
 
@@ -12,7 +12,15 @@ Datacardy všech 11 operativců a výběr týmu; Blaze (token, D3 při aktivaci,
 - Miracle (Miraculist), Merciless Castigation a Fanatical Retribution (Persecutor).
 - Commanding Declamation (Confessor): dotaz jednou za bitvu, když nepřítel do 6" a vidětý chce provést akci; D6 > APL zruší akci (AP se nevrací, counteract končí). Jen se zapnutými reakcemi, ne proti NPO.
 
+## Build 188 (`client/demo-ui-116.js`)
+- Schola Progenium Disciplinarian (Drill Abbot): spojenec Sanctifier do 6" ignoruje zranění „injured“ (Move, Hit) při provádění akcí (ne u unikátních akcí).
+- Cherub s Conceal v krytu nejde zaměřit (střelba), pokud je střelec dal než 2".
+- Lead the Procession (Confessor jako Orator, od 2. TP): po Charge / Fall Back / Reposition mohou spojenci, kteří těží ze Sermonu a jsou vidět, každý zdarma Charge / Fall Back / Reposition do 3", jeden po druhém; při skončení musí stále být v dosahu Sermonu. Automaticky, bez otázky.
+- Imperial Cult Devotion (Reliquant, 1× za TP): připravený spojenec vyřazený do 6" a vidětý smí zdarma provést jednu akci (ne Fight), pak je vyřazen. Během akce zůstává na desce s 1 zraněním.
+- Volný Fall Back a volné pohyby Miracle a Lead the Procession do 3"; panel volných akcí má správný nadpis.
+
 ## Nehotovo
-- Lead the Procession (Confessor), Bladed Stance (Death Cult Assassin), Schola Progenium Disciplinarian (Drill Abbot), Cherub: žádné zaměření pod Conceal v krytu, Imperial Cult Devotion (Reliquant).
-- Miracle nezahazuje zbylé kostky samostatně (zranění akce je už odečteno); volný Dash / Fall Back po Miracle a druhý Fight Persecutora mají dosah 2" a v panelu je nadpis „Canoptek Control“ (volné akce sdílí panel).
-- Stav Blaze u více hráčů najednou (token každého hráče se ruší společně).
+- Bladed Stance (Death Cult Assassin): výběr kostky před normálním pořadím boje vyžaduje změnu starch oken boje.
+- Miracle nezahazuje zbylé kostky samostatně (zranění akce je už odečteno).
+- Volný druhý Fight Persecutora a volné akce Imperial Cult Devotion mají dosah 2".
+- Blaze s tokeny více hráčů najednou se ruší společně.
