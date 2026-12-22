@@ -1,15 +1,19 @@
-// BUILD 162: THE LIST OF READY OPERATIVES (panel "Průběh", built by demo-ui-98 on top of demo-ui-3 / demo-ui-22).
+// BUILD 162/163: THE LIST OF READY OPERATIVES (panel "Průběh", built by demo-ui-98 on top of demo-ui-3 / demo-ui-22) AND THE TURN GLOW UNDER THE VIEW BUTTONS.
 // 1) Before the mouse comes over a row, the order of the operative is an ICON instead of the blue / orange word: Engage = a crosshair (orange), Conceal = an eye crossed out (blue). The same two icons in grey with a green tick mark the units that have already played (the list "Už hráli"): four icons in all.
 //    An operative with no order yet (no activation so far) shows no icon.
-// 2) When the mouse is over a row the two halves appear as before (left Engage, right Conceal); the Conceal half is now BLUE (the orange of Engage stays).
-// 3) Between the two halves there is a small narrow camera button: a click selects the operative and moves the camera onto it (a short smooth move of CAM.T, the distance and the angle stay); it does not activate the operative.
+// 2) When the mouse is over a row the halves appear as before (left Engage, right Conceal); the Conceal half is BLUE. Build 163: the text of both halves is CENTRED (the rule #panel button {text-align:left} of shell.css made it left-aligned) and the camera button is a REAL third item of the row (34 px wide, between the halves, in the flow of the flex row), not a button laid over the halves; the halves share the rest equally.
+// 3) The camera button selects the operative and moves the camera onto it (a short smooth move of CAM.T, the distance and the angle stay); it does not activate the operative.
+// 4) Build 163: the pulsing glow of the turn (#tgL, #tgR, demo-ui-22 / 89) is an absolutely positioned layer and was painted OVER the view buttons Outlines / Sight / Reach / Scenery (#vtools, demo-ui-89) and the tools; the glow gets z-index 0 and #vtools, #tools position relative with z-index 2, so the glow lies under them.
 // The rows are made by demo-ui-98 on every render; this file wraps unitCard once more, lets it finish and then changes the DOM of #panel (rows are marked by data-kt-ic so each is done once).
 (()=>{
 const css=document.createElement('style');
 css.textContent='.ordic{display:inline-flex;align-items:center;line-height:0}.ordic svg{width:20px;height:20px;display:block}'
++'#panel .rdyrow .ordov{gap:3px}'
++'#panel .rdyrow .ordov button{flex:1 1 0!important;width:auto!important;min-width:0;text-align:center!important;display:flex!important;align-items:center;justify-content:center}'
 +'#panel .rdyrow .ordov button:last-child{background:#2f7fd1!important;border-color:#6fb4f0!important;color:#fff!important}#panel .rdyrow .ordov button:last-child:hover:not(:disabled){background:#4a95e6!important}#panel .rdyrow .ordov button:last-child:disabled{background:#2a3b50!important}'
-+'#panel .rdyrow .ordov button.ordcam{position:absolute!important;left:50%!important;top:3px!important;width:30px!important;height:30px!important;flex:none!important;margin:0 0 0 -15px!important;padding:0!important;z-index:4;clip-path:none!important;display:flex;align-items:center;justify-content:center;background:#15171a!important;border:1px solid var(--line)!important;border-radius:3px!important}'
-+'#panel .rdyrow .ordov button.ordcam:hover{background:#262a30!important;border-color:var(--acc)!important}.ordcam svg{width:18px;height:18px;display:block}';
++'#panel .rdyrow .ordov button.ordcam{position:static!important;flex:0 0 34px!important;width:34px!important;height:36px!important;margin:0!important;padding:0!important;clip-path:none!important;background:var(--panel2)!important;border:1px solid var(--line)!important;border-left:3px solid var(--acc)!important;border-radius:3px!important}'
++'#panel .rdyrow .ordov button.ordcam:hover{background:#262a30!important;border-color:var(--acc)!important}.ordcam svg{width:18px;height:18px;display:block}'
++'#tgL,#tgR{z-index:0}#vtools,#tools{position:relative;z-index:2}';
 document.head.appendChild(css);
 const svg=(inner,col,extra)=>'<svg viewBox="0 0 20 20" fill="none" stroke="'+col+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+inner+(extra||'')+'</svg>';
 const ENG='<circle cx="10" cy="10" r="6"/><path d="M10 1.5v5M10 13.5v5M1.5 10h5M13.5 10h5"/>';
