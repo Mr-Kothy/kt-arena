@@ -1,7 +1,7 @@
-// BUILD 197. MAIN MENU, SECOND VERSION: ONE CARD DESIGN. Replaces the wizard cards of demo-ui-121 (state, start and the two wrappers of pgAct / launchGame stay there, window.__wiz).
-// Every card of every step has the same size and the same parts: a picture / number on top (92 px), the title, a short description and an (i) button when there is a full text. Rule sets, maps, crit ops, tac op modes and Joint Ops missions all use it; the buttons of the other menu sections (.mg) use the same frame.
-// The (i) of a CRIT OP opens a window with the complete text (rules and scoring) of Secure, Loot, Transmission (Preliminary Ops, demo-ui-24) and of crit ops 4-9 of the 2025 and 2026 packs (demo-ui-33, here copied with the typos fixed); the chips of the TAC OPS of the pack open their cards (window.__ui33.TAC: archetype, reveal, rules, action, VP).
-// Maps show the plan drawn from the layout with the number of objectives and of terrain pieces; the missions of Joint Ops show the description of demo-ui-59 (jdesc) read for each option.
+// BUILD 200. MAIN MENU, SECOND VERSION: ONE CARD DESIGN (build 200: no tac ops in the menu - they are chosen later, in the secret screen of demo-ui-35; maps are numbered 1-6; the Random button is a small stretched button above a 3x3 grid of crit ops). Replaces the wizard cards of demo-ui-121 (state, start and the two wrappers of pgAct / launchGame stay there, window.__wiz).
+// Every card of every step has the same parts: a header, the picture / text, a footer, and an (i) button when there is a full text (the look is set in demo-ui-124).
+// The (i) of a CRIT OP opens a window with the complete text (rules and scoring) of Secure, Loot, Transmission (Preliminary Ops, demo-ui-24) and of crit ops 4-9 of the 2025 and 2026 packs (demo-ui-33, here copied with the typos fixed).
+// MAPS: six slots. 1-3 = Approved Ops 2025 (ao25-1..3 of volkus.js), 4-6 = Approved Ops 2026 (ao26-1..3: not in the data yet, the cards are shown dimmed until a map with that id exists). The missions of Joint Ops show the description of demo-ui-59 (jdesc) read for each option.
 (()=>{
 const rep=(t,e)=>{try{window.__ktReport&&window.__ktReport(t,e);}catch(x){}};
 const ST=window.__wiz;if(!ST)return;
@@ -20,7 +20,6 @@ css.textContent='.kc-grid{display:grid;grid-template-columns:repeat(auto-fill,mi
 +'.kc .inf{position:absolute;right:6px;top:6px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;border:1px solid var(--line);background:rgba(10,12,14,.85);color:var(--acc);font-family:var(--hd);font-size:15px;cursor:help}.kc .inf:hover{background:var(--acc);color:#0c0d0f}'
 +'.kc.on{border-color:var(--acc2);background:linear-gradient(160deg,#2a2018,var(--panel))}.kc.on .md{background:linear-gradient(160deg,var(--acc),#c9602b)}.kc.on .md b{-webkit-text-stroke:1.5px #0c0d0f}.kc.on .md em{color:#2b1a10}'
 +'.kc.on:after{content:"✔";position:absolute;right:9px;bottom:5px;color:var(--acc);font-size:17px}'
-+'.wz-chip{cursor:pointer}.wz-chip:hover{border-color:var(--acc)}.wz-chip.dim{opacity:.6}'
 +'.mg button{min-height:80px;background:linear-gradient(160deg,var(--panel2),var(--panel));border-left:3px solid var(--acc)}.mg button:hover{background:linear-gradient(160deg,#262a30,var(--panel));border-color:var(--acc)}'
 +'#kcpop{position:fixed;inset:0;z-index:90;display:none;align-items:center;justify-content:center;background:rgba(4,5,6,.84)}#kcpop.show{display:flex}'
 +'#kcpop .pb{position:relative;width:min(720px,94vw);max-height:88vh;overflow:auto;background:linear-gradient(180deg,#1b1e22,#121417);border:1px solid var(--line);border-top:4px solid var(--acc);clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px));padding:20px 28px 24px}'
@@ -56,9 +55,7 @@ const CR={
 const critOf=(rule,n)=>n<=3?CR[n]:(CR[rule]||{})[n];
 const critList=rule=>{const out=[1,2,3];if(rule!=='prelim')for(let n=4;n<=9;n++)out.push(n);return out;};
 const tagOf=(rule,n)=>n<=3?T2('Základní crit op (Preliminary Ops)','Basic crit op (Preliminary Ops)'):'Approved Ops '+rule;
-const fix=s=>String(s==null?'':s).replace(/Nejýš/g,'Nejvýš').replace(/nejýš/g,'nejvýš').replace(/ob%řadní/g,'obřadní');
 function critPop(rule,n){const c=critOf(rule,n);if(!c)return;openPop(String(n),c[0],'Crit op · '+tagOf(rule,n),[[T2('Pravidla','Rules'),c[2]],[T2('Skórování (VP)','Scoring (VP)'),c[3]]]);}
-function tacPop(t){openPop(t.arch.charAt(0),t.n,'Tac op · '+t.arch+' · Approved Ops '+t.pack,[[T2('Odhalení','Reveal'),fix(t.rev)],[T2('Pravidla','Rules'),fix(t.rules)],[T2('Akce','Action'),fix(t.act)],[T2('Skórování (VP)','Scoring (VP)'),fix(t.vp)],[T2('Shrnutí','Summary'),fix(t.s)]]);}
 const TC={stronghold:'#68786e','large-ruin':'#70806f','small-ruin':'#7a897e','heavy-rubble':'#808478','light-rubble':'#96988a','fire-step':'#be825a'};
 const thumbs=new Map();
 function thumb(v){const cu=v==='custom';if(!cu&&thumbs.has(v))return thumbs.get(v);let r={url:'',obj:0,ter:0};
@@ -69,11 +66,11 @@ function thumb(v){const cu=v==='custom';if(!cu&&thumbs.has(v))return thumbs.get(
   for(const m of objs){g.beginPath();g.arc(m.x*K,m.y*K,3.2,0,7);g.fillStyle='#e8c34a';g.fill();g.strokeStyle='#14161a';g.lineWidth=1;g.stroke();}
   r={url:c.toDataURL('image/png'),obj:objs.length,ter:T.length};}catch(e){rep('ui-123 thumb',e);}
  if(!cu)thumbs.set(v,r);return r;}
-function kc(host,o){const d=E('div','kc'+(o.on?' on':''));d.tabIndex=0;const md=E('div','md');
+function kc(host,o){const d=E('div','kc'+(o.on?' on':'')+(o.dis?' dis':''));d.tabIndex=o.dis?-1:0;const md=E('div','md');
  if(o.img){const im=document.createElement('img');im.src=o.img;md.appendChild(im);}else md.appendChild(E('b',o.sm?'sm':'',o.big));if(o.tag)md.appendChild(E('em','',o.tag));d.appendChild(md);
  const bd=E('div','bd');bd.appendChild(E('div','nm',o.title));bd.appendChild(E('div','ds',o.desc||''));d.appendChild(bd);
  if(o.info){const i=E('span','inf','i');i.title=T2('Úplné znění','Full text');i.onclick=ev=>{ev.stopPropagation();o.info();};d.appendChild(i);}
- d.onclick=o.click;d.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();o.click();}};host.appendChild(d);return d;}
+ if(!o.dis){d.onclick=o.click;d.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();o.click();}};}host.appendChild(d);return d;}
 const jdescs=new Map();
 function jdescOf(js,jd){if(jdescs.size)return jdescs;const keep=js.value;try{for(const o of js.options){js.value=o.value;js.dispatchEvent(new Event('change',{bubbles:true}));jdescs.set(o.value,jd?jd.textContent:'');}}catch(e){}js.value=keep;js.dispatchEvent(new Event('change',{bubbles:true}));return jdescs;}
 const ruleName=r=>r==='prelim'?'Approved Ops 2024':'Approved Ops '+r;
@@ -82,39 +79,33 @@ function build(kind){const sec=q('.sec[data-sec='+kind+']');if(!sec)return;const
  const hot=kind==='hot',kao=document.getElementById('kao'),pack=document.getElementById('aopack'),kpvp=document.getElementById('kpvp'),js=document.getElementById('jsel'),kj=document.getElementById('kjoint'),jd=document.getElementById('jdesc');
  if(hot&&!kpvp)return;if(!hot&&(!js||!kj))return;
  const aoOk=!!(kao&&pack);if(hot&&!aoOk&&ST.rule!=='prelim')ST.rule='prelim';
- if(ST.map===null||![...sel.options].some(o=>o.value===ST.map))ST.map=sel.value;else if(sel.value!==ST.map){sel.value=ST.map;sel.dispatchEvent(new Event('change',{bubbles:true}));}
+ const slots=[1,2,3,4,5,6].map(n=>{const v=n<=3?'ao25-'+n:'ao26-'+(n-3);return{n,v,has:[...sel.options].some(x=>x.value===v),pk:n<=3?'2025':'2026'};});
+ if(!slots.some(x=>x.has&&x.v===ST.map)){const f=slots.find(x=>x.has);ST.map=f?f.v:sel.value;}
+ if(sel.value!==ST.map){sel.value=ST.map;sel.dispatchEvent(new Event('change',{bubbles:true}));}
  if(!hot){if(ST.mission===null)ST.mission=js.value;js.value=ST.mission;}
- const TAC=((window.__ui33&&window.__ui33.TAC)||[]);
- const mapName=()=>{const o=[...sel.options].find(x=>x.value===ST.map);return o?o.textContent:'';};
+ const mapName=()=>{const x=slots.find(y=>y.v===ST.map);return x?T2('Mapa ','Map ')+x.n:'';};
  const critSum=()=>{if(!ST.crit)return T2('crit op náhodně','crit op random');const c=critOf(ST.rule,ST.crit);return c?c[0]:String(ST.crit);};
- const steps=hot?[{id:'rules',t:T2('Pravidla','Rules'),s:()=>ruleName(ST.rule)},{id:'map',t:T2('Mapa','Map'),s:mapName},{id:'ops',t:'Tac op',s:()=>critSum()+(ST.rule==='prelim'?'':' · '+(ST.tac==='random'?T2('tac op náhodně','tac op random'):T2('tac op tajně','tac op secret')))}]
+ const steps=hot?[{id:'rules',t:T2('Pravidla','Rules'),s:()=>ruleName(ST.rule)},{id:'map',t:T2('Mapa','Map'),s:mapName},{id:'ops',t:T2('Mise','Mission'),s:critSum}]
   :[{id:'mission',t:T2('Mise','Mission'),s:()=>{const o=[...js.options].find(x=>x.value===ST.mission);return o?o.textContent:'';}},{id:'map',t:T2('Mapa','Map'),s:mapName}];
  const cur=Math.max(1,Math.min(steps.length,ST.step[kind]||1));ST.step[kind]=cur;
  const box=E('div','wz');sec.appendChild(box);const go=n=>{ST.step[kind]=n;build(kind);};
  const bar=E('div','wz-steps');steps.forEach((s,i)=>{const b=document.createElement('button');b.className='wz-step'+(i+1===cur?' cur':i+1<cur?' done':'');b.appendChild(E('i','',String(i+1)));b.appendChild(E('span','',s.t));b.appendChild(E('small','',(i+1<=cur)?s.s():'–'));if(i+1<cur)b.onclick=()=>go(i+1);bar.appendChild(b);});box.appendChild(bar);
  const body=E('div','');box.appendChild(body);const id=steps[cur-1].id;
  if(id==='rules'){body.appendChild(E('div','wz-h',T2('Sada pravidel Approved Ops','Approved Ops rule set')));const g=E('div','kc-grid');body.appendChild(g);
-  const nT=p=>TAC.filter(t=>t.pack===p).length;
-  const R=[['prelim','2024','Preliminary',T2('Jen crit op. Bez tajných tac opů, primary opů a initiative karet.','Crit op only. No secret tac ops, primary ops or initiative cards.')+' · '+T2('Crit opy 3, tac opy 0','Crit ops 3, tac ops 0')],
-   [2025,'2025','Approved Ops',T2('Crit, kill a tajný tac op, primary op, initiative karty.','Crit, kill and a secret tac op, primary op, initiative cards.')+' · '+T2('Crit opy 9, tac opy ','Crit ops 9, tac ops ')+nT(2025)],
-   [2026,'2026','Approved Ops',T2('Totéž s balíčkem 2026.','The same with the 2026 pack.')+' · '+T2('Crit opy 9, tac opy ','Crit ops 9, tac ops ')+nT(2026)]].filter(r=>r[0]==='prelim'||aoOk);
+  const R=[['prelim','2024','Preliminary',T2('Jen crit op. Bez tajných tac opů, primary opů a initiative karet.','Crit op only. No secret tac ops, primary ops or initiative cards.')+' · '+T2('Crit opy 3','Crit ops 3')],
+   [2025,'2025','Approved Ops',T2('Crit, kill a tajný tac op, primary op, initiative karty.','Crit, kill and a secret tac op, primary op, initiative cards.')+' · '+T2('Crit opy 9','Crit ops 9')],
+   [2026,'2026','Approved Ops',T2('Totéž s balíčkem 2026.','The same with the 2026 pack.')+' · '+T2('Crit opy 9','Crit ops 9')]].filter(r=>r[0]==='prelim'||aoOk);
   for(const[v,yr,tg,d]of R)kc(g,{on:ST.rule===v,big:yr,tag:tg,title:ruleName(v),desc:d,click:()=>{ST.rule=v;ST.crit=0;build(kind);}});}
  else if(id==='mission'){body.appendChild(E('div','wz-h',T2('Mise Joint Ops','Joint Ops mission')));const g=E('div','kc-grid');body.appendChild(g);const ds=jdescOf(js,jd);let n=0;
   for(const o of js.options){n++;kc(g,{on:o.value===ST.mission,big:String(n),tag:'Joint Ops',title:o.textContent,desc:ds.get(o.value)||'',click:()=>{ST.mission=o.value;js.value=o.value;js.dispatchEvent(new Event('change',{bubbles:true}));build(kind);}});}}
  else if(id==='map'){body.appendChild(E('div','wz-h',T2('Mapa (modrá zóna vlevo, oranžová vpravo)','Map (blue zone left, orange right)')));const g=E('div','kc-grid');body.appendChild(g);
-  for(const o of sel.options){const t=thumb(o.value);kc(g,{on:o.value===ST.map,img:t.url,big:'?',title:o.textContent,desc:T2('Objektivy: ','Objectives: ')+t.obj+' · '+T2('díly terénu: ','terrain pieces: ')+t.ter,click:()=>{ST.map=o.value;sel.value=o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));build(kind);}});}}
+  for(const x of slots){if(x.has){const t=thumb(x.v);kc(g,{on:x.v===ST.map,img:t.url,big:'?',tag:'AO '+x.pk,title:String(x.n),click:()=>{ST.map=x.v;sel.value=x.v;sel.dispatchEvent(new Event('change',{bubbles:true}));build(kind);}});}
+   else kc(g,{dis:1,big:'?',tag:'AO '+x.pk,title:String(x.n),desc:T2('Mapa zatím chybí: nejsou k dispozici podklady (výkres s rozložením).','Map not available yet: there is no source drawing of the layout.')});}}
  else if(id==='ops'){
-  body.appendChild(E('div','wz-h',T2('Crit op (mise)','Crit op (mission)')));const g=E('div','kc-grid');body.appendChild(g);
-  kc(g,{on:!ST.crit,big:'?',tag:T2('Výchozí','Default'),title:T2('Náhodně','Random'),desc:T2('Hodí se v přípravě hry, jako podle pravidel.','Rolled in the pregame, as by the rules.'),click:()=>{ST.crit=0;build(kind);}});
-  for(const n of critList(ST.rule)){const c=critOf(ST.rule,n);if(!c)continue;kc(g,{on:ST.crit===n,big:String(n),tag:n<=3?T2('Základní','Basic'):String(ST.rule),title:c[0],desc:c[1],info:()=>critPop(ST.rule,n),click:()=>{ST.crit=n;build(kind);}});}
-  body.appendChild(E('div','wz-h','Tac op'));
-  if(ST.rule==='prelim')body.appendChild(E('p','wz-desc',T2('Preliminary Ops (2024) nemají tac opy ani primary op: hraje se jen crit op.','Preliminary Ops (2024) have no tac ops and no primary op: only the crit op is played.')));
-  else{const g2=E('div','kc-grid');body.appendChild(g2);
-   kc(g2,{on:ST.tac==='secret',big:T2('TAJNĚ','SECRET'),sm:1,tag:T2('Výchozí','Default'),title:T2('Tajný výběr','Secret choice'),desc:T2('Po sestavení týmů si každý hráč tac op vybere tajně (hot seat: předání zařízení). Nabídka závisí na archetypu týmu.','After the teams are built each player picks a tac op in secret (hot seat: hand the device over). The list depends on the team archetype.'),click:()=>{ST.tac='secret';build(kind);}});
-   kc(g2,{on:ST.tac==='random',big:T2('NÁHODNĚ','RANDOM'),sm:1,tag:T2('Rychlá hra','Quick'),title:T2('Náhodný','Random'),desc:T2('Oba hráči dostanou náhodný implementovaný tac op svého týmu.','Both players get a random implemented tac op of their team.'),click:()=>{ST.tac='random';build(kind);}});
-   try{const L=TAC.filter(t=>t.pack===ST.rule),A=window.__ao;if(L.length){body.appendChild(E('div','wz-h',T2('Tac opy v balíčku ','Tac ops in the pack ')+ST.rule+T2(' (klikni pro úplné znění)',' (click for the full text)')));const ch=E('div','wz-chips');
-    for(const t of L){const ok=!!(A&&A.IMPL&&A.IMPL[A.slug(t.n)]),c=E('span','wz-chip'+(ok?'':' dim'),t.n);c.appendChild(E('small','',t.arch+(ok?'':' · '+T2('zatím neimplementováno','not implemented yet'))));c.onclick=()=>tacPop(t);ch.appendChild(c);}body.appendChild(ch);
-    if(ST.rule===2025)body.appendChild(E('p','wz-desc',T2('Ze zdroje jsou dostupné jen tyto karty balíčku 2025; Recon karty tohoto balíčku chybí.','Only these cards of the 2025 pack are available from the source; the Recon cards of this pack are missing.')));}}catch(e){}}}
+  body.appendChild(E('div','wz-h',T2('Crit op (mise)','Crit op (mission)')));
+  const rb=btn(T2('Náhodně: crit op se hodí v přípravě hry','Random: the crit op is rolled in the pregame'),()=>{ST.crit=0;build(kind);},!ST.crit?'on':'');rb.className+=' wz-rnd';body.appendChild(rb);
+  const g=E('div','kc-grid g3');body.appendChild(g);
+  for(const n of critList(ST.rule)){const c=critOf(ST.rule,n);if(!c)continue;kc(g,{on:ST.crit===n,big:String(n),tag:n<=3?T2('Základní','Basic'):String(ST.rule),title:c[0],desc:c[1],info:()=>critPop(ST.rule,n),click:()=>{ST.crit=n;build(kind);}});}}
  const foot=E('div','wz-foot');box.appendChild(foot);
  foot.appendChild(cur>1?btn(T2('Zpět','Back'),()=>go(cur-1),'ghost'):E('span',''));
  if(cur<steps.length)foot.appendChild(btn(T2('Další','Next'),()=>go(cur+1),'pri'));
