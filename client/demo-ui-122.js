@@ -1,0 +1,2 @@
+// BUILD 196. Fix for demo-ui-121: its two CSS rules for the check mark (.wz-step.done i:before and .wz-card.on:after) were written as '\2714' inside a JS string, which JavaScript reads as an octal escape. These two rules are replaced here with the real character.
+(()=>{const st=document.createElement('style');st.textContent='.wz-step.done i:before{content:"\u2714  ";color:var(--acc)}.wz-card.on:after{content:"\u2714";position:absolute;right:10px;top:6px;font-size:18px}';document.head.appendChild(st);})();
