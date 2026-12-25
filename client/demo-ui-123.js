@@ -1,7 +1,7 @@
-// BUILD 200. MAIN MENU, SECOND VERSION: ONE CARD DESIGN (build 200: no tac ops in the menu - they are chosen later, in the secret screen of demo-ui-35; maps are numbered 1-6; the Random button is a small stretched button above a 3x3 grid of crit ops). Replaces the wizard cards of demo-ui-121 (state, start and the two wrappers of pgAct / launchGame stay there, window.__wiz).
+// BUILD 203. MAIN MENU, SECOND VERSION: ONE CARD DESIGN (build 200: no tac ops in the menu - they are chosen later, in the secret screen of demo-ui-35; maps are numbered 1-6; the Random button is a small stretched button above a 3x3 grid of crit ops). Replaces the wizard cards of demo-ui-121 (state, start and the two wrappers of pgAct / launchGame stay there, window.__wiz).
 // Every card of every step has the same parts: a header, the picture / text, a footer, and an (i) button when there is a full text (the look is set in demo-ui-124).
 // The (i) of a CRIT OP opens a window with the complete text (rules and scoring) of Secure, Loot, Transmission (Preliminary Ops, demo-ui-24) and of crit ops 4-9 of the 2025 and 2026 packs (demo-ui-33, here copied with the typos fixed).
-// MAPS: six slots. 1-3 = Approved Ops 2025 (ao25-1..3 of volkus.js), 4-6 = Approved Ops 2026 (ao26-1..3: not in the data yet, the cards are shown dimmed until a map with that id exists). The missions of Joint Ops show the description of demo-ui-59 (jdesc) read for each option.
+// MAPS (build 203): six slots 1-6 OF THE CHOSEN PACK: the ids are ao25-1..6 for Approved Ops 2025 (and for the Preliminary Ops / Joint Ops), ao26-1..6 for Approved Ops 2026 (only 4-6 are in the data so far, the other cards are shown dimmed). The plan of each card is drawn with the drop zones of its own map. The missions of Joint Ops show the description of demo-ui-59 (jdesc) read for each option.
 (()=>{
 const rep=(t,e)=>{try{window.__ktReport&&window.__ktReport(t,e);}catch(x){}};
 const ST=window.__wiz;if(!ST)return;
@@ -61,7 +61,7 @@ const thumbs=new Map();
 function thumb(v){const cu=v==='custom';if(!cu&&thumbs.has(v))return thumbs.get(v);let r={url:'',obj:0,ter:0};
  try{const mp=!cu&&VOLKUS.maps.find(m=>m.id===v),lay=mp?mp.layout:LAYOUT,objs=mp?mp.objectives:OBJ,K=6,c=document.createElement('canvas');c.width=30*K;c.height=22*K;const g=c.getContext('2d');
   g.fillStyle='#14161a';g.fillRect(0,0,c.width,c.height);for(let i=0;i<30;i++)for(let j=0;j<22;j++)if((i+j)&1){g.fillStyle='rgba(255,255,255,0.03)';g.fillRect(i*K,j*K,K,K);}
-  const Z=zonesNow(),zr=(z,col)=>{if(!z)return;g.fillStyle=col;g.fillRect(z.x0*K,z.y0*K,(z.x1-z.x0)*K,(z.y1-z.y0)*K);};zr(Z.left,'rgba(70,140,230,0.25)');zr(Z.right,'rgba(245,130,55,0.25)');
+  const Z=(mp&&mp.dropZones)||VOLKUS.dropZones,zr=(z,col)=>{if(!z)return;g.fillStyle=col;g.fillRect(z.x0*K,z.y0*K,(z.x1-z.x0)*K,(z.y1-z.y0)*K);};zr(Z.left,'rgba(70,140,230,0.25)');zr(Z.right,'rgba(245,130,55,0.25)');
   const T=buildTerrain(VOLKUS,lay);for(const t of T){g.beginPath();t.poly.forEach((p,i)=>i?g.lineTo(p[0]*K,p[1]*K):g.moveTo(p[0]*K,p[1]*K));g.closePath();g.fillStyle=TC[t.featureType]||'#7b8a80';g.fill();g.strokeStyle='rgba(0,0,0,0.55)';g.lineWidth=1;g.stroke();}
   for(const m of objs){g.beginPath();g.arc(m.x*K,m.y*K,3.2,0,7);g.fillStyle='#e8c34a';g.fill();g.strokeStyle='#14161a';g.lineWidth=1;g.stroke();}
   r={url:c.toDataURL('image/png'),obj:objs.length,ter:T.length};}catch(e){rep('ui-123 thumb',e);}
@@ -79,7 +79,7 @@ function build(kind){const sec=q('.sec[data-sec='+kind+']');if(!sec)return;const
  const hot=kind==='hot',kao=document.getElementById('kao'),pack=document.getElementById('aopack'),kpvp=document.getElementById('kpvp'),js=document.getElementById('jsel'),kj=document.getElementById('kjoint'),jd=document.getElementById('jdesc');
  if(hot&&!kpvp)return;if(!hot&&(!js||!kj))return;
  const aoOk=!!(kao&&pack);if(hot&&!aoOk&&ST.rule!=='prelim')ST.rule='prelim';
- const slots=[1,2,3,4,5,6].map(n=>{const v=n<=3?'ao25-'+n:'ao26-'+(n-3);return{n,v,has:[...sel.options].some(x=>x.value===v),pk:n<=3?'2025':'2026'};});
+ const pkn=hot&&ST.rule!=='prelim'?ST.rule:2025,slots=[1,2,3,4,5,6].map(n=>{const v='ao'+String(pkn).slice(2)+'-'+n;return{n,v,has:[...sel.options].some(x=>x.value===v),pk:String(pkn)};});
  if(!slots.some(x=>x.has&&x.v===ST.map)){const f=slots.find(x=>x.has);ST.map=f?f.v:sel.value;}
  if(sel.value!==ST.map){sel.value=ST.map;sel.dispatchEvent(new Event('change',{bubbles:true}));}
  if(!hot){if(ST.mission===null)ST.mission=js.value;js.value=ST.mission;}
@@ -98,7 +98,7 @@ function build(kind){const sec=q('.sec[data-sec='+kind+']');if(!sec)return;const
   for(const[v,yr,tg,d]of R)kc(g,{on:ST.rule===v,big:yr,tag:tg,title:ruleName(v),desc:d,click:()=>{ST.rule=v;ST.crit=0;build(kind);}});}
  else if(id==='mission'){body.appendChild(E('div','wz-h',T2('Mise Joint Ops','Joint Ops mission')));const g=E('div','kc-grid');body.appendChild(g);const ds=jdescOf(js,jd);let n=0;
   for(const o of js.options){n++;kc(g,{on:o.value===ST.mission,big:String(n),tag:'Joint Ops',title:o.textContent,desc:ds.get(o.value)||'',click:()=>{ST.mission=o.value;js.value=o.value;js.dispatchEvent(new Event('change',{bubbles:true}));build(kind);}});}}
- else if(id==='map'){body.appendChild(E('div','wz-h',T2('Mapa (modrá zóna vlevo, oranžová vpravo)','Map (blue zone left, orange right)')));const g=E('div','kc-grid');body.appendChild(g);
+ else if(id==='map'){body.appendChild(E('div','wz-h',T2('Mapa (modrá zóna = hráč A, oranžová = hráč B)','Map (blue zone = player A, orange = player B)')));const g=E('div','kc-grid');body.appendChild(g);
   for(const x of slots){if(x.has){const t=thumb(x.v);kc(g,{on:x.v===ST.map,img:t.url,big:'?',tag:'AO '+x.pk,title:String(x.n),click:()=>{ST.map=x.v;sel.value=x.v;sel.dispatchEvent(new Event('change',{bubbles:true}));build(kind);}});}
    else kc(g,{dis:1,big:'?',tag:'AO '+x.pk,title:String(x.n),desc:T2('Mapa zatím chybí: nejsou k dispozici podklady (výkres s rozložením).','Map not available yet: there is no source drawing of the layout.')});}}
  else if(id==='ops'){
