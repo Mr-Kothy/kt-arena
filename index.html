@@ -141,7 +141,7 @@ body.menuMode #top #chips,body.menuMode #tools,body.menuMode #hud{display:none}
 <div id="bye" class="ov"><div id="mcard"><div class="mt">Kill Team <b>Arena</b></div><p class="sd" data-i18n="menu.bye"></p><button id="byeback" data-i18n="menu.byeBack"></button></div></div>
 
 <script>
-const KT_BUILD=203;
+const KT_BUILD=204;
 const createRng=seed=>{let s=seed>>>0;const next=()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296;};return{d6:()=>1+Math.floor(next()*6),d3:()=>1+Math.floor(next()*3),get state(){return s;}};};
 
 const wrMap=w=>{const m={};for(const r of w.wr||[])m[r.id]=r.x===undefined?true:r.x;return m;};
@@ -10369,20 +10369,64 @@ function arch(b){if(b.dataset.a)return;b.dataset.a='1';try{const t=((b.firstChil
 try{const ov=document.getElementById('aoq');if(ov){const f=()=>{for(const b of ov.querySelectorAll('.aoo:not([data-a])'))arch(b);};new MutationObserver(f).observe(ov,{childList:true,subtree:true});f();}}catch(e){rep('ui-124 aoq',e);}
 })();
 
-// BUILD 203. DROP ZONES PER MAP. Some Approved Ops maps have the drop zones on the LONG sides of the table (Approved Ops 2025 maps 4-6: 3 inch strips on the top and bottom edge), others on the short sides (maps 1-3: 6 inch strips, Approved Ops 2026: 4 inch strips). A map of volkus.js (maps[]) may carry its own dropZones:
+// BUILD 204. DROP ZONES PER MAP. Some Approved Ops maps have the drop zones on the LONG sides of the table (Approved Ops 2025 maps 4-6: 3 inch strips on the top and bottom edge), others on the short sides (maps 1-3: 6 inch strips, Approved Ops 2026: 4 inch strips). A map of volkus.js (maps[]) may carry its own dropZones:
 //   dropZones:{left:{x0,y0,x1,y1},right:{x0,y0,x1,y1}}   (inches; 'left' = the zone of the first player / slot A, 'right' = the zone of the second player / slot B; the rectangles may lie anywhere, e.g. left:{x0:0,y0:19,x1:30,y1:22} and right:{x0:0,y0:0,x1:30,y1:3} for strips on the long sides)
-// A map without dropZones uses the default of the killzone (VOLKUS.dropZones). This file copies the zones of the chosen map (CURMAP) into the shared object VOLKUS.dropZones whenever the map is rebuilt or a game is started (the rest of the game reads that object: zonesNow(), the deployment, the zone glow of demo-ui-22). The small plans of the menu cards (demo-ui-123) read the zones of their own map.
-// NOT yet generic (written for zones on the short sides): the territories of the tac ops of demo-ui-35 (inTerr, the centreline x = 15), the flip of the sides of the top bar in demo-ui-22 (flipNow compares x = 3 and x = 27). They are the next step now that the first long-side maps are in the data.
+// A map without dropZones uses the default of the killzone. This file puts the zones of the chosen map (CURMAP) in place of VOLKUS.dropZones (a NEW object: createGame freezes the object it gets, and the first game is created at the start of the page, so the old object cannot be changed) whenever the map is rebuilt, a pregame begins or a game is launched.
+// Build 204: the first version (build 202/203) assigned to startKind, which is a const, and stopped with 'Attempted to assign to readonly property' before the zones were ever applied; every hook is now guarded. The names of the zones in the menus follow the orientation (left/right or bottom/top). demo-ui-126 adapts the equipment territory, the automatic deployment and the quick start.
 (()=>{
 const rep=(t,e)=>{try{window.__ktReport&&window.__ktReport(t,e);}catch(x){}};
 const DEF=JSON.parse(JSON.stringify(VOLKUS.dropZones));
 const mapOf=id=>(VOLKUS.maps||[]).find(m=>m.id===id)||null;
 const zonesOf=id=>{const m=mapOf(id);return m&&m.dropZones?m.dropZones:DEF;};
-function apply(){try{const z=zonesOf(typeof CURMAP==='string'?CURMAP:'custom');for(const k of['left','right']){const t=VOLKUS.dropZones[k],s=z[k];if(!t||!s)continue;t.x0=s.x0;t.y0=s.y0;t.x1=s.x1;t.y1=s.y1;}}catch(e){rep('ui-125 zones',e);}}
-if(typeof rebuild==='function'){const _rb=rebuild;rebuild=function(){const r=_rb.apply(this,arguments);apply();return r;};}
-if(typeof startKind==='function'){const _sk=startKind;startKind=function(){apply();return _sk.apply(this,arguments);};}
+const ORIG={};
+function labels(hz){try{for(const lg of['cs','en']){const L=typeof LOCA!=='undefined'&&LOCA[lg];if(!L)continue;if(!ORIG[lg])ORIG[lg]={a:L['dz.left'],b:L['dz.right'],as:L['dz.left.s'],bs:L['dz.right.s']};const O=ORIG[lg],cs=lg==='cs';
+ if(hz){L['dz.left']=cs?'Dolní zóna':'Bottom zone';L['dz.right']=cs?'Horní zóna':'Top zone';L['dz.left.s']=cs?'dolní okraj stolu (delší strana)':'bottom edge (long side)';L['dz.right.s']=cs?'horní okraj stolu (delší strana)':'top edge (long side)';}
+ else{if(O.a!==undefined)L['dz.left']=O.a;if(O.b!==undefined)L['dz.right']=O.b;if(O.as!==undefined)L['dz.left.s']=O.as;if(O.bs!==undefined)L['dz.right.s']=O.bs;}}}catch(e){rep('ui-125 labels',e);}}
+function apply(){try{const z=zonesOf(typeof CURMAP==='string'?CURMAP:'custom'),nz=JSON.parse(JSON.stringify(z));
+ try{VOLKUS.dropZones=nz;}catch(e){for(const k of['left','right']){try{Object.assign(VOLKUS.dropZones[k],nz[k]);}catch(x){rep('ui-125 zones',x);}}}
+ labels(!!(nz.left&&(nz.left.x1-nz.left.x0)>(nz.left.y1-nz.left.y0)));}catch(e){rep('ui-125 apply',e);}}
+const hook=(get,set,wrap,name)=>{try{const f=get();if(typeof f!=='function')return;set(wrap(f));}catch(e){rep('ui-125 hook '+name,e);}};
+hook(()=>rebuild,f=>{rebuild=f;},f=>function(){const r=f.apply(this,arguments);apply();return r;},'rebuild');
+hook(()=>beginPregame,f=>{beginPregame=f;},f=>function(){apply();return f.apply(this,arguments);},'beginPregame');
+hook(()=>launchGame,f=>{launchGame=f;},f=>function(){apply();return f.apply(this,arguments);},'launchGame');
 apply();
-window.__zonesOf=zonesOf;
+window.__zonesOf=zonesOf;window.__zonesApply=apply;
+})();
+
+// BUILD 204. EQUIPMENT TERRITORY, AUTOMATIC DEPLOYMENT AND QUICK START FOR ZONES ON THE LONG SIDES (Approved Ops 2025 maps 4-6; see demo-ui-125). Everything here switches to the new rules only when the zone of the player is a horizontal strip (wider than high); for the zones on the short sides nothing changes.
+// 1) eqCheck (equip.js): the equipment (not the heavy barricade, which is measured from the zone) must lie in the OWN HALF of the table. With vertical strips that is x <= 15 / x >= 15 (the original); with horizontal strips it is y <= 11 (the top zone) / y >= 11 (the bottom zone). The original check is run with the territory test switched off.
+// 2) zoneSpots (demo-ui-2): the places for the automatic deployment ('Auto: this operative / all') are spread along the LONG axis of the zone: along x for a horizontal strip, along y for a vertical one (before: always along y, so the operatives of a horizontal strip stood in a column).
+// 3) quickStartRandom (demo-ui-61): the equipment is searched in the own half of the table (by the zone) and the button 'Quick start' is bound to the new function.
+(()=>{
+const rep=(t,e)=>{try{window.__ktReport&&window.__ktReport(t,e);}catch(x){}};
+const horiz=z=>!!z&&(z.x1-z.x0)>(z.y1-z.y0);
+try{const _ec=eqCheck;eqCheck=function(s,p,type,x,y,rot,geo){
+ try{const z=s&&s.deploy&&s.deploy.zones&&s.deploy.zones[s.deploy.assign[p]];
+  if(horiz(z)&&type!=='heavy-barricade'){const mk=type==='ammo'||type==='mine'||type==='comms'||type==='ladder',pts=mk?[[x-EQ_MR,y-EQ_MR],[x+EQ_MR,y+EQ_MR]]:eqPoly(EQ_PIECES[type],x,y,rot),ys=pts.map(q=>q[1]),zc=(z.y0+z.y1)/2;
+   if(Number.isFinite(x)&&Number.isFinite(y)){if(zc<11&&Math.max(...ys)>11)return{ok:false,reason:'territory'};if(zc>=11&&Math.min(...ys)<11)return{ok:false,reason:'territory'};}
+   const s2={...s,deploy:{...s.deploy,assign:{...s.deploy.assign,[p]:'none'}}};return _ec.call(this,s2,p,type,x,y,rot,geo);}}catch(e){rep('ui-126 eqCheck',e);}
+ return _ec.apply(this,arguments);};}catch(e){rep('ui-126 eqCheck hook',e);}
+try{zoneSpots=function(z,r,n){const bl=geo.terrain.filter(blocksMove),out=[],hz=horiz(z);
+ for(let i=0;i<n;i++){const tx=hz?r+(30-2*r)*(i+0.5)/n:(z.x0+z.x1)/2,ty=hz?(z.y0+z.y1)/2:r+(22-2*r)*(i+0.5)/n;let best=null;
+  for(let x=z.x0+r;x<=z.x1-r+1e-6;x+=0.5)for(let y=z.y0+r;y<=z.y1-r+1e-6;y+=0.5){if(!bl.every(t=>!inPoly([x,y],t.poly)&&ptPoly([x,y],t.poly)>=r+0.35))continue;if(out.some(c=>Math.hypot(c[0]-x,c[1]-y)<2.2))continue;
+   const d=hz?Math.hypot((x-tx)*0.7,y-ty):Math.hypot(x-tx,(y-ty)*0.7);if(!best||d<best[0])best=[d,x,y];}
+  if(best)out.push([best[1],best[2]]);}return out;};}catch(e){rep('ui-126 zoneSpots hook',e);}
+try{quickStartRandom=function(){if(window.__zonesApply)window.__zonesApply();inGame=true;bgSpin=false;selFoe=null;selOp=null;mdrag=null;undoStack=[];gameKind='pvp';mode='game';CAM.T=[15,11,0];Object.assign(CAM,CAM0);rebuild();pend=null;path=[];PG=null;
+ const ids=Object.keys(TEAMDEFS),pk=()=>ids[Math.floor(Math.random()*ids.length)],ta=pk();let tb=pk();while(ids.length>1&&tb===ta)tb=pk();TEAMS_OF={A:ta,B:tb,N:'N'};
+ const ops=[...buildOperatives(TEAMDEFS[ta],autoRoster(TEAMDEFS[ta]),'A'),...buildOperatives(TEAMDEFS[tb],autoRoster(TEAMDEFS[tb]),'B')];
+ const eqA=[{id:'mines'},{id:'ammo-cache'},{id:'light-barricades'}],eqB=[{id:'mines'},{id:'ammo-cache'},{id:'heavy-barricade'}];
+ let s=createGame({seed:(Date.now()%1000000)|0,players:[{id:'A'},{id:'B'}],operatives:ops,firstInitiative:'A',turningPoints:4,startCp:2,equipment:{A:eqA,B:eqB},teams:{A:ta,B:tb},reactions:el('rxon').checked!==false,mission:{markers:JSON.parse(JSON.stringify(OBJ)),critOp:1},deploy:{zones:zonesNow(),owners:['A','B'],assign:{A:'left',B:'right'}}});
+ let g=mkGeo(s.eq.terrain);const rnd=(a,b)=>a+Math.random()*(b-a);
+ for(let n=0;n<400&&s.phase==='deploy';n++){const d=s.deploy,p=d.cur;
+  if(d.step==='equip'){const it=eqPending(s,p)[0];if(!it)break;const z=d.zones[d.assign[p]],hz=horiz(z),X0=hz?2:((z.x0+z.x1)/2<15?1.5:16.5),XW=hz?26:12,Y0=hz?(((z.y0+z.y1)/2<11)?1.5:12.5):2,YH=hz?9:18;let done=false;
+   for(let y=Y0;y<=Y0+YH&&!done;y+=1.5)for(let x=X0;x<X0+XW&&!done;x+=1.5){const v=eqCheck(s,p,it.type,x,y,0,g);if(v.ok){s=applyAction(s,{type:'placeItem',player:p,item:it.id,x,y,rot:0},g).state;g=mkGeo(s.eq.terrain);done=true;}}
+   if(!done)break;}
+  else if(d.step==='place'){const o=Object.values(s.operatives).find(q=>q.placed===false&&q.owner===p&&!q.removed);if(!o)break;const z=d.zones[d.assign[p]];let done=false;
+   for(let t=0;t<300&&!done;t++){const x=rnd(z.x0+1,z.x1-1),y=rnd(z.y0+1,z.y1-1);if(g.validateDeploy(s,o.id,x,y).ok){s=applyAction(s,{type:'deploy',operativeId:o.id,player:o.owner,x,y},g).state;done=true;}}
+   if(!done)break;}else break;}
+ for(let n=0;n<10&&s.phase==='strategy';n++){const a=legalActions(s,g).find(x=>x.type==='passGambit');if(!a)break;s=applyAction(s,a,g).state;}
+ S=s;geoSig='';syncGeo();log=[];selOp=null;msg='';dirty=true;render();};
+ const q=document.getElementById('mquick');if(q)q.onclick=quickStartRandom;}catch(e){rep('ui-126 quickStart hook',e);}
 })();
 
 </script></html>
